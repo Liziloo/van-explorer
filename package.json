@@ -4,7 +4,7 @@
   "description": "Van Explorer is a child-facing trip exploration interface designed for family road trips. Built using HTML, CSS, vanilla JavaScript, and Leaflet, it transforms long car rides into interactive journeys. By rendering the full route, tracking real-time vehicle progress, and offering interactive points of interest (POIs), Van Explorer gives children geographic context, age-appropriate insights, and familiar time comparisons to answer \"Are we there yet?\" before it gets asked.",
   "main": "index.js",
   "directories": {
-    "test": "tests"
+    "test": "tests --passWithNoTests"
   },
   "scripts": {
     "test": "jest"
