@@ -2,7 +2,7 @@
  * Constants for Van Explorer Trip Data Model
  */
 
-export const StopType = {
+const StopType = {
   DESTINATION: 'destination',
   OVERNIGHT: 'overnight',
   BREAK: 'break',
@@ -10,7 +10,7 @@ export const StopType = {
   OPTIONAL_STOP: 'optional_stop'
 };
 
-export const POICategory = {
+const POICategory = {
   HISTORICAL_SITE: 'historical_site',
   HISTORIC_BUILDING: 'historic_building',
   GENEALOGICAL_FAMILY: 'genealogical_family',
@@ -22,8 +22,14 @@ export const POICategory = {
   OTHER: 'other'
 };
 
-export const ImportanceLevel = {
+const ImportanceLevel = {
   MAJOR: 'major',
   NORMAL: 'normal',
   MINOR: 'minor'
+};
+
+module.exports = {
+  StopType,
+  POICategory,
+  ImportanceLevel
 };

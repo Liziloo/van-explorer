@@ -1,7 +1,7 @@
 // tests/Trip.test.js
 
-import Trip from '../src/model/Trip.js';
-import TripSchema from '../src/model/TripSchema.js';
+const Trip = require('../src/model/Trip.js');
+const TripSchema = require('../src/model/TripSchema.js');
 
 // Mock the TripSchema validation to avoid dependency issues
 jest.mock('../src/model/TripSchema.js');
@@ -10,7 +10,7 @@ describe('Trip', () => {
   beforeEach(() => {
     // Clear all mocks before each test
     jest.clearAllMocks();
-    
+
     // Mock the validate method to return valid by default
     TripSchema.validateTrip = jest.fn().mockReturnValue({ isValid: true, errors: [] });
   });
@@ -32,7 +32,7 @@ describe('Trip', () => {
     };
 
     const trip = new Trip(tripData);
-    
+
     expect(trip.id).toBe('trip-1');
     expect(trip.name).toBe('Family Road Trip');
     expect(trip.start).toBe('stop-1');
@@ -43,7 +43,7 @@ describe('Trip', () => {
 
   test('should initialize with default values when no data provided', () => {
     const trip = new Trip();
-    
+
     expect(trip.id).toBe('');
     expect(trip.name).toBe('');
     expect(trip.start).toBe('');
@@ -70,7 +70,7 @@ describe('Trip', () => {
 
     const trip = new Trip(tripData);
     const validation = trip.validate();
-    
+
     expect(validation).toBeDefined();
     expect(TripSchema.validateTrip).toHaveBeenCalledWith(trip);
   });
@@ -89,7 +89,7 @@ describe('Trip', () => {
     ];
 
     const startStop = trip.getStartStop(stops);
-    
+
     expect(startStop).toBeDefined();
     expect(startStop.id).toBe('stop-1');
   });
@@ -108,7 +108,7 @@ describe('Trip', () => {
     ];
 
     const startStop = trip.getStartStop(stops);
-    
+
     expect(startStop).toEqual({});
   });
 
@@ -126,7 +126,7 @@ describe('Trip', () => {
     ];
 
     const destinationStop = trip.getDestinationStop(stops);
-    
+
     expect(destinationStop).toBeDefined();
     expect(destinationStop.id).toBe('stop-2');
   });
@@ -145,7 +145,7 @@ describe('Trip', () => {
     ];
 
     const destinationStop = trip.getDestinationStop(stops);
-    
+
     expect(destinationStop).toEqual({});
   });
 
@@ -165,7 +165,7 @@ describe('Trip', () => {
     });
 
     const leg = trip.getLeg('leg-1');
-    
+
     expect(leg).toBeDefined();
     expect(leg.id).toBe('leg-1');
   });
@@ -186,7 +186,7 @@ describe('Trip', () => {
     });
 
     const leg = trip.getLeg('non-existent-leg');
-    
+
     expect(leg).toEqual({});
   });
 
@@ -212,7 +212,7 @@ describe('Trip', () => {
     ];
 
     const referencedStops = trip.getReferencedStops(stops);
-    
+
     expect(referencedStops).toHaveLength(2);
     expect(referencedStops.some(stop => stop.id === 'stop-1')).toBe(true);
     expect(referencedStops.some(stop => stop.id === 'stop-2')).toBe(true);
@@ -236,7 +236,7 @@ describe('Trip', () => {
 
     const trip = new Trip(tripData);
     const json = trip.toJSON();
-    
+
     expect(json).toBeDefined();
     expect(json.version).toBe('1.0.0');
     expect(json.trip.id).toBe('trip-1');
@@ -263,7 +263,7 @@ describe('Trip', () => {
     };
 
     const trip = Trip.fromJSON(jsonData);
-    
+
     expect(trip).toBeInstanceOf(Trip);
     expect(trip.id).toBe('trip-1');
     expect(trip.name).toBe('Family Road Trip');

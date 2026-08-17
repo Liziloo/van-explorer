@@ -1,2 +1,3 @@
 // Setup file for Jest tests
-global.fetch = require('node-fetch');
+const fetch = require('node-fetch');
+global.fetch = fetch;
