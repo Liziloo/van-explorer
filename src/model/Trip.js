@@ -95,7 +95,35 @@ class Trip {
    * @returns {Trip} - Trip instance
    */
   static fromJSON(json) {
-    return new Trip(json.trip);
+    const tripData = json.trip;
+
+    if (!tripData || typeof tripData !== 'object') {
+      throw new Error('Invalid JSON format');
+    }
+
+    const { id, name, start, destination, legs } = tripData;
+
+    if (typeof id !== 'string' || !id) {
+      throw new Error('Trip must have a non-empty string id');
+    }
+
+    if (typeof name !== 'string' || !name) {
+      throw new Error('Trip must have a non-empty string name');
+    }
+
+    if (typeof start !== 'string' || !start) {
+      throw new Error('Trip must have a non-empty string start');
+    }
+
+    if (typeof destination !== 'string' || !destination) {
+      throw new Error('Trip must have a non-empty string destination');
+    }
+
+    if (!Array.isArray(legs)) {
+      throw new Error('Trip must have an array of legs');
+    }
+
+    return new Trip(tripData);
   }
 }
 
