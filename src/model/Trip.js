@@ -95,7 +95,7 @@ class Trip {
    * @returns {Trip} - Trip instance
    */
   static fromJSON(json) {
-    return new Trip(json);
+    return new Trip(json.trip);
   }
 }
 

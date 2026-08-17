@@ -101,7 +101,7 @@ describe('TripSchema Validation', () => {
 
       const result = TripSchema.validateStop(invalidStop);
       expect(result.isValid).toBe(false);
-      expect(result.errors).toContain('Stop type must be one of:');
+      expect(result.errors).toContain('Stop type must be one of: destination, overnight, break, planned_stop, optional_stop');
     });
 
     test('should reject stop without location', () => {
@@ -165,7 +165,7 @@ describe('TripSchema Validation', () => {
 
       const result = TripSchema.validatePOI(invalidPOI);
       expect(result.isValid).toBe(false);
-      expect(result.errors).toContain('POI category must be one of:');
+      expect(result.errors).toContain('POI category must be one of: historical_site, historic_building, genealogical_family, natural_landmark, roadside_attraction, child_interest, food, highway_visible, other');
     });
 
     test('should reject POI without location', () => {
