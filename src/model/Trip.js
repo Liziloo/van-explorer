@@ -3,7 +3,7 @@
  * Represents a single direction of a family road trip
  */
 
-import TripSchema from './TripSchema.js';
+const TripSchema = require('./TripSchema.js');
 
 class Trip {
   /**
@@ -99,4 +99,4 @@ class Trip {
   }
 }
 
-export default Trip;
+module.exports = Trip;
