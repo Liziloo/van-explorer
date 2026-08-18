@@ -1,15 +1,19 @@
-import { Location } from './model/Location.js';
 import dotenv from 'dotenv';
 
 // Load environment variables from .env file
 dotenv.config();
 
+import { Location } from './model/Location.js';
+import { DataLoader } from './data/DataLoader.js'; // Assuming DataLoader is in data/DataLoader.js
+
 document.addEventListener('DOMContentLoaded', () => {
   const dataLoader = new DataLoader('data/sample_trip.json');
   const tripData = dataLoader.loadData();
+  console.log('Trip Data:', tripData); // Add this line to log trip data
 
   // Initialize the map on the "map" div with a given center and zoom
   const map = L.map('map').setView([51.505, -0.09], 13);
+  console.log('Map Initialized'); // Add this line to log map initialization
 
   // Add MapTiler base map layer
   L.tileLayer(`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${process.env.MAP_TILER_API_KEY}`, {
