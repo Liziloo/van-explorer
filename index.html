@@ -4,14 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Van Explorer</title>
-    <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css" />
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha512-puBpdR0798OZvTTbP4A8Ix/l+A4dHDD0DGqYW6RQ+9jxkRFclaxxQb/SJAWZfWAkuyeQUytO7+7N4QKrDh+drA=="
+          crossorigin=""/>
+    <!-- Make sure you put this AFTER Leaflet's CSS -->
+    <style>
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+    </style>
     <link rel="stylesheet" href="styles/main.css">
     <script src="src/main.js" defer></script>
 </head>
 <body>
     <h1>Van Explorer</h1>
-    <div id="mapid" style="height: 600px;"></div>
+    <!-- Map container -->
+    <div id="map"></div>
     <div id="app"></div>
-    <script src="src/main.js" defer></script>
 </body>
 </html>
