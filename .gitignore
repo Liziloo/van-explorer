@@ -145,3 +145,4 @@ vite.config.ts.timestamp-*
 
 .venv/
 repomix-output.xml
+config.js

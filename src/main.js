@@ -1,12 +1,4 @@
-import dotenv from 'dotenv';
-
-// Load environment variables from .env file
-dotenv.config();
-
-import dotenv from 'dotenv';
-
-// Load environment variables from .env file
-dotenv.config();
+import { CONFIG } from './config.js';
 
 import { Location } from './model/Location.js';
 import { DataLoader } from './data/DataLoader.js'; // Assuming DataLoader is in data/DataLoader.js
