@@ -96,17 +96,17 @@
 
 ## Data handling
 
-- [ ] Create initial trip JSON
-- [ ] Create sample locations
-- [ ] Create data-loading module
-- [ ] Validate malformed data
-- [ ] Handle missing optional fields
-- [ ] Write data-loading tests
-- [ ] Load sample data into application
+- [x] Create initial trip JSON
+- [x] Create sample locations
+- [x] Create data-loading module
+- [x] Validate malformed data
+- [x] Handle missing optional fields
+- [x] Write data-loading tests
+- [x] Load sample data into application
 
 ## Milestone 2
 
-- [ ] Application can reliably load and understand a complete trip
+- [x] Application can reliably load and understand a complete trip
 
 ---
 
