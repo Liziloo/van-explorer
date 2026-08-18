@@ -3,7 +3,7 @@
  * Simple value object containing geographic coordinates
  */
 
-class Location {
+export class Location {
   /**
    * Create a Location instance
    * @param {number} latitude - The latitude coordinate
@@ -64,5 +64,3 @@ class Location {
     return new Location(json.latitude, json.longitude);
   }
 }
-
-module.exports = Location;
