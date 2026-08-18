@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "jest",
-    "start": "http-server . -p 3000"
+    "start": "http-server . -p 3001"
   },
   "keywords": [],
   "author": "",
