@@ -112,7 +112,7 @@
 
 # Phase 3 — Map
 
-- [ ] Integrate Leaflet
+- [x] Integrate Leaflet
 - [ ] Display map
 - [ ] Establish initial map position
 - [ ] Establish initial zoom
