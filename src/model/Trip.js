@@ -3,7 +3,7 @@
  * Represents a single direction of a family road trip
  */
 
-const TripSchema = require('./TripSchema.js');
+import TripSchema from './TripSchema.js';
 
 class Trip {
   /**

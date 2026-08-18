@@ -1,14 +1,14 @@
-const fs = require('fs');
-const path = require('path');
+import { CONFIG } from './config.js';
 
 class DataLoader {
   constructor(filePath) {
     this.filePath = filePath;
   }
 
-  loadData() {
+  async loadData() {
     try {
-      const rawData = fs.readFileSync(this.filePath, 'utf8');
+      const response = await fetch(this.filePath);
+      const rawData = await response.text();
       return JSON.parse(rawData);
     } catch (error) {
       console.error(`Error loading data from ${this.filePath}:`, error);
@@ -17,4 +17,4 @@ class DataLoader {
   }
 }
 
-module.exports = DataLoader;
+export default DataLoader;
