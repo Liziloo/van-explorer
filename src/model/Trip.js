@@ -3,7 +3,7 @@
  * Represents a single direction of a family road trip
  */
 
-import TripSchema from './TripSchema.js';
+import { TripSchema } from './TripSchema.js';
 
 class Trip {
   /**
@@ -127,4 +127,4 @@ class Trip {
   }
 }
 
-module.exports = Trip;
+export { Trip };

@@ -18,3 +18,5 @@ class DataLoader {
 }
 
 export default DataLoader;
+
+export default DataLoader;

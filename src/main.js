@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 
 import { Location } from './model/Location.js';
-import DataLoader from './data_loader.js'; // Assuming DataLoader is in data/DataLoader.js
+import DataLoader from './data_loader.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const dataLoader = new DataLoader('data/sample_trip.json');

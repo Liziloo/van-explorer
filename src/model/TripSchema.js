@@ -2,9 +2,9 @@
  * Schema definitions and validation utilities for Van Explorer Trip Data Model
  */
 
-const { StopType, POICategory, ImportanceLevel } = require('./Constants.js');
+import { StopType, POICategory, ImportanceLevel } from './Constants.js';
 
-export class TripSchema {
+class TripSchema {
   /**
    * Validate a trip object against the schema
    * @param {Object} trip - The trip object to validate
@@ -220,3 +220,5 @@ export class TripSchema {
     };
   }
 }
+
+export { TripSchema };
