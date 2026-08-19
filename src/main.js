@@ -13,12 +13,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   console.log('Map Initialized:', map); // Modify this line to log the map object
 
   // Add MapTiler base map layer
-  L.tileLayer(`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${CONFIG.MAP_TILER_API_KEY}`, {
+  L.tileLayer(`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${CONFIG.MAP_TILER_KEY}`, {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.maptiler.com/copyright/" target="_blank">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>'
   }).addTo(map);
 
-  console.log('Tile Layer URL:', `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${CONFIG.MAP_TILER_API_KEY}`);
+  console.log('Tile Layer URL:', `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${CONFIG.MAP_TILER_KEY}`);
 
   console.log(tripData);
 });
