@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 
-class DataLoader {
+export class DataLoader {
   constructor(filePath) {
     this.filePath = filePath;
   }
@@ -16,5 +16,3 @@ class DataLoader {
     }
   }
 }
-
-export default DataLoader;

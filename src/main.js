@@ -1,5 +1,4 @@
 import { CONFIG } from './config.js';
-
 import { Location } from './model/Location.js';
 import { DataLoader } from './data_loader.js';
 
