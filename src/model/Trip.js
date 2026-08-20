@@ -5,7 +5,7 @@
 
 import { TripSchema } from './TripSchema.js';
 
-class Trip {
+export class Trip {
   /**
    * Create a Trip instance
    * @param {Object} data - The trip data object
@@ -126,5 +126,3 @@ class Trip {
     return new Trip(tripData);
   }
 }
-
-export { Trip };

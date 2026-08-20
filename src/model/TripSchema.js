@@ -4,7 +4,7 @@
 
 import { StopType, POICategory, ImportanceLevel } from './Constants.js';
 
-class TripSchema {
+export class TripSchema {
   /**
    * Validate a trip object against the schema
    * @param {Object} trip - The trip object to validate
@@ -220,5 +220,3 @@ class TripSchema {
     };
   }
 }
-
-export { TripSchema };
