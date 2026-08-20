@@ -2,8 +2,8 @@
  * Unit tests for TripSchema validation
  */
 
-const TripSchema = require('../src/model/TripSchema.js');
-const { StopType, POICategory, ImportanceLevel } = require('../src/model/Constants.js');
+import TripSchema from '../src/model/TripSchema.js';
+import { StopType, POICategory, ImportanceLevel } from '../src/model/Constants.js';
 
 describe('TripSchema Validation', () => {
   describe('validateTrip', () => {

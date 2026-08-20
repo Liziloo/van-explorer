@@ -2,7 +2,7 @@
  * Jest tests for Location data structure
  */
 
-const Location = require('../src/model/Location.js');
+import Location from '../src/model/Location.js';
 
 describe('Location', () => {
   test('should create a Location with valid latitude and longitude', () => {

@@ -1,7 +1,7 @@
 // tests/Trip.test.js
 
-const Trip = require('../src/model/Trip.js');
-const TripSchema = require('../src/model/TripSchema.js');
+import Trip from '../src/model/Trip.js';
+import TripSchema from '../src/model/TripSchema.js';
 
 // Mock the TripSchema validation to avoid dependency issues
 jest.mock('../src/model/TripSchema.js');
