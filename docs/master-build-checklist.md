@@ -173,8 +173,8 @@
 
 ## Raw time display
 
-- [ ] Display actual estimated travel time
-- [ ] Format short durations naturally
+- [x] Display actual estimated travel time
+- [x] Format short durations naturally
 - [ ] Format longer durations naturally
 - [ ] Avoid unnecessary precision
 
@@ -200,7 +200,7 @@ Examples:
 
 ## Combined display
 
-- [ ] Display raw travel time and kid-friendly equivalent together
+- [x] Display raw travel time and kid-friendly equivalent together
 - [ ] Example: `47 minutes — about 2 Blueys`
 - [ ] Example: `1 hr 40 min — about 1 Cars movie`
 - [ ] Make raw time visually understandable to an emerging reader

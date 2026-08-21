@@ -2,6 +2,7 @@ import { loadTripData } from './data_loader.js';
 import { initMap, addMarkers, drawRoute, updateVanMarker } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
+import { formatClockTime, formatKidTime } from './services/time_engine.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     let map;
@@ -21,6 +22,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         );
         console.log('Mock ETA:', meta.durationSeconds);
 
+        // Determine next stop name
+        const nextStop = data.stops[1] ? data.stops[1].name : 'Destination';
+
+        const dashboardEl = document.getElementById('dashboard');
+
         let firstLocation = true;
         const stopTracking = startTracking(
             (loc) => {
@@ -31,6 +37,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 updateVanMarker(map, loc);
                 lastCoords = loc;
+
+                // Update dashboard with ETA
+                const clockStr = formatClockTime(meta.durationSeconds);
+                const kidStr = formatKidTime(meta.durationSeconds);
+
+                if (dashboardEl) {
+                    dashboardEl.innerHTML = `
+                        <h2>${nextStop}</h2>
+                        <p class="clock-time">⏱ ${clockStr}</p>
+                        <p class="kid-time">${kidStr}</p>
+                    `;
+                }
             }
         );
 
