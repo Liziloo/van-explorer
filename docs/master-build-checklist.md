@@ -113,10 +113,10 @@
 
 # Phase 3 — Map
 
-- [ ] Integrate Leaflet
-- [ ] Display map
-- [ ] Establish initial map position
-- [ ] Establish initial zoom
+- [x] Integrate Leaflet
+- [x] Display map
+- [x] Establish initial map position
+- [x] Establish initial zoom
 - [ ] Display trip route
 - [ ] Display ordered stops
 - [ ] Display location markers

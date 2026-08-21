@@ -5,6 +5,11 @@ body {
     font-family: sans-serif;
 }
 
+#map {
+    width: 100vw;
+    height: 100vh;
+}
+
 #app {
     min-height: 100vh;
 }
