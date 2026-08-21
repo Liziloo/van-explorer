@@ -469,7 +469,7 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 3 — Map
+**Current phase:** Phase 4 — Current Position
 
 **Current milestone:** Define/finalize V1 architecture and data contracts
 
