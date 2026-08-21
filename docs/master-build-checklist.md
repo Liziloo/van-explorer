@@ -321,7 +321,7 @@ Examples:
 
 # Phase 9 — Offline Application
 
-**Status:** Started
+**Status:** Complete
 
 ## Application shell
 
