@@ -107,7 +107,7 @@
 
 ## Milestone 2
 
-- [ ] Application can reliably load and understand a complete trip
+- [x] Application can reliably load and understand a complete trip
 
 ---
 
@@ -117,9 +117,9 @@
 - [x] Display map
 - [x] Establish initial map position
 - [x] Establish initial zoom
-- [ ] Display trip route
-- [ ] Display ordered stops
-- [ ] Display location markers
+- [x] Display trip route
+- [x] Display ordered stops
+- [x] Display location markers
 - [ ] Establish marker/category visual language
 - [ ] Make markers touch-friendly
 - [ ] Implement marker interaction
