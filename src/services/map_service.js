@@ -2,7 +2,9 @@ import { showLocationCard } from '../ui/location_card.js';
 
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
-    const map = L.map(containerId).setView(coords, 13);
+    // Use Cincinnati coordinates as default to avoid flickering to London
+    const defaultCoords = [39.2031, -84.5120];
+    const map = L.map(containerId).setView(defaultCoords, 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);

@@ -351,8 +351,8 @@ Examples:
 - [x] Select actual trip
 - [x] Build actual trip dataset
 - [x] Add real route
-- [ ] Add real stops
-- [ ] Add real points of interest
+- [x] Add real stops
+- [x] Add real points of interest
 - [ ] Add kid-interest information
 - [ ] Add historical locations
 - [ ] Add discovery content
@@ -372,11 +372,11 @@ Examples:
 
 ## Home
 
-- [ ] Test desktop
-- [ ] Test phone
+- [x] Test desktop
+- [x] Test phone
 - [ ] Test tablet
 - [ ] Test normal Wi-Fi
-- [ ] Test no Internet
+- [x] Test no Internet
 
 ## Van
 
@@ -473,13 +473,7 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 11 — Real-World Testing
-
-**Current milestone:** Offline Application
-
-**Next architectural decision:** Travel/route/location data model and travel-time representation
-
-**Current phase:** Phase 11 — Real-World Testing
+**Current phase:** Phase 12 — Deployment
 
 **Current milestone:** Offline Application
 

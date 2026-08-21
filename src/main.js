@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     firstLocation = false;
                 }
                 updateVanMarker(map, loc);
+                map.panTo([loc.latitude, loc.longitude]);
                 lastCoords = loc;
 
                 // Compute dynamic ETA based on distance to final stop

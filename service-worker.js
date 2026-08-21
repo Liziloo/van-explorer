@@ -1,4 +1,4 @@
-const CACHE_NAME = 'van-explorer-v1';
+const CACHE_NAME = 'van-explorer-v2';
 
 const FILES_TO_CACHE = [
   '/',
@@ -11,7 +11,7 @@ const FILES_TO_CACHE = [
   'src/services/time_engine.js',
   'src/services/discovery_service.js',
   'src/ui/location_card.js',
-  'data/sample-trip.json',
+  'data/real-trip.json',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
   'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
