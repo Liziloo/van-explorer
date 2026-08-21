@@ -232,15 +232,15 @@ Examples:
 - [x] Add interesting facts
 - [ ] Add historical information where appropriate
 - [ ] Add trivia
-- [ ] Add "Can you see it?" prompts
+- [x] Add "Can you see it?" prompts
 - [ ] Make cards readable from the back seat
 - [ ] Make cards touch-friendly
-- [ ] Handle missing optional information
+- [x] Handle missing optional information
 - [ ] Test card interaction on mobile devices
 
 ## Milestone 6
 
-- [ ] Tapping a location produces useful, kid-readable information
+- [x] Tapping a location produces useful, kid-readable information
 
 ---
 
@@ -257,12 +257,12 @@ Examples:
 - [ ] Define proximity rules where appropriate
 - [ ] Define persistence behavior
 - [ ] Define whether discovery belongs to trip, device, or user
-- [ ] Implement discovery state
+- [x] Implement discovery state
 
 ## Discovery feedback
 
-- [ ] Create discovery feedback
-- [ ] Create visual discovery indication
+- [x] Create discovery feedback
+- [x] Create visual discovery indication
 - [ ] Create appropriate animation/feedback
 - [ ] Make discovery understandable without lengthy text
 - [ ] Test discovery flow
@@ -472,6 +472,12 @@ Examples:
 **Current phase:** Phase 6 — Location Cards
 
 **Current milestone:** Location Cards
+
+**Next architectural decision:** Travel/route/location data model and travel-time representation
+
+**Current phase:** Phase 7 — Discovery System
+
+**Current milestone:** Discovery System
 
 **Next architectural decision:** Travel/route/location data model and travel-time representation
 
