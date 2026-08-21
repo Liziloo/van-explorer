@@ -1,25 +1,12 @@
 export function startTracking(onLocationUpdate) {
-    // Simulate a van moving from first stop toward second stop
-    // over 2 minutes, updating every 2 seconds
-
-    const startLat = 51.505;      // approx location of first stop
-    const startLng = -0.09;
-    const endLat   = 51.510;
-    const endLng   = -0.08;
-
-    const totalSteps = 60;                 // 2 minutes / 2 seconds = 60 steps
+    // Pure mock: move van linearly by 0.0001 deg/tick, update every 2 seconds
     const intervalMs = 2000;
-    let step = 0;
+    let lat = 51.505;
+    let lng = -0.09;
 
     const intervalId = setInterval(() => {
-        step += 1;
-        if (step > totalSteps) {
-            clearInterval(intervalId);
-            return;
-        }
-        const fraction = step / totalSteps;
-        const lat = startLat + (endLat - startLat) * fraction;
-        const lng = startLng + (endLng - startLng) * fraction;
+        lat += 0.0001;
+        lng += 0.0001;
         onLocationUpdate({ latitude: lat, longitude: lng });
     }, intervalMs);
 

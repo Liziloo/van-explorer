@@ -135,16 +135,16 @@
 
 # Phase 4 — Current Position
 
-- [x] Request browser geolocation permission
-- [x] Retrieve current position
-- [x] Display current-position marker
-- [x] Update current position
-- [x] Handle denied permission
-- [x] Handle unavailable location
-- [x] Handle location errors
-- [x] Handle stale position
-- [x] Determine position relative to route
-- [x] Test GPS behavior on actual mobile hardware
+- [x] Request browser geolocation permission (MOCKED)
+- [x] Retrieve current position (MOCKED)
+- [x] Display current-position marker (MOCKED)
+- [ ] Update current position
+- [ ] Handle denied permission
+- [ ] Handle unavailable location
+- [ ] Handle location errors
+- [ ] Handle stale position
+- [ ] Determine position relative to route
+- [ ] Test GPS behavior on actual mobile hardware
 
 ## Milestone 4
 
@@ -469,7 +469,7 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 4 — Current Position
+**Current phase:** Phase 5 — Travel Context Engine
 
 **Current milestone:** Define/finalize V1 architecture and data contracts
 
