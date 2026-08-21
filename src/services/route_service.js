@@ -55,6 +55,8 @@ export async function getRouteMetadata(origin, destination) {
     throw new Error('No route returned by Google Routes API');
   }
 
+  console.log('Route successfully fetched from Google');
+
   return {
     distanceKm: route.distanceMeters / 1000,
     durationSeconds: parseDuration(route.duration),

@@ -48,6 +48,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
 
+        // Draw route once, never again in the tracking loop
         if (routeMetadata && routeMetadata.polyline) {
             drawRoute(m, routeMetadata);
         } else {

@@ -36,6 +36,7 @@ let vanMarker = null;
 export function updateVanMarker(map, coords) {
     console.log('Map: Drawing van at', coords);
     const latlng = [coords.latitude, coords.longitude];
+    // Ensure we only move the existing van marker, not remove other layers
     if (vanMarker) {
         vanMarker.setLatLng(latlng);
     } else {

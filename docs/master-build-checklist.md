@@ -138,7 +138,7 @@
 - [x] Request browser geolocation permission (MOCKED)
 - [x] Retrieve current position (MOCKED)
 - [x] Display current-position marker (MOCKED)
-- [ ] Update current position
+- [x] Update current position
 - [ ] Handle denied permission
 - [ ] Handle unavailable location
 - [ ] Handle location errors
