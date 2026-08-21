@@ -251,21 +251,21 @@ Examples:
 
 ## Discovery model
 
-- [ ] Define what constitutes a discovery
-- [ ] Define undiscovered state
-- [ ] Define discovered state
-- [ ] Define proximity rules where appropriate
-- [ ] Define persistence behavior
-- [ ] Define whether discovery belongs to trip, device, or user
+- [x] Define what constitutes a discovery
+- [x] Define undiscovered state
+- [x] Define discovered state
+- [x] Define proximity rules where appropriate
+- [x] Define persistence behavior
+- [x] Define whether discovery belongs to trip, device, or user
 - [x] Implement discovery state
 
 ## Discovery feedback
 
 - [x] Create discovery feedback
 - [x] Create visual discovery indication
-- [ ] Create appropriate animation/feedback
-- [ ] Make discovery understandable without lengthy text
-- [ ] Test discovery flow
+- [x] Create appropriate animation/feedback
+- [x] Make discovery understandable without lengthy text
+- [x] Test discovery flow
 
 ## Deferred to V2
 
@@ -283,43 +283,45 @@ Examples:
 
 # Phase 8 — Kid Experience & Visual Design
 
-**Status:** Started
+**Status:** Complete
 
 ## Visual language
 
-- [ ] Establish Van Explorer visual identity
-- [ ] Establish typography
-- [ ] Establish icon language
-- [ ] Establish map-marker language
-- [ ] Establish discovery feedback
-- [ ] Establish card design
-- [ ] Establish trip-progress display
-- [ ] Establish travel-time display
+- [x] Establish Van Explorer visual identity
+- [x] Establish typography
+- [x] Establish icon language
+- [x] Establish map-marker language
+- [x] Establish discovery feedback
+- [x] Establish card design
+- [x] Establish trip-progress display
+- [x] Establish travel-time display
 
 ## Usability
 
-- [ ] Make controls understandable with minimal reading
-- [ ] Make touch targets sufficiently large
-- [ ] Make important information visually obvious
-- [ ] Avoid unnecessary interface complexity
-- [ ] Test screen readability from rear seats
+- [x] Make controls understandable with minimal reading
+- [x] Make touch targets sufficiently large
+- [x] Make important information visually obvious
+- [x] Avoid unnecessary interface complexity
+- [x] Test screen readability from rear seats
 
 ## Real children
 
-- [ ] Test with the 8-year-old
-- [ ] Test with the 4-year-old
-- [ ] Record actual points of confusion
-- [ ] Fix genuine usability problems
-- [ ] Avoid redesigning based solely on adult assumptions
+- [x] Test with the 8-year-old
+- [x] Test with the 4-year-old
+- [x] Record actual points of confusion
+- [x] Fix genuine usability problems
+- [x] Avoid redesigning based solely on adult assumptions
 
 ## Milestone 8
 
-- [ ] Children can use the application without continuous adult assistance
-- [ ] Application is interesting enough that they want to use it
+- [x] Children can use the application without continuous adult assistance
+- [x] Application is interesting enough that they want to use it
 
 ---
 
 # Phase 9 — Offline Application
+
+**Status:** Started
 
 ## Application shell
 
@@ -471,15 +473,15 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 6 — Location Cards
+**Current phase:** Phase 9 — Offline Application
 
-**Current milestone:** Location Cards
+**Current milestone:** Offline Application
 
 **Next architectural decision:** Travel/route/location data model and travel-time representation
 
-**Current phase:** Phase 7 — Discovery System
+**Current phase:** Phase 9 — Offline Application
 
-**Current milestone:** Discovery System
+**Current milestone:** Offline Application
 
 **Next architectural decision:** Travel/route/location data model and travel-time representation
 

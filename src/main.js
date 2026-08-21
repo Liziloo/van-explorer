@@ -29,13 +29,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         drawRoute(m, data);
         map = m;
 
-        // Use getRouteMetadata to obtain a "Time Remaining" estimate
-        const meta = getRouteMetadata(
-            data.stops[0].location,
-            data.stops[1].location
-        );
-        console.log('Mock ETA:', meta.durationSeconds);
-
         // Determine next stop name
         const nextStop = data.stops[1] ? data.stops[1].name : 'Destination';
 

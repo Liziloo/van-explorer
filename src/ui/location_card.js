@@ -3,10 +3,10 @@ export function showLocationCard(poi) {
     card.innerHTML = `
         <h1>${poi.name}</h1>
         <h3>${poi.category.replace('_', ' ')}</h3>
-        <p>${poi.description}</p>
+        <p><strong>Fun Fact:</strong> ${poi.description}</p>
         <div style="background: #f0f0f0; padding: 15px; border-radius: 10px; margin: 15px 0;">
-            <strong>Can you see it?</strong>
-            <p>Look for: ${poi.name} nearby!</p>
+            <strong style="font-size: 1.6em;">Can you see it?</strong>
+            <p style="font-size: 1.4em; font-weight: bold;">Look for: ${poi.name} nearby!</p>
         </div>
         <button class="close-btn" onclick="document.getElementById('location-card').style.display='none'">CLOSE</button>
     `;
