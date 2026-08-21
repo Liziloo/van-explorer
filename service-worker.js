@@ -13,7 +13,10 @@ const FILES_TO_CACHE = [
   'src/ui/location_card.js',
   'data/sample-trip.json',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+  'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png'
 ];
 
 self.addEventListener('install', (event) => {

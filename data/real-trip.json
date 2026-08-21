@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "trip": {
+    "id": "trip-ohio-001",
+    "name": "Cincinnati to Columbus Zoo",
+    "start": "stop-finneytown",
+    "destination": "stop-columbus-zoo",
+    "legs": [
+      {
+        "id": "leg-001",
+        "startStopId": "stop-finneytown",
+        "endStopId": "stop-columbus-zoo",
+        "plannedRoute": {
+          "geometry": "some geometry"
+        },
+        "poiIds": ["poi-kings-island", "poi-caesar-creek"]
+      }
+    ]
+  },
+  "stops": [
+    {
+      "id": "stop-finneytown",
+      "name": "Finneytown",
+      "type": "destination",
+      "location": { "latitude": 39.2031, "longitude": -84.5120 },
+      "hopedForDeparture": "2026-08-21T09:00:00Z"
+    },
+    {
+      "id": "stop-columbus-zoo",
+      "name": "Columbus Zoo",
+      "type": "destination",
+      "location": { "latitude": 40.1583, "longitude": -83.1136 },
+      "hopedForDeparture": "2026-08-21T18:00:00Z"
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi-kings-island",
+      "name": "Kings Island",
+      "location": { "latitude": 39.3450, "longitude": -84.2631 },
+      "category": "child_interest",
+      "description": "Amusement park with roller coasters"
+    },
+    {
+      "id": "poi-caesar-creek",
+      "name": "Caesar Creek State Park",
+      "location": { "latitude": 39.5070, "longitude": -84.0580 },
+      "category": "natural_landmark",
+      "description": "State park with lake and trails"
+    }
+  ],
+  "timeReferences": [
+    {
+      "id": "bluey",
+      "name": "Bluey",
+      "durationSeconds": 480
+    }
+  ]
+}

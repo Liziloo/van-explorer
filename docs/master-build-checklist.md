@@ -348,9 +348,9 @@ Examples:
 
 # Phase 10 — Real Trip Data
 
-- [ ] Select actual trip
-- [ ] Build actual trip dataset
-- [ ] Add real route
+- [x] Select actual trip
+- [x] Build actual trip dataset
+- [x] Add real route
 - [ ] Add real stops
 - [ ] Add real points of interest
 - [ ] Add kid-interest information
@@ -473,13 +473,13 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 10 — Real Trip Data
+**Current phase:** Phase 11 — Real-World Testing
 
 **Current milestone:** Offline Application
 
 **Next architectural decision:** Travel/route/location data model and travel-time representation
 
-**Current phase:** Phase 10 — Real Trip Data
+**Current phase:** Phase 11 — Real-World Testing
 
 **Current milestone:** Offline Application
 

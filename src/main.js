@@ -23,8 +23,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let lastCoords = null;
 
     try {
-        const data = await loadTripData('data/sample-trip.json');
-        const m = initMap('map', data.stops[0].location);
+        const data = await loadTripData('data/real-trip.json');
+        const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
         addMarkers(m, data);
         drawRoute(m, data);
         map = m;
