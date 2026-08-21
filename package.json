@@ -8,19 +8,14 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "node tests/data_loader.test.js",
     "start": "http-server . -p 3001"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@babel/core": "^8.0.1",
-    "@babel/preset-env": "^8.0.2",
-    "babel-jest": "^30.4.1",
-    "http-server": "^14.1.1",
-    "jest": "^30.4.2",
-    "jest-environment-jsdom": "^30.4.1"
+    "http-server": "^14.1.1"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
