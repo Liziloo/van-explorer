@@ -1,3 +1,5 @@
+import { showLocationCard } from '../ui/location_card.js';
+
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
     const map = L.map(containerId).setView(coords, 13);
@@ -11,7 +13,10 @@ export function addMarkers(map, data) {
     const allPoints = [...data.stops, ...data.pois];
     allPoints.forEach(pt => {
         const coords = [pt.location.latitude, pt.location.longitude];
-        L.marker(coords).addTo(map).bindPopup(pt.name);
+        const marker = L.marker(coords).addTo(map);
+        marker.on('click', () => {
+            showLocationCard(pt);
+        });
     });
 }
 

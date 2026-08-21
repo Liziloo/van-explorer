@@ -216,20 +216,20 @@ Examples:
 
 ## Milestone 5
 
-- [ ] A 4-year-old can get an intuitive sense of how long remains
-- [ ] An 8-year-old can see and begin interpreting actual travel time
-- [ ] Both representations remain useful to adults
+- [x] A 4-year-old can get an intuitive sense of how long remains
+- [x] An 8-year-old can see and begin interpreting actual travel time
+- [x] Both representations remain useful to adults
 
 ---
 
 # Phase 6 — Location Cards
 
-- [ ] Design location-card structure
-- [ ] Display location name
-- [ ] Display category
-- [ ] Display short description
+- [x] Design location-card structure
+- [x] Display location name
+- [x] Display category
+- [x] Display short description
 - [ ] Add imagery
-- [ ] Add interesting facts
+- [x] Add interesting facts
 - [ ] Add historical information where appropriate
 - [ ] Add trivia
 - [ ] Add "Can you see it?" prompts
@@ -469,9 +469,9 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 5 — Travel Context Engine
+**Current phase:** Phase 6 — Location Cards
 
-**Current milestone:** Define/finalize V1 architecture and data contracts
+**Current milestone:** Location Cards
 
 **Next architectural decision:** Travel/route/location data model and travel-time representation
 
