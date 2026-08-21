@@ -1,4 +1,5 @@
 import { loadTripData } from './data_loader.js';
+import { CONFIG } from './config.js';
 import { initMap, addMarkers, drawRoute, updateVanMarker } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
@@ -21,12 +22,39 @@ function showDiscoveryToast(name) {
 document.addEventListener('DOMContentLoaded', async () => {
     let map;
     let lastCoords = null;
+    let routeMetadata = null;
 
     try {
         const data = await loadTripData('data/real-trip.json');
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
         addMarkers(m, data);
-        drawRoute(m, data);
+
+        // Get route metadata from Google if not mocking
+        if (CONFIG.USE_MOCK_ROUTING) {
+            routeMetadata = await getRouteMetadata(
+                { latitude: 39.2031, longitude: -84.5120 },
+                { latitude: 40.1583, longitude: -83.1136 }
+            );
+        } else {
+            const startStop = data.stops.find(s => s.id === data.trip.start);
+            const destStop = data.stops.find(s => s.id === data.trip.destination);
+            if (startStop && destStop) {
+                routeMetadata = await getRouteMetadata(
+                    startStop.location,
+                    destStop.location
+                );
+            } else {
+                console.warn('Cannot find start/destination stops');
+            }
+        }
+
+        if (routeMetadata && routeMetadata.polyline) {
+            drawRoute(m, routeMetadata);
+        } else {
+            // fallback to stops-based route drawing
+            drawRoute(m, data);
+        }
+
         map = m;
 
         // Determine next stop name
@@ -47,27 +75,32 @@ document.addEventListener('DOMContentLoaded', async () => {
                 map.panTo([loc.latitude, loc.longitude]);
                 lastCoords = loc;
 
-                // Compute dynamic ETA based on distance to final stop
-                const endStop = data.stops[data.stops.length - 1];
-                const endLat = endStop.location.latitude;
-                const endLng = endStop.location.longitude;
+                // Compute remaining time using real route duration if available
+                let secondsRemaining;
+                if (routeMetadata && routeMetadata.durationSeconds) {
+                    secondsRemaining = routeMetadata.durationSeconds;
+                } else {
+                    // fallback to haversine approximation
+                    const endStop = data.stops[data.stops.length - 1];
+                    const endLat = endStop.location.latitude;
+                    const endLng = endStop.location.longitude;
 
-                // Haversine distance in meters
-                function haversine(lat1, lon1, lat2, lon2) {
-                    const R = 6371000; // metres
-                    const toRad = x => x * Math.PI / 180;
-                    const dLat = toRad(lat2 - lat1);
-                    const dLon = toRad(lon2 - lon1);
-                    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                              Math.sin(dLon/2) * Math.sin(dLon/2);
-                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                    return R * c;
+                    function haversine(lat1, lon1, lat2, lon2) {
+                        const R = 6371000; // metres
+                        const toRad = x => x * Math.PI / 180;
+                        const dLat = toRad(lat2 - lat1);
+                        const dLon = toRad(lon2 - lon1);
+                        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                                  Math.sin(dLon/2) * Math.sin(dLon/2);
+                        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                        return R * c;
+                    }
+
+                    const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
+                    const speedMetersPerSec = 20; // mock speed ~72 km/h
+                    secondsRemaining = Math.max(0, distanceMeters / speedMetersPerSec);
                 }
-
-                const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
-                const speedMetersPerSec = 20; // mock speed ~72 km/h
-                const secondsRemaining = Math.max(0, distanceMeters / speedMetersPerSec);
 
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining);

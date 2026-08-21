@@ -164,7 +164,7 @@
 - [x] Define travel-time representation
 - [x] Define source of travel-time estimates
 - [ ] Obtain estimated travel time to next stop
-- [ ] Obtain estimated travel time to destination
+- [x] Obtain estimated travel time to destination
 - [ ] Handle unavailable travel-time estimates
 - [ ] Handle changing estimates
 - [ ] Define rounding rules
