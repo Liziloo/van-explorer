@@ -19,3 +19,19 @@ export function drawRoute(map, data) {
     const stopCoords = data.stops.map(s => [s.location.latitude, s.location.longitude]);
     L.polyline(stopCoords, { color: 'blue', weight: 3 }).addTo(map);
 }
+
+let vanMarker = null;
+
+export function updateVanMarker(map, coords) {
+    const latlng = [coords.latitude, coords.longitude];
+    if (vanMarker) {
+        vanMarker.setLatLng(latlng);
+    } else {
+        vanMarker = L.circleMarker(latlng, {
+            color: 'blue',
+            fillColor: '#3388ff',
+            fillOpacity: 0.8,
+            radius: 10
+        }).addTo(map);
+    }
+}

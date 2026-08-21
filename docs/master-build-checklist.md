@@ -135,9 +135,9 @@
 
 # Phase 4 — Current Position
 
-- [ ] Request browser geolocation permission
-- [ ] Retrieve current position
-- [ ] Display current-position marker
+- [x] Request browser geolocation permission
+- [x] Retrieve current position
+- [x] Display current-position marker
 - [ ] Update current position
 - [ ] Handle denied permission
 - [ ] Handle unavailable location

@@ -1,5 +1,6 @@
 import { loadTripData } from './data_loader.js';
-import { initMap, addMarkers, drawRoute } from './services/map_service.js';
+import { initMap, addMarkers, drawRoute, updateVanMarker } from './services/map_service.js';
+import { startTracking } from './services/location_service.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     try {
@@ -7,7 +8,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const map = initMap('map', data.stops[0].location);
         addMarkers(map, data);
         drawRoute(map, data);
-        console.log('Van Explorer: Phase 3 Complete');
+
+        startTracking(
+            (loc) => updateVanMarker(map, loc),
+            (err) => console.error('Location tracking error:', err)
+        );
+
+        console.log('Van Explorer: Phase 4 Started');
     } catch (e) {
         console.error('Init failed:', e);
     }
