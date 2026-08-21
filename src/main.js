@@ -4,6 +4,6 @@ import { initMap } from './services/map_service.js';
 document.addEventListener('DOMContentLoaded', async () => {
   const tripData = await loadTripData('data/sample-trip.json');
   const firstStop = tripData.stops[0];
-  const center = [firstStop.location.latitude, firstStop.location.longitude];
+  const center = firstStop.location;
   initMap('map', center);
 });
