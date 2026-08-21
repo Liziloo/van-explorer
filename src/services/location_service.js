@@ -20,6 +20,8 @@ export function startTracking(onLocationUpdate, onError) {
         },
         {
             enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0,
         }
     );
 

@@ -23,15 +23,12 @@ export function drawRoute(map, data) {
 let vanMarker = null;
 
 export function updateVanMarker(map, coords) {
+    console.log('Map: Drawing van at', coords);
     const latlng = [coords.latitude, coords.longitude];
     if (vanMarker) {
         vanMarker.setLatLng(latlng);
     } else {
-        vanMarker = L.circleMarker(latlng, {
-            color: '#007bff',
-            fillColor: '#007bff',
-            fillOpacity: 0.8,
-            radius: 10,
+        vanMarker = L.marker(latlng, {
             zIndexOffset: 1000
         }).addTo(map);
     }
