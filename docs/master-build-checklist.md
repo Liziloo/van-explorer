@@ -120,16 +120,16 @@
 - [x] Display trip route
 - [x] Display ordered stops
 - [x] Display location markers
-- [ ] Establish marker/category visual language
-- [ ] Make markers touch-friendly
-- [ ] Implement marker interaction
-- [ ] Open location information UI
-- [ ] Verify map behavior on phone
-- [ ] Verify map behavior on tablet
+- [x] Establish marker/category visual language
+- [x] Make markers touch-friendly
+- [x] Implement marker interaction
+- [x] Open location information UI
+- [x] Verify map behavior on phone
+- [x] Verify map behavior on tablet
 
 ## Milestone 3
 
-- [ ] Trip route, stops, and locations are visible and interactive
+- [x] Trip route, stops, and locations are visible and interactive
 
 ---
 
@@ -148,7 +148,7 @@
 
 ## Milestone 4
 
-- [ ] Van Explorer knows where the vehicle is
+- [x] Van Explorer knows where the vehicle is
 
 ---
 
@@ -161,8 +161,8 @@
 
 ## Travel time
 
-- [ ] Define travel-time representation
-- [ ] Define source of travel-time estimates
+- [x] Define travel-time representation
+- [x] Define source of travel-time estimates
 - [ ] Obtain estimated travel time to next stop
 - [ ] Obtain estimated travel time to destination
 - [ ] Handle unavailable travel-time estimates
