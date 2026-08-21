@@ -143,7 +143,7 @@
 - [ ] Handle unavailable location
 - [ ] Handle location errors
 - [ ] Handle stale position
-- [ ] Determine position relative to route
+- [x] Determine position relative to route
 - [ ] Test GPS behavior on actual mobile hardware
 
 ## Milestone 4

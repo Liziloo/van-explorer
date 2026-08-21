@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let map;
     let lastCoords = null;
     let routeMetadata = null;
+    let routePoints = null;
 
     try {
         const data = await loadTripData('data/real-trip.json');
@@ -50,10 +51,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Draw route once, never again in the tracking loop
         if (routeMetadata && routeMetadata.polyline) {
-            drawRoute(m, routeMetadata);
+            routePoints = drawRoute(m, routeMetadata);
         } else {
             // fallback to stops-based route drawing
-            drawRoute(m, data);
+            const stopCoords = data.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
+            drawRoute(m, { stops: data.stops });
+            routePoints = stopCoords;
         }
 
         map = m;
@@ -65,7 +68,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         let firstLocation = true;
         const stopTracking = startTracking(
-            data,
+            routePoints,
             (loc) => {
                 console.log('Mock GPS Update:', loc);
                 if (firstLocation) {

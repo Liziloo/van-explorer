@@ -24,11 +24,15 @@ export function addMarkers(map, data) {
 
 export function drawRoute(map, routeData) {
     if (routeData.polyline) {
-        L.Polyline.fromEncoded(routeData.polyline, { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
+        const polyline = L.Polyline.fromEncoded(routeData.polyline, { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
+        // The polyline has been drawn; return the decoded LatLng objects
+        return polyline.getLatLngs();
     } else if (routeData.stops) {
-        const stopCoords = routeData.stops.map(s => [s.location.latitude, s.location.longitude]);
+        const stopCoords = routeData.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
         L.polyline(stopCoords, { color: 'blue', weight: 3 }).addTo(map);
+        return stopCoords;
     }
+    return [];
 }
 
 let vanMarker = null;
