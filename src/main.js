@@ -5,6 +5,18 @@ import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
 
+const discoveredIds = new Set();
+
+function showDiscoveryToast(name) {
+    const toast = document.createElement('div');
+    toast.className = 'discovery-toast';
+    toast.textContent = `✨ NEW DISCOVERY: ${name} ✨`;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     let map;
     let lastCoords = null;
@@ -27,32 +39,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const nextStop = data.stops[1] ? data.stops[1].name : 'Destination';
 
         const dashboardEl = document.getElementById('dashboard');
-
-        // Discovery state helper
-        const discoveredIds = new Set();
-        const discoveryToast = (function() {
-            let toastEl = null;
-            let timeout = null;
-
-            function show(poi) {
-                // Remove existing toast if any
-                if (toastEl) {
-                    toastEl.remove();
-                    if (timeout) clearTimeout(timeout);
-                }
-                toastEl = document.createElement('div');
-                toastEl.className = 'discovery-toast';
-                toastEl.textContent = `🎉 NEW DISCOVERY! ${poi.name || 'Unknown'}`;
-                document.body.appendChild(toastEl);
-                timeout = setTimeout(() => {
-                    if (toastEl) {
-                        toastEl.remove();
-                        toastEl = null;
-                    }
-                }, 4000);
-            }
-            return { show };
-        })();
 
         let firstLocation = true;
         const stopTracking = startTracking(
@@ -80,9 +66,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 // Check discoveries
                 if (data.pois) {
-                    checkDiscoveries(loc, data.pois, (poi) => {
-                        discoveryToast.show(poi);
-                    }, discoveredIds);
+                    checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
+                        showDiscoveryToast(poi.name);
+                    });
                 }
             }
         );
