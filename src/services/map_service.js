@@ -28,10 +28,11 @@ export function updateVanMarker(map, coords) {
         vanMarker.setLatLng(latlng);
     } else {
         vanMarker = L.circleMarker(latlng, {
-            color: 'blue',
-            fillColor: '#3388ff',
+            color: '#007bff',
+            fillColor: '#007bff',
             fillOpacity: 0.8,
-            radius: 10
+            radius: 10,
+            zIndexOffset: 1000
         }).addTo(map);
     }
 }

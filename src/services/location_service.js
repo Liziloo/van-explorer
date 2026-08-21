@@ -5,6 +5,7 @@ export function startTracking(onLocationUpdate, onError) {
         return;
     }
 
+    console.log('Geolocation started');
     const watchId = navigator.geolocation.watchPosition(
         (position) => {
             const { latitude, longitude } = position.coords;

@@ -9,8 +9,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         addMarkers(map, data);
         drawRoute(map, data);
 
+        let firstLocation = true;
         startTracking(
-            (loc) => updateVanMarker(map, loc),
+            (loc) => {
+                console.log('GPS Update:', loc);
+                if (firstLocation) {
+                    map.setView([loc.latitude, loc.longitude], 15);
+                    firstLocation = false;
+                }
+                updateVanMarker(map, loc);
+            },
             (err) => console.error('Location tracking error:', err)
         );
 
