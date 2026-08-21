@@ -325,12 +325,12 @@ Examples:
 
 ## Application shell
 
-- [ ] Add service worker
-- [ ] Cache HTML
-- [ ] Cache CSS
-- [ ] Cache JavaScript
+- [x] Add service worker
+- [x] Cache HTML
+- [x] Cache CSS
+- [x] Cache JavaScript
 - [ ] Cache application assets
-- [ ] Cache trip data
+- [x] Cache trip data
 - [ ] Verify application starts without Internet
 - [ ] Verify previously loaded trip remains usable offline
 
@@ -473,13 +473,13 @@ Examples:
 
 # Current Project State
 
-**Current phase:** Phase 9 — Offline Application
+**Current phase:** Phase 10 — Real Trip Data
 
 **Current milestone:** Offline Application
 
 **Next architectural decision:** Travel/route/location data model and travel-time representation
 
-**Current phase:** Phase 9 — Offline Application
+**Current phase:** Phase 10 — Real Trip Data
 
 **Current milestone:** Offline Application
 
