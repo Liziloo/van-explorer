@@ -107,7 +107,7 @@
 
 ## Milestone 2
 
-- [ ] Application can reliably load and understand a complete trip
+- [x] Application can reliably load and understand a complete trip
 
 ---
 

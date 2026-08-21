@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "trip": {
+    "id": "trip-001",
+    "name": "Sample Trip",
+    "start": "stop-001",
+    "destination": "stop-002",
+    "legs": [
+      {
+        "id": "leg-001",
+        "startStopId": "stop-001",
+        "endStopId": "stop-002",
+        "plannedRoute": {
+          "geometry": "some geometry"
+        },
+        "poiIds": ["poi-001", "poi-002"]
+      }
+    ]
+  },
+  "stops": [
+    {
+      "id": "stop-001",
+      "name": "Start Stop",
+      "type": "destination",
+      "location": { "latitude": 51.505, "longitude": -0.09 },
+      "hopedForDeparture": "2026-08-21T09:00:00Z"
+    },
+    {
+      "id": "stop-002",
+      "name": "End Stop",
+      "type": "destination",
+      "location": { "latitude": 51.51, "longitude": -0.1 },
+      "hopedForDeparture": "2026-08-21T18:00:00Z"
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi-001",
+      "name": "Big Ben",
+      "location": { "latitude": 51.5007, "longitude": -0.1246 },
+      "category": "historical_site",
+      "description": "Famous clock tower"
+    },
+    {
+      "id": "poi-002",
+      "name": "London Eye",
+      "location": { "latitude": 51.5033, "longitude": -0.1196 },
+      "category": "child_interest",
+      "description": "Ferris wheel"
+    }
+  ],
+  "timeReferences": [
+    {
+      "id": "bluey",
+      "name": "Bluey",
+      "durationSeconds": 480
+    }
+  ]
+}
