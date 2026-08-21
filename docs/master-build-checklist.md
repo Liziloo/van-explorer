@@ -277,11 +277,13 @@ Examples:
 
 ## Milestone 7
 
-- [ ] Discovering something feels meaningfully different from merely tapping a map marker
+- [x] Discovering something feels meaningfully different from merely tapping a map marker
 
 ---
 
 # Phase 8 — Kid Experience & Visual Design
+
+**Status:** Started
 
 ## Visual language
 

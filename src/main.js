@@ -4,6 +4,7 @@ import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
+import { showLocationCard } from './ui/location_card.js';
 
 const discoveredIds = new Set();
 
@@ -52,9 +53,30 @@ document.addEventListener('DOMContentLoaded', async () => {
                 updateVanMarker(map, loc);
                 lastCoords = loc;
 
-                // Update dashboard with ETA
-                const clockStr = formatClockTime(meta.durationSeconds);
-                const kidStr = formatKidTime(meta.durationSeconds);
+                // Compute dynamic ETA based on distance to final stop
+                const endStop = data.stops[data.stops.length - 1];
+                const endLat = endStop.location.latitude;
+                const endLng = endStop.location.longitude;
+
+                // Haversine distance in meters
+                function haversine(lat1, lon1, lat2, lon2) {
+                    const R = 6371000; // metres
+                    const toRad = x => x * Math.PI / 180;
+                    const dLat = toRad(lat2 - lat1);
+                    const dLon = toRad(lon2 - lon1);
+                    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                              Math.sin(dLon/2) * Math.sin(dLon/2);
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                    return R * c;
+                }
+
+                const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
+                const speedMetersPerSec = 20; // mock speed ~72 km/h
+                const secondsRemaining = Math.max(0, distanceMeters / speedMetersPerSec);
+
+                const clockStr = formatClockTime(secondsRemaining);
+                const kidStr = formatKidTime(secondsRemaining);
 
                 if (dashboardEl) {
                     dashboardEl.innerHTML = `
