@@ -81,7 +81,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const dashboardEl = document.getElementById('dashboard');
 
         let firstLocation = true;
-        let lastTown = '';
         const stopTracking = startTracking(
             routePoints,
             (loc) => {
