@@ -9,6 +9,26 @@ import { showLocationCard } from './ui/location_card.js';
 
 const discoveredIds = new Set();
 
+const towns = [
+    { name: 'Finneytown', lat: 39.2031, lng: -84.5120 },
+    { name: 'Kings Island', lat: 39.3450, lng: -84.2631 },
+    { name: 'Caesar Creek', lat: 39.5070, lng: -84.0580 },
+    { name: 'Columbus Zoo', lat: 40.1583, lng: -83.1136 }
+];
+
+function findNearestTown(loc, towns) {
+    let nearest = towns[0];
+    let minDist = Infinity;
+    for (const t of towns) {
+        const d = Math.sqrt((t.lat - loc.latitude) ** 2 + (t.lng - loc.longitude) ** 2);
+        if (d < minDist) {
+            minDist = d;
+            nearest = t;
+        }
+    }
+    return nearest;
+}
+
 function showDiscoveryToast(name) {
     const toast = document.createElement('div');
     toast.className = 'discovery-toast';
@@ -76,7 +96,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     firstLocation = false;
                 }
                 updateVanMarker(map, loc);
-                map.panTo([loc.latitude, loc.longitude]);
                 lastCoords = loc;
 
                 // Compute remaining time using real route duration if available
@@ -110,10 +129,30 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 if (dashboardEl) {
+                    // compute distance to destination
+                    const endStop = data.stops[data.stops.length - 1];
+                    const endLat = endStop.location.latitude;
+                    const endLng = endStop.location.longitude;
+                    const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
+                    const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
+
+                    // find nearest town
+                    const nearestTown = findNearestTown(loc, towns);
+
                     dashboardEl.innerHTML = `
-                        <h2>${nextStop}</h2>
-                        <p class="clock-time">⏱ ${clockStr}</p>
-                        <p class="kid-time">${kidStr}</p>
+                        <div class="dashboard-section where-we-are">
+                            <h2>Where we are</h2>
+                            <p class="town-name">${nearestTown.name}</p>
+                        </div>
+                        <div class="dashboard-section how-far">
+                            <h2>How far</h2>
+                            <p class="miles-remaining">${distanceMiles} miles to go</p>
+                        </div>
+                        <div class="dashboard-section how-long">
+                            <h2>How long</h2>
+                            <p class="clock-time">⏱ ${clockStr}</p>
+                            <p class="kid-time">${kidStr}</p>
+                        </div>
                     `;
                 }
 
@@ -123,7 +162,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         showDiscoveryToast(poi.name);
                     });
                 }
-            }
+            }, { speedMultiplier: 20 }
         );
 
         console.log('Van Explorer: Phase 4 & 5 (Mock) started');

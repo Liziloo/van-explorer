@@ -30,3 +30,32 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     display: block; width: 100%; padding: 20px; background: #ff4444; 
     color: white; border: none; border-radius: 15px; font-size: 1.5rem; margin-top: 20px;
 }
+.dashboard-section {
+    margin: 10px 0;
+    padding: 10px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 15px;
+}
+.dashboard-section h2 {
+    font-size: 1.2rem;
+    margin: 0 0 5px 0;
+    color: #ffcc00;
+}
+.town-name {
+    font-size: 2rem;
+    font-weight: bold;
+    margin: 0;
+}
+.miles-remaining {
+    font-size: 1.8rem;
+    font-weight: bold;
+    margin: 0;
+}
+.clock-time {
+    font-size: 1.5rem;
+    margin: 5px 0;
+}
+.kid-time {
+    font-size: 1.5rem;
+    margin: 5px 0;
+}

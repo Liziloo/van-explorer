@@ -48,4 +48,5 @@ export function updateVanMarker(map, coords) {
             zIndexOffset: 1000
         }).addTo(map);
     }
+    map.panTo(latlng, { animate: true, duration: 1.5 });
 }
