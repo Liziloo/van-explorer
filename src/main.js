@@ -7,6 +7,18 @@ import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 
+function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // metres
+    const toRad = x => x * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+}
+
 const discoveredIds = new Set();
 
 const towns = [
@@ -108,18 +120,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const endLat = endStop.location.latitude;
                     const endLng = endStop.location.longitude;
 
-                    function haversine(lat1, lon1, lat2, lon2) {
-                        const R = 6371000; // metres
-                        const toRad = x => x * Math.PI / 180;
-                        const dLat = toRad(lat2 - lat1);
-                        const dLon = toRad(lon2 - lon1);
-                        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                                  Math.sin(dLon/2) * Math.sin(dLon/2);
-                        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                        return R * c;
-                    }
-
                     const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
                     const speedMetersPerSec = 20; // mock speed ~72 km/h
                     secondsRemaining = Math.max(0, distanceMeters / speedMetersPerSec);
@@ -129,31 +129,35 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 if (dashboardEl) {
-                    // compute distance to destination
-                    const endStop = data.stops[data.stops.length - 1];
-                    const endLat = endStop.location.latitude;
-                    const endLng = endStop.location.longitude;
-                    const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
-                    const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
+                    try {
+                        // compute distance to destination
+                        const endStop = data.stops[data.stops.length - 1];
+                        const endLat = endStop.location.latitude;
+                        const endLng = endStop.location.longitude;
+                        const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
+                        const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
 
-                    // find nearest town
-                    const nearestTown = findNearestTown(loc, towns);
+                        // find nearest town
+                        const nearestTown = findNearestTown(loc, towns);
 
-                    dashboardEl.innerHTML = `
-                        <div class="dashboard-section where-we-are">
-                            <h2>Where we are</h2>
-                            <p class="town-name">${nearestTown.name}</p>
-                        </div>
-                        <div class="dashboard-section how-far">
-                            <h2>How far</h2>
-                            <p class="miles-remaining">${distanceMiles} miles to go</p>
-                        </div>
-                        <div class="dashboard-section how-long">
-                            <h2>How long</h2>
-                            <p class="clock-time">⏱ ${clockStr}</p>
-                            <p class="kid-time">${kidStr}</p>
-                        </div>
-                    `;
+                        dashboardEl.innerHTML = `
+                            <div class="dashboard-section where-we-are">
+                                <h2>Where we are</h2>
+                                <p class="town-name">${nearestTown.name}</p>
+                            </div>
+                            <div class="dashboard-section how-far">
+                                <h2>How far</h2>
+                                <p class="miles-remaining">${distanceMiles} miles to go</p>
+                            </div>
+                            <div class="dashboard-section how-long">
+                                <h2>How long</h2>
+                                <p class="clock-time">⏱ ${clockStr}</p>
+                                <p class="kid-time">${kidStr}</p>
+                            </div>
+                        `;
+                    } catch (dashboardError) {
+                        console.error('Dashboard update error:', dashboardError);
+                    }
                 }
 
                 // Check discoveries

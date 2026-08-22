@@ -40,6 +40,7 @@ export function startTracking(routePoints, onLocationUpdate, options = {}) {
             onLocationUpdate({ latitude: last.lat, longitude: last.lng });
             return;
         }
+        console.log("Advancing to point:", index);
         const pt = interpolated[index];
         onLocationUpdate({ latitude: pt.lat, longitude: pt.lng });
         index++;
