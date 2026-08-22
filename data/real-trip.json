@@ -54,10 +54,14 @@
       "photoUrls": [
         "https://images.unsplash.com/photo-1566156654005-9ec5a5c17027?w=600"
       ],
+      "photos": [
+        "https://images.unsplash.com/photo-1566156654005-9ec5a5c17027?w=600"
+      ],
       "funFacts": [
         "Kings Island opened in 1972.",
         "It has over 39 rides.",
-        "The Beast is the world's longest wooden roller coaster."
+        "The Beast is the world's longest wooden roller coaster.",
+        "It has 15 roller coasters!"
       ],
       "trivia": "Did you know? Kings Island was originally a soybean field."
     },
@@ -66,7 +70,13 @@
       "name": "Caesar Creek State Park",
       "location": { "latitude": 39.5070, "longitude": -84.0580 },
       "category": "natural_landmark",
-      "description": "State park with lake and trails"
+      "description": "State park with lake and trails",
+      "funFacts": [
+        "You can find fossils here!"
+      ],
+      "thingsToLookFor": [
+        "A big blue lake"
+      ]
     }
   ],
   "timeReferences": [

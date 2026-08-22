@@ -1,5 +1,7 @@
 import { showLocationCard } from '../ui/location_card.js';
 
+const poiMarkers = {};
+
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
     // Use Cincinnati coordinates as default to avoid flickering to London
@@ -19,7 +21,24 @@ export function addMarkers(map, data) {
         marker.on('click', () => {
             showLocationCard(pt);
         });
+        // Store POI markers for later discovery styling
+        if (data.pois && data.pois.includes(pt)) {
+            poiMarkers[pt.id] = marker;
+        }
     });
+}
+
+export function markPoiDiscovered(poiId) {
+    const marker = poiMarkers[poiId];
+    if (!marker) return;
+    // Change marker icon to a gold star
+    const starIcon = L.divIcon({
+        className: 'discovered-poi-icon',
+        html: '⭐',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+    });
+    marker.setIcon(starIcon);
 }
 
 export function drawRoute(map, routeData) {

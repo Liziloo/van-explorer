@@ -43,12 +43,10 @@ export function startTracking(routePoints, onLocationUpdate, options = {}) {
             pt = interpolated[interpolated.length - 1];
             idx = interpolated.length - 1;
         } else {
-            console.log("Advancing to point:", index);
             pt = interpolated[index];
             idx = index;
             index++;
         }
-        console.log("GPS Service: Sending update for index", idx);
         onLocationUpdate({
             latitude: pt.lat,
             longitude: pt.lng,

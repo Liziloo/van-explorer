@@ -1,6 +1,6 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
-import { initMap, addMarkers, drawRoute, updateVanMarker } from './services/map_service.js';
+import { initMap, addMarkers, drawRoute, updateVanMarker, markPoiDiscovered } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -100,9 +100,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
                 const mockSpeedMPH = 60;
                 const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
-                console.log("1. GPS Update Received:", loc);
-                console.log("2. Distance Calculated:", distanceMiles);
-                console.log("3. Time Calculated:", secondsRemaining);
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
@@ -139,6 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (data.pois) {
                     checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
                         showDiscoveryToast(poi.name);
+                        markPoiDiscovered(poi.id);
                     });
                 }
             }, { speedMultiplier: 20 }

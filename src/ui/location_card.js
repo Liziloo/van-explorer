@@ -3,8 +3,9 @@ export function showLocationCard(poi) {
 
     // Build photos section
     let photosHtml = '';
-    if (poi.photoUrls && poi.photoUrls.length > 0) {
-        photosHtml = `<div class="card-photos">${poi.photoUrls.map(url =>
+    const photoUrls = poi.photoUrls || poi.photos || [];
+    if (photoUrls.length > 0) {
+        photosHtml = `<div class="card-photos">${photoUrls.map(url =>
             `<img src="${url}" alt="${poi.name}" class="card-photo" />`
         ).join('')}</div>`;
     }
@@ -14,6 +15,13 @@ export function showLocationCard(poi) {
     if (poi.funFacts && poi.funFacts.length > 0) {
         const items = poi.funFacts.map(f => `<li>${f}</li>`).join('');
         funFactsHtml = `<ul class="fun-facts">${items}</ul>`;
+    }
+
+    // Build thingsToLookFor section (Backseat Challenges)
+    let thingsToLookForHtml = '';
+    if (poi.thingsToLookFor && poi.thingsToLookFor.length > 0) {
+        const items = poi.thingsToLookFor.map(t => `<li>${t}</li>`).join('');
+        thingsToLookForHtml = `<div class="can-you-see"><strong>Backseat Challenges</strong><ul>${items}</ul></div>`;
     }
 
     // Build trivia section
@@ -43,6 +51,7 @@ export function showLocationCard(poi) {
             <h3>${poi.category ? poi.category.replace(/_/g, ' ') : ''}</h3>
             <p class="description">${poi.description || ''}</p>
             ${funFactsHtml}
+            ${thingsToLookForHtml}
             ${triviaHtml}
             ${choiceGroupsHtml}
             <div class="can-you-see">
