@@ -110,6 +110,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     try {
                         const progress = totalPoints > 0 ? index / totalPoints : 0;
                         const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
+                        console.log('Progress:', progress.toFixed(2), 'Town:', ctx.town);
 
                         // Only update DOM if town changed to avoid flickering
                         if (ctx.town !== lastTown) {
@@ -117,7 +118,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             dashboardEl.innerHTML = `
                                 <div class="dashboard-section where-we-are">
                                     <h2>Where we are</h2>
-                                    <p class="town-name">${ctx.town}</p>
+                                    <h2 class="town-name">${ctx.town}</h2>
                                     <p class="location-context">${ctx.county} County, ${ctx.state}</p>
                                 </div>
                                 <div class="dashboard-section how-far">
