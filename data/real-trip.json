@@ -2,18 +2,27 @@
   "version": 1,
   "trip": {
     "id": "trip-ohio-001",
-    "name": "Cincinnati to Columbus Zoo",
+    "name": "Cincinnati to Boston",
     "start": "stop-finneytown",
-    "destination": "stop-columbus-zoo",
+    "destination": "stop-boston",
     "legs": [
       {
         "id": "leg-001",
         "startStopId": "stop-finneytown",
-        "endStopId": "stop-columbus-zoo",
+        "endStopId": "stop-hershey",
         "plannedRoute": {
           "geometry": "some geometry"
         },
         "poiIds": ["poi-kings-island", "poi-caesar-creek"]
+      },
+      {
+        "id": "leg-002",
+        "startStopId": "stop-hershey",
+        "endStopId": "stop-boston",
+        "plannedRoute": {
+          "geometry": "some geometry"
+        },
+        "poiIds": ["poi-hersheypark", "poi-boston-common"]
       }
     ]
   },
@@ -26,22 +35,29 @@
       "hopedForDeparture": "2026-08-21T09:00:00Z"
     },
     {
-      "id": "stop-columbus-zoo",
-      "name": "Columbus Zoo",
-      "type": "destination",
-      "location": { "latitude": 40.1583, "longitude": -83.1136 },
+      "id": "stop-hershey",
+      "name": "Hershey",
+      "type": "overnight",
+      "location": { "latitude": 40.2859, "longitude": -76.6502 },
       "hopedForDeparture": "2026-08-21T18:00:00Z",
       "choiceGroups": [
         {
-          "id": "cg-lunch",
-          "title": "What's for lunch?",
+          "id": "cg-dinner",
+          "title": "What's for dinner?",
           "required": true,
           "choices": [
-            { "id": "choice-pizza", "name": "Pizza", "description": "Cheesy pepperoni pizza", "location": { "latitude": 40.1583, "longitude": -83.1136 } },
-            { "id": "choice-hotdog", "name": "Hot Dogs", "description": "Classic ballpark hot dog", "location": { "latitude": 40.1583, "longitude": -83.1136 } }
+            { "id": "choice-burger", "name": "Burger", "description": "Juicy cheeseburger", "location": { "latitude": 40.2859, "longitude": -76.6502 } },
+            { "id": "choice-pasta", "name": "Pasta", "description": "Spaghetti with meatballs", "location": { "latitude": 40.2859, "longitude": -76.6502 } }
           ]
         }
       ]
+    },
+    {
+      "id": "stop-boston",
+      "name": "Boston",
+      "type": "destination",
+      "location": { "latitude": 42.3601, "longitude": -71.0589 },
+      "hopedForDeparture": "2026-08-22T18:00:00Z"
     }
   ],
   "pois": [
@@ -76,6 +92,32 @@
       ],
       "thingsToLookFor": [
         "A big blue lake"
+      ]
+    },
+    {
+      "id": "poi-hersheypark",
+      "name": "Hersheypark",
+      "location": { "latitude": 40.2870, "longitude": -76.6510 },
+      "category": "child_interest",
+      "description": "Amusement park with chocolate theme",
+      "funFacts": [
+        "Hersheypark opened in 1906.",
+        "It has over 70 rides."
+      ],
+      "trivia": "Did you know? Hershey's chocolate was invented here."
+    },
+    {
+      "id": "poi-boston-common",
+      "name": "Boston Common",
+      "location": { "latitude": 42.3550, "longitude": -71.0650 },
+      "category": "natural_landmark",
+      "description": "Historic public park",
+      "funFacts": [
+        "Boston Common is the oldest city park in the United States.",
+        "It was established in 1634."
+      ],
+      "thingsToLookFor": [
+        "A big pond"
       ]
     }
   ],

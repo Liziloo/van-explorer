@@ -79,6 +79,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         const nextStop = data.stops[1] ? data.stops[1].name : 'Destination';
 
         const dashboardEl = document.getElementById('dashboard');
+        const vanIcon = document.getElementById('van-icon');
+
+        // Compute total distance of entire trip (all legs combined)
+        const orderedStops = data.stops; // already in order: start, Hershey, Boston
+        let totalDistanceMeters = 0;
+        for (let i = 0; i < orderedStops.length - 1; i++) {
+            const a = orderedStops[i].location;
+            const b = orderedStops[i+1].location;
+            totalDistanceMeters += haversine(a.latitude, a.longitude, b.latitude, b.longitude);
+        }
+        const totalDistanceMiles = totalDistanceMeters * 0.000621371;
 
         let firstLocation = true;
         const stopTracking = startTracking(
@@ -102,6 +113,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
+
+                // Compute progress percentage for ribbon
+                const distanceFromStart = haversine(loc.latitude, loc.longitude,
+                    orderedStops[0].location.latitude, orderedStops[0].location.longitude);
+                const progressFraction = totalDistanceMeters > 0 ? distanceFromStart / totalDistanceMeters : 0;
+                const progressPercent = Math.min(progressFraction * 100, 100);
+
+                // Update ribbon van icon position
+                if (vanIcon) {
+                    vanIcon.style.left = progressPercent + '%';
+                }
 
                 if (dashboardEl) {
                     try {
