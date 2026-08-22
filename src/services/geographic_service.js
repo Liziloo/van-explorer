@@ -25,8 +25,10 @@ const MOCK_THRESHOLDS = [
 ];
 
 export function getGeographicContext(latitude, longitude, progress) {
-    // Find the highest threshold <= progress
-    const ctx = MOCK_THRESHOLDS.slice().reverse().find(t => progress >= t.threshold) || MOCK_THRESHOLDS[0];
+    const thresholds = [...MOCK_THRESHOLDS].sort((a, b) => b.threshold - a.threshold);
+    const match = thresholds.find(t => progress >= t.threshold);
+    const ctx = match || MOCK_THRESHOLDS[0];
+
     return {
         town: ctx.town,
         county: ctx.county,

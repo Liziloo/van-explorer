@@ -58,6 +58,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 legDistances.push(0);
             }
         }
+        const legCumulativeDistances = [];
+        let cumulativeLegDistance = 0;
+
+        for (let i = 0; i < legDistances.length; i++) {
+            cumulativeLegDistance += legDistances[i];
+            legCumulativeDistances.push(cumulativeLegDistance);
+        }
+
+        const totalLegDistanceMeters = legCumulativeDistances[legCumulativeDistances.length - 1] || 0;
+
         let currentLegIndex = 0;
 
         // Initial markers for the first leg
@@ -92,23 +102,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             routePoints = stopCoords;
         }
 
-        // Precompute cumulative distances along route points for ribbon progress
-        let cumulativeDistances = [];
-        if (routePoints && routePoints.length > 0) {
-            let cumDist = 0;
-            cumulativeDistances.push(0);
-            for (let i = 1; i < routePoints.length; i++) {
-                const prev = routePoints[i - 1];
-                const curr = routePoints[i];
-                const lat1 = prev.lat || prev.latitude;
-                const lng1 = prev.lng || prev.longitude;
-                const lat2 = curr.lat || curr.latitude;
-                const lng2 = curr.lng || curr.longitude;
-                cumDist += haversine(lat1, lng1, lat2, lng2);
-                cumulativeDistances.push(cumDist);
-            }
-        }
-        const totalTripDistance = cumulativeDistances.length > 0 ? cumulativeDistances[cumulativeDistances.length - 1] : 0;
+        const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
+        const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
+
+        const totalTripDistance = haversine(
+            tripStartStop.location.latitude,
+            tripStartStop.location.longitude,
+            tripEndStop.location.latitude,
+            tripEndStop.location.longitude
+        );
 
         map = m;
 
@@ -123,6 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const stopTracking = startTracking(
             routePoints,
             (loc) => {
+                try {
                 const { index, totalPoints } = loc;
                 if (firstLocation) {
                     map.setView([loc.latitude, loc.longitude], 15);
@@ -131,71 +134,67 @@ document.addEventListener('DOMContentLoaded', async () => {
                 updateVanMarker(map, loc);
                 lastCoords = loc;
 
-                // Compute remaining time using distance and mock speed
-                const endStop = data.stops[data.stops.length - 1];
-                const endLat = endStop.location.latitude;
-                const endLng = endStop.location.longitude;
-                const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
-                const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
-                const mockSpeedMPH = 60;
-                const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
-                const clockStr = formatClockTime(secondsRemaining);
-                const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
+                const startLat = tripStartStop.location.latitude;
+                const startLng = tripStartStop.location.longitude;
 
-                // Compute progress along route using cumulative distances
-                const progressFraction = totalTripDistance > 0 && index < cumulativeDistances.length
-                    ? cumulativeDistances[index] / totalTripDistance
-                    : 0;
-                const progressPercent = Math.min(progressFraction * 100, 100);
+                const distanceFromStart = haversine(startLat, startLng, loc.latitude, loc.longitude);
+                const progress = totalTripDistance > 0 ? Math.min(distanceFromStart / totalTripDistance, 1) : 0;
+                const progressPercent = progress * 100;
 
-                // Update ribbon van icon position (moving forward)
+                // Update ribbon van icon position
                 if (vanIcon) {
                     vanIcon.style.left = progressPercent + '%';
                 }
 
-                // Determine current leg index based on distance travelled
-                let cumDist = 0;
+                // Determine current leg index from cumulative straight-line leg distances
                 let newLegIdx = 0;
-                for (let i = 0; i < legDistances.length; i++) {
-                    cumDist += legDistances[i];
-                    if (distanceFromStart < cumDist) {
+                for (let i = 0; i < legCumulativeDistances.length; i++) {
+                    if (distanceFromStart < legCumulativeDistances[i]) {
                         newLegIdx = i;
                         break;
                     }
                 }
-                if (distanceFromStart >= totalDistanceMeters) {
+                if (distanceFromStart >= totalLegDistanceMeters) {
                     newLegIdx = legDistances.length - 1;
                 }
+
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
                     updateMapView(map, data, currentLegIndex, discoveredIds, routePoints);
                 }
 
-                if (dashboardEl) {
-                    try {
-                        const progress = totalPoints > 0 ? index / totalPoints : 0;
-                        const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
-                        console.log('Progress:', progress.toFixed(2), 'Town:', ctx.town);
+                const remainingDistanceMeters = haversine(
+                    loc.latitude,
+                    loc.longitude,
+                    tripEndStop.location.latitude,
+                    tripEndStop.location.longitude
+                );
+                const distanceMiles = (remainingDistanceMeters * 0.000621371).toFixed(1);
+                const mockSpeedMPH = 60;
+                const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
+                const clockStr = formatClockTime(secondsRemaining);
+                const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
-                        dashboardEl.innerHTML = `
-                            <div class="dashboard-section where-we-are">
-                                <h2>Where we are</h2>
-                                <h2 class="town-name">${ctx.town}</h2>
-                                <p class="location-context">${ctx.county} County, ${ctx.state}</p>
-                            </div>
-                            <div class="dashboard-section how-far">
-                                <h2>How far</h2>
-                                <p class="miles-remaining">${distanceMiles} miles to go</p>
-                            </div>
-                            <div class="dashboard-section how-long">
-                                <h2>How long</h2>
-                                <p class="clock-time">⏱ ${clockStr}</p>
-                                <p class="kid-time">${kidStr}</p>
-                            </div>
-                        `;
-                    } catch (dashboardError) {
-                        console.error('Dashboard update error:', dashboardError);
-                    }
+                const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
+                console.log('Progress:', progress.toFixed(2), 'Town:', ctx.town);
+
+                if (dashboardEl) {
+                    dashboardEl.innerHTML = `
+                        <div class="dashboard-section where-we-are">
+                            <h2>Where we are</h2>
+                            <h2 class="town-name">${ctx.town}</h2>
+                            <p class="location-context">${ctx.county} County, ${ctx.state}</p>
+                        </div>
+                        <div class="dashboard-section how-far">
+                            <h2>How far</h2>
+                            <p class="miles-remaining">${distanceMiles} miles to go</p>
+                        </div>
+                        <div class="dashboard-section how-long">
+                            <h2>How long</h2>
+                            <p class="clock-time">⏱ ${clockStr}</p>
+                            <p class="kid-time">${kidStr}</p>
+                        </div>
+                    `;
                 } else {
                     console.error("Dashboard element NOT FOUND in DOM");
                 }
@@ -206,6 +205,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                         showDiscoveryToast(poi.name);
                         markAsDiscovered(poi.id);
                     });
+                }
+                } catch (updateError) {
+                    console.error('Location update error:', updateError);
                 }
             }, { speedMultiplier: 20 }
         );

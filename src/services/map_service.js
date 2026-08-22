@@ -123,11 +123,16 @@ export function updateMapView(map, data, currentLegIndex, discoveredIds, routePo
         markers.push(marker);
     });
 
-    // Zoom to the current leg's route segment
-    const legRouteCoords = getLegRouteCoordinates(leg, data, routePoints);
-    if (legRouteCoords && legRouteCoords.length > 0) {
-        const legPolyline = L.polyline(legRouteCoords);
-        map.fitBounds(legPolyline.getBounds(), { padding: [50, 50] });
+    // Zoom to the current leg's start and end stops only
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+
+    if (startStop && endStop) {
+        const bounds = L.latLngBounds(
+            [startStop.location.latitude, startStop.location.longitude],
+            [endStop.location.latitude, endStop.location.longitude]
+        );
+        map.fitBounds(bounds, { padding: [50, 50] });
     }
 }
 
