@@ -27,7 +27,7 @@ export function showLocationCard(poi) {
     if (poi.choiceGroups && poi.choiceGroups.length > 0) {
         choiceGroupsHtml = poi.choiceGroups.map(group => {
             const choicesHtml = group.choices.map(choice => {
-                return `<button class="choice-btn" data-choice-id="${choice.id}" data-choice-name="${choice.name}">${choice.name}</button>`;
+                return `<button class="choice-button" data-choice-id="${choice.id}" data-choice-name="${choice.name}">${choice.name}</button>`;
             }).join('');
             return `<div class="choice-group">
                 <h2 class="choice-group-title">${group.title}</h2>
@@ -55,7 +55,7 @@ export function showLocationCard(poi) {
     card.style.display = 'block';
 
     // Attach choice button handlers after DOM is built
-    const choiceButtons = card.querySelectorAll('.choice-btn');
+    const choiceButtons = card.querySelectorAll('.choice-button');
     choiceButtons.forEach(btn => {
         btn.addEventListener('click', (e) => {
             // Remove selected class from all siblings in same group

@@ -78,7 +78,8 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     gap: 10px;
     justify-content: center;
 }
-.choice-btn {
+.choice-btn,
+.choice-button {
     background: #ffcc00;
     color: #002850;
     border: 4px solid #ffcc00;
@@ -93,11 +94,13 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     text-align: center;
     font-family: inherit;
 }
-.choice-btn:hover {
+.choice-btn:hover,
+.choice-button:hover {
     transform: scale(1.05);
     background: #ffe066;
 }
-.choice-btn.selected {
+.choice-btn.selected,
+.choice-button.selected {
     background: #28a745;
     color: white;
     border-color: gold;

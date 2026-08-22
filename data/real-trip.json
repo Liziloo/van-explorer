@@ -37,8 +37,8 @@
           "title": "What's for lunch?",
           "required": true,
           "choices": [
-            { "id": "choice-pizza", "name": "Pizza", "description": "Cheesy pepperoni pizza" },
-            { "id": "choice-hotdog", "name": "Hot Dogs", "description": "Classic ballpark hot dog" }
+            { "id": "choice-pizza", "name": "Pizza", "description": "Cheesy pepperoni pizza", "location": { "latitude": 40.1583, "longitude": -83.1136 } },
+            { "id": "choice-hotdog", "name": "Hot Dogs", "description": "Classic ballpark hot dog", "location": { "latitude": 40.1583, "longitude": -83.1136 } }
           ]
         }
       ]

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node tests/data_loader.test.js",
-    "start": "http-server . -p 3001"
+    "start": "live-server . --port=3001 --entry-file=index.html"
   },
   "keywords": [],
   "author": "",
