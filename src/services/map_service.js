@@ -15,8 +15,40 @@ export function initMap(containerId, center) {
 }
 
 export function clearMarkers(map) {
-    markers.forEach(m => map.removeLayer(m));
+    markers.forEach(m => {
+        if (map.hasLayer(m)) {
+            map.removeLayer(m);
+        }
+    });
     markers = [];
+}
+
+function getLegRouteCoordinates(leg, data, routePoints) {
+    if (!routePoints || routePoints.length === 0) return null;
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+    if (!startStop || !endStop) return null;
+
+    const startLatLng = L.latLng(startStop.location.latitude, startStop.location.longitude);
+    const endLatLng = L.latLng(endStop.location.latitude, endStop.location.longitude);
+
+    let startIdx = -1;
+    let endIdx = -1;
+
+    for (let i = 0; i < routePoints.length; i++) {
+        const pt = routePoints[i];
+        const latLng = pt.lat ? L.latLng(pt.lat, pt.lng) : pt;
+        if (startIdx === -1 && latLng.distanceTo(startLatLng) < 0.001) {
+            startIdx = i;
+        }
+        if (startIdx !== -1 && latLng.distanceTo(endLatLng) < 0.001) {
+            endIdx = i;
+            break;
+        }
+    }
+
+    if (startIdx === -1 || endIdx === -1) return null;
+    return routePoints.slice(startIdx, endIdx + 1);
 }
 
 export function drawLegMarkers(legIdx, map, data, discoveredIds) {
@@ -60,7 +92,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
     }
 }
 
-export function updateMapView(map, data, currentLegIndex, discoveredIds) {
+export function updateMapView(map, data, currentLegIndex, discoveredIds, routePoints) {
     clearMarkers(map);
     const leg = data.trip.legs[currentLegIndex];
     if (!leg) return;
@@ -91,15 +123,11 @@ export function updateMapView(map, data, currentLegIndex, discoveredIds) {
         markers.push(marker);
     });
 
-    // Zoom to leg bounds
-    const startStop = data.stops.find(s => s.id === leg.startStopId);
-    const endStop = data.stops.find(s => s.id === leg.endStopId);
-    if (startStop && endStop) {
-        const bounds = L.latLngBounds(
-            [startStop.location.latitude, startStop.location.longitude],
-            [endStop.location.latitude, endStop.location.longitude]
-        );
-        map.fitBounds(bounds, { padding: [30, 30] });
+    // Zoom to the current leg's route segment
+    const legRouteCoords = getLegRouteCoordinates(leg, data, routePoints);
+    if (legRouteCoords && legRouteCoords.length > 0) {
+        const legPolyline = L.polyline(legRouteCoords);
+        map.fitBounds(legPolyline.getBounds(), { padding: [50, 50] });
     }
 }
 

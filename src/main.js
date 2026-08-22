@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let currentLegIndex = 0;
 
         // Initial markers for the first leg
-        updateMapView(m, data, currentLegIndex, discoveredIds);
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints);
 
         // Get route metadata from Google if not mocking
         if (CONFIG.USE_MOCK_ROUTING) {
@@ -92,6 +92,24 @@ document.addEventListener('DOMContentLoaded', async () => {
             routePoints = stopCoords;
         }
 
+        // Precompute cumulative distances along route points for ribbon progress
+        let cumulativeDistances = [];
+        if (routePoints && routePoints.length > 0) {
+            let cumDist = 0;
+            cumulativeDistances.push(0);
+            for (let i = 1; i < routePoints.length; i++) {
+                const prev = routePoints[i - 1];
+                const curr = routePoints[i];
+                const lat1 = prev.lat || prev.latitude;
+                const lng1 = prev.lng || prev.longitude;
+                const lat2 = curr.lat || curr.latitude;
+                const lng2 = curr.lng || curr.longitude;
+                cumDist += haversine(lat1, lng1, lat2, lng2);
+                cumulativeDistances.push(cumDist);
+            }
+        }
+        const totalTripDistance = cumulativeDistances.length > 0 ? cumulativeDistances[cumulativeDistances.length - 1] : 0;
+
         map = m;
 
         // Determine next stop name
@@ -100,17 +118,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const dashboardEl = document.getElementById('dashboard');
         const vanIcon = document.getElementById('van-icon');
 
-        // Compute total distance of entire trip (all legs combined)
-        const orderedStops = data.stops; // already in order: start, Hershey, Boston
-        let totalDistanceMeters = 0;
-        for (let i = 0; i < orderedStops.length - 1; i++) {
-            const a = orderedStops[i].location;
-            const b = orderedStops[i+1].location;
-            totalDistanceMeters += haversine(a.latitude, a.longitude, b.latitude, b.longitude);
-        }
-        const totalDistanceMiles = totalDistanceMeters * 0.000621371;
-
         let firstLocation = true;
+        const totalPoints = routePoints ? routePoints.length : 0;
         const stopTracking = startTracking(
             routePoints,
             (loc) => {
@@ -133,10 +142,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
-                // Compute distance from start for ribbon progress
-                const distanceFromStart = haversine(loc.latitude, loc.longitude,
-                    orderedStops[0].location.latitude, orderedStops[0].location.longitude);
-                const progressFraction = totalDistanceMeters > 0 ? distanceFromStart / totalDistanceMeters : 0;
+                // Compute progress along route using cumulative distances
+                const progressFraction = totalTripDistance > 0 && index < cumulativeDistances.length
+                    ? cumulativeDistances[index] / totalTripDistance
+                    : 0;
                 const progressPercent = Math.min(progressFraction * 100, 100);
 
                 // Update ribbon van icon position (moving forward)
@@ -159,7 +168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
-                    updateMapView(map, data, currentLegIndex, discoveredIds);
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints);
                 }
 
                 if (dashboardEl) {
