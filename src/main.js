@@ -1,6 +1,6 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
-import { initMap, addMarkers, drawRoute, updateVanMarker, markPoiDiscovered } from './services/map_service.js';
+import { initMap, addMarkers, drawRoute, updateVanMarker, markAsDiscovered } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         const data = await loadTripData('data/real-trip.json');
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
-        addMarkers(m, data);
+        addMarkers(m, data, discoveredIds);
 
         // Get route metadata from Google if not mocking
         if (CONFIG.USE_MOCK_ROUTING) {
@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (data.pois) {
                     checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
                         showDiscoveryToast(poi.name);
-                        markPoiDiscovered(poi.id);
+                        markAsDiscovered(poi.id);
                     });
                 }
             }, { speedMultiplier: 20 }

@@ -13,13 +13,13 @@ export function initMap(containerId, center) {
     return map;
 }
 
-export function addMarkers(map, data) {
+export function addMarkers(map, data, discoveredIds) {
     const allPoints = [...data.stops, ...data.pois];
     allPoints.forEach(pt => {
         const coords = [pt.location.latitude, pt.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
-            showLocationCard(pt);
+            showLocationCard(pt, discoveredIds);
         });
         // Store POI markers for later discovery styling
         if (data.pois && data.pois.includes(pt)) {
@@ -28,7 +28,7 @@ export function addMarkers(map, data) {
     });
 }
 
-export function markPoiDiscovered(poiId) {
+export function markAsDiscovered(poiId) {
     const marker = poiMarkers[poiId];
     if (!marker) return;
     // Change marker icon to a gold star

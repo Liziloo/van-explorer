@@ -1,5 +1,11 @@
-export function showLocationCard(poi) {
+export function showLocationCard(poi, discoveredIds) {
     const card = document.getElementById('location-card');
+
+    // Build discovered badge
+    let discoveredBadgeHtml = '';
+    if (discoveredIds && discoveredIds.has(poi.id)) {
+        discoveredBadgeHtml = '<div style="background:#28a745;color:white;padding:10px;border-radius:10px;font-size:1.5rem;text-align:center;margin-bottom:10px;">✅ DISCOVERED!</div>';
+    }
 
     // Build photos section
     let photosHtml = '';
@@ -46,6 +52,7 @@ export function showLocationCard(poi) {
 
     card.innerHTML = `
         <div class="card-inner">
+            ${discoveredBadgeHtml}
             ${photosHtml}
             <h1>${poi.name}</h1>
             <h3>${poi.category ? poi.category.replace(/_/g, ' ') : ''}</h3>
