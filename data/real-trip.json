@@ -30,7 +30,18 @@
       "name": "Columbus Zoo",
       "type": "destination",
       "location": { "latitude": 40.1583, "longitude": -83.1136 },
-      "hopedForDeparture": "2026-08-21T18:00:00Z"
+      "hopedForDeparture": "2026-08-21T18:00:00Z",
+      "choiceGroups": [
+        {
+          "id": "cg-lunch",
+          "title": "What's for lunch?",
+          "required": true,
+          "choices": [
+            { "id": "choice-pizza", "name": "Pizza", "description": "Cheesy pepperoni pizza" },
+            { "id": "choice-hotdog", "name": "Hot Dogs", "description": "Classic ballpark hot dog" }
+          ]
+        }
+      ]
     }
   ],
   "pois": [
@@ -39,7 +50,16 @@
       "name": "Kings Island",
       "location": { "latitude": 39.3450, "longitude": -84.2631 },
       "category": "child_interest",
-      "description": "Amusement park with roller coasters"
+      "description": "Amusement park with roller coasters",
+      "photoUrls": [
+        "https://images.unsplash.com/photo-1566156654005-9ec5a5c17027?w=600"
+      ],
+      "funFacts": [
+        "Kings Island opened in 1972.",
+        "It has over 39 rides.",
+        "The Beast is the world's longest wooden roller coaster."
+      ],
+      "trivia": "Did you know? Kings Island was originally a soybean field."
     },
     {
       "id": "poi-caesar-creek",

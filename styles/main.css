@@ -29,6 +29,88 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 .close-btn { 
     display: block; width: 100%; padding: 20px; background: #ff4444; 
     color: white; border: none; border-radius: 15px; font-size: 1.5rem; margin-top: 20px;
+    cursor: pointer;
+}
+
+/* Rich Card Styles */
+.card-inner {
+    max-width: 90%;
+    margin: 0 auto;
+}
+.card-photos {
+    display: flex;
+    overflow-x: auto;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+.card-photo {
+    max-width: 100%;
+    max-height: 200px;
+    object-fit: cover;
+    border-radius: 15px;
+    flex-shrink: 0;
+}
+.fun-facts {
+    list-style-type: disc;
+    padding-left: 20px;
+    margin: 10px 0;
+    font-size: 1.2rem;
+}
+.trivia {
+    background: #e0f7fa;
+    padding: 10px 15px;
+    border-radius: 10px;
+    font-size: 1.2rem;
+    margin: 10px 0;
+    color: #002850;
+}
+.choice-group {
+    margin: 15px 0;
+}
+.choice-group-title {
+    font-size: 1.6rem;
+    color: #ffcc00;
+    margin-bottom: 10px;
+}
+.choices-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+}
+.choice-btn {
+    background: #ffcc00;
+    color: #002850;
+    border: 4px solid #ffcc00;
+    border-radius: 30px;
+    padding: 20px 40px;
+    font-size: 2rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+    min-width: 120px;
+    text-align: center;
+    font-family: inherit;
+}
+.choice-btn:hover {
+    transform: scale(1.05);
+    background: #ffe066;
+}
+.choice-btn.selected {
+    background: #28a745;
+    color: white;
+    border-color: gold;
+    box-shadow: 0 0 20px gold;
+}
+.great-choice {
+    margin-top: 10px;
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: #28a745;
+}
+.can-you-see {
+    background: #f0f0f0; padding: 15px; border-radius: 10px; margin: 15px 0;
 }
 .dashboard-section {
     margin: 10px 0;

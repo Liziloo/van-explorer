@@ -1,14 +1,87 @@
 export function showLocationCard(poi) {
     const card = document.getElementById('location-card');
+
+    // Build photos section
+    let photosHtml = '';
+    if (poi.photoUrls && poi.photoUrls.length > 0) {
+        photosHtml = `<div class="card-photos">${poi.photoUrls.map(url =>
+            `<img src="${url}" alt="${poi.name}" class="card-photo" />`
+        ).join('')}</div>`;
+    }
+
+    // Build funFacts bullet list
+    let funFactsHtml = '';
+    if (poi.funFacts && poi.funFacts.length > 0) {
+        const items = poi.funFacts.map(f => `<li>${f}</li>`).join('');
+        funFactsHtml = `<ul class="fun-facts">${items}</ul>`;
+    }
+
+    // Build trivia section
+    let triviaHtml = '';
+    if (poi.trivia) {
+        triviaHtml = `<p class="trivia">🧠 Did you know? ${poi.trivia}</p>`;
+    }
+
+    // Build choice groups
+    let choiceGroupsHtml = '';
+    if (poi.choiceGroups && poi.choiceGroups.length > 0) {
+        choiceGroupsHtml = poi.choiceGroups.map(group => {
+            const choicesHtml = group.choices.map(choice => {
+                return `<button class="choice-btn" data-choice-id="${choice.id}" data-choice-name="${choice.name}">${choice.name}</button>`;
+            }).join('');
+            return `<div class="choice-group">
+                <h2 class="choice-group-title">${group.title}</h2>
+                <div class="choices-container">${choicesHtml}</div>
+            </div>`;
+        }).join('');
+    }
+
     card.innerHTML = `
-        <h1>${poi.name}</h1>
-        <h3>${poi.category.replace('_', ' ')}</h3>
-        <p><strong>Fun Fact:</strong> ${poi.description}</p>
-        <div style="background: #f0f0f0; padding: 15px; border-radius: 10px; margin: 15px 0;">
-            <strong style="font-size: 1.6em;">Can you see it?</strong>
-            <p style="font-size: 1.4em; font-weight: bold;">Look for: ${poi.name} nearby!</p>
+        <div class="card-inner">
+            ${photosHtml}
+            <h1>${poi.name}</h1>
+            <h3>${poi.category ? poi.category.replace(/_/g, ' ') : ''}</h3>
+            <p class="description">${poi.description || ''}</p>
+            ${funFactsHtml}
+            ${triviaHtml}
+            ${choiceGroupsHtml}
+            <div class="can-you-see">
+                <strong>Can you see it?</strong>
+                <p>Look for: ${poi.name} nearby!</p>
+            </div>
+            <button class="close-btn" id="close-card-btn">CLOSE</button>
         </div>
-        <button class="close-btn" onclick="document.getElementById('location-card').style.display='none'">CLOSE</button>
     `;
     card.style.display = 'block';
+
+    // Attach choice button handlers after DOM is built
+    const choiceButtons = card.querySelectorAll('.choice-btn');
+    choiceButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            // Remove selected class from all siblings in same group
+            const container = btn.closest('.choices-container');
+            container.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+            // Add selected class to this button
+            btn.classList.add('selected');
+            // Log selection
+            const choiceId = btn.dataset.choiceId;
+            const choiceName = btn.dataset.choiceName;
+            console.log(`Child selected: ${choiceName} (id: ${choiceId})`);
+            // Show a small "Great choice!" message below this group
+            const existingMsg = container.querySelector('.great-choice');
+            if (existingMsg) existingMsg.remove();
+            const msg = document.createElement('p');
+            msg.className = 'great-choice';
+            msg.textContent = 'Great choice! 🎉';
+            container.appendChild(msg);
+        });
+    });
+
+    // close button uses id to avoid inline onclick
+    const closeBtn = card.querySelector('#close-card-btn');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+            card.style.display = 'none';
+        });
+    }
 }
