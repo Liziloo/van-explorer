@@ -12,7 +12,7 @@ export function formatKidTime(seconds, timeReferences = []) {
     // Ensure we have a working list of references
     let refs = timeReferences && timeReferences.length > 0
         ? [...timeReferences]
-        : [{ name: 'Bluey', durationSeconds: 480 }];
+        : [{ name: 'Bluey episodes', durationSeconds: 480 }];
 
     // Sort descending by durationSeconds (largest first)
     refs.sort((a, b) => b.durationSeconds - a.durationSeconds);
@@ -24,29 +24,16 @@ export function formatKidTime(seconds, timeReferences = []) {
     }
 
     let remaining = seconds;
-    const selectedUnits = []; // will hold { ref, count }
+    const selectedUnits = [];
 
+    // Greedy algorithm: take as many of the largest unit as fit,
+    // then as many of the next unit as fit (max two units)
     for (let i = 0; i < refs.length && selectedUnits.length < 2; i++) {
         const ref = refs[i];
-        // For the second unit, allow any positive remainder even if it's smaller than the reference
-        // (will be rounded up to at least 1)
-        if (remaining >= ref.durationSeconds || (selectedUnits.length === 1 && remaining > 0)) {
-            let count;
-            if (selectedUnits.length === 0) {
-                // First unit: floor division
-                count = Math.floor(remaining / ref.durationSeconds);
-                remaining -= count * ref.durationSeconds;
-            } else {
-                // Second unit: round the remainder
-                count = Math.round(remaining / ref.durationSeconds);
-                if (count === 0 && remaining > 0) {
-                    count = 1; // ensure at least one unit is displayed
-                }
-                // The remainder is considered insignificant after the second unit
-                remaining = 0;
-            }
-
-            if (count >= 1) {
+        if (remaining >= ref.durationSeconds) {
+            const count = Math.floor(remaining / ref.durationSeconds);
+            remaining -= count * ref.durationSeconds;
+            if (count > 0) {
                 selectedUnits.push({ ref, count });
             }
         }
@@ -57,12 +44,12 @@ export function formatKidTime(seconds, timeReferences = []) {
         selectedUnits.push({ ref: smallestRef, count: 1 });
     }
 
-    // Build human‑readable string
+    // Build human‑readable string with proper plurals
     const parts = selectedUnits.map(({ ref, count }) => {
         let name = ref.name;
-        if (count !== 1) {
-            // simple pluralization: just append 's' (matches example "Blueys")
-            name += 's';
+        // For count===1, derive singular by stripping trailing 's' if present
+        if (count === 1 && name.endsWith('s')) {
+            name = name.slice(0, -1);
         }
         return `${count} ${name}`;
     });

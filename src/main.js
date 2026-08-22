@@ -1,6 +1,6 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
-import { initMap, addMarkers, drawRoute, updateVanMarker, markAsDiscovered } from './services/map_service.js';
+import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -42,7 +42,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         const data = await loadTripData('data/real-trip.json');
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
-        addMarkers(m, data, discoveredIds);
+        // Build leg distances for transition detection
+        const stops = data.stops;
+        const legs = data.trip.legs;
+        const legDistances = [];
+        for (let i = 0; i < legs.length; i++) {
+            const leg = legs[i];
+            const startStop = stops.find(s => s.id === leg.startStopId);
+            const endStop = stops.find(s => s.id === leg.endStopId);
+            if (startStop && endStop) {
+                const d = haversine(startStop.location.latitude, startStop.location.longitude,
+                    endStop.location.latitude, endStop.location.longitude);
+                legDistances.push(d);
+            } else {
+                legDistances.push(0);
+            }
+        }
+        let currentLegIndex = 0;
+
+        // Initial markers for the first leg
+        clearMarkers(m);
+        drawLegMarkers(currentLegIndex, m, data, discoveredIds);
 
         // Get route metadata from Google if not mocking
         if (CONFIG.USE_MOCK_ROUTING) {
@@ -114,15 +134,34 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
-                // Compute progress percentage for ribbon
+                // Compute distance from start for ribbon progress
                 const distanceFromStart = haversine(loc.latitude, loc.longitude,
                     orderedStops[0].location.latitude, orderedStops[0].location.longitude);
                 const progressFraction = totalDistanceMeters > 0 ? distanceFromStart / totalDistanceMeters : 0;
                 const progressPercent = Math.min(progressFraction * 100, 100);
 
-                // Update ribbon van icon position
+                // Update ribbon van icon position (moving forward)
                 if (vanIcon) {
                     vanIcon.style.left = progressPercent + '%';
+                }
+
+                // Determine current leg index based on distance travelled
+                let cumDist = 0;
+                let newLegIdx = 0;
+                for (let i = 0; i < legDistances.length; i++) {
+                    cumDist += legDistances[i];
+                    if (distanceFromStart < cumDist) {
+                        newLegIdx = i;
+                        break;
+                    }
+                }
+                if (distanceFromStart >= totalDistanceMeters) {
+                    newLegIdx = legDistances.length - 1;
+                }
+                if (newLegIdx !== currentLegIndex) {
+                    currentLegIndex = newLegIdx;
+                    clearMarkers(map);
+                    drawLegMarkers(currentLegIndex, map, data, discoveredIds);
                 }
 
                 if (dashboardEl) {

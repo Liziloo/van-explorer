@@ -123,19 +123,14 @@
   ],
   "timeReferences": [
     {
-      "id": "bluey",
-      "name": "Bluey",
+      "id": "bluey-episodes",
+      "name": "Bluey episodes",
       "durationSeconds": 480
     },
     {
-      "id": "soccer-game",
-      "name": "A Soccer Game",
-      "durationSeconds": 3600
-    },
-    {
-      "id": "movie",
-      "name": "A Movie",
-      "durationSeconds": 7200
+      "id": "disney-cars-movies",
+      "name": "Disney Cars movies",
+      "durationSeconds": 7020
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { showLocationCard } from '../ui/location_card.js';
 
 const poiMarkers = {};
+let markers = [];
 
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
@@ -13,19 +14,50 @@ export function initMap(containerId, center) {
     return map;
 }
 
-export function addMarkers(map, data, discoveredIds) {
-    const allPoints = [...data.stops, ...data.pois];
-    allPoints.forEach(pt => {
-        const coords = [pt.location.latitude, pt.location.longitude];
+export function clearMarkers(map) {
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+}
+
+export function drawLegMarkers(legIdx, map, data, discoveredIds) {
+    // Always show stops
+    data.stops.forEach(stop => {
+        const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
-            showLocationCard(pt, discoveredIds);
+            showLocationCard(stop, discoveredIds);
         });
-        // Store POI markers for later discovery styling
-        if (data.pois && data.pois.includes(pt)) {
-            poiMarkers[pt.id] = marker;
-        }
+        markers.push(marker);
     });
+
+    // Show POIs for the current leg only
+    const leg = data.trip.legs[legIdx];
+    if (leg && leg.poiIds) {
+        leg.poiIds.forEach(poiId => {
+            const poi = data.pois.find(p => p.id === poiId);
+            if (!poi) return;
+            const coords = [poi.location.latitude, poi.location.longitude];
+            const marker = L.marker(coords).addTo(map);
+            marker.on('click', () => {
+                showLocationCard(poi, discoveredIds);
+            });
+            markers.push(marker);
+            poiMarkers[poi.id] = marker;
+        });
+    }
+
+    // Zoom to the current leg's start and end stops
+    if (leg) {
+        const startStop = data.stops.find(s => s.id === leg.startStopId);
+        const endStop = data.stops.find(s => s.id === leg.endStopId);
+        if (startStop && endStop) {
+            const bounds = L.latLngBounds(
+                [startStop.location.latitude, startStop.location.longitude],
+                [endStop.location.latitude, endStop.location.longitude]
+            );
+            map.fitBounds(bounds, { padding: [30, 30] });
+        }
+    }
 }
 
 export function markAsDiscovered(poiId) {
