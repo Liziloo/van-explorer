@@ -107,7 +107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
 
                 const clockStr = formatClockTime(secondsRemaining);
-                const kidStr = formatKidTime(secondsRemaining);
+                const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 if (dashboardEl) {
                     dashboardEl.innerHTML = `

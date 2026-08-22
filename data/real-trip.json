@@ -54,6 +54,16 @@
       "id": "bluey",
       "name": "Bluey",
       "durationSeconds": 480
+    },
+    {
+      "id": "soccer-game",
+      "name": "A Soccer Game",
+      "durationSeconds": 3600
+    },
+    {
+      "id": "movie",
+      "name": "A Movie",
+      "durationSeconds": 7200
     }
   ]
 }
