@@ -85,7 +85,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             routePoints,
             (loc) => {
                 const { index, totalPoints } = loc;
-                console.log('Mock GPS Update:', loc);
                 if (firstLocation) {
                     map.setView([loc.latitude, loc.longitude], 15);
                     firstLocation = false;
@@ -101,8 +100,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
                 const mockSpeedMPH = 60;
                 const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
-                console.log("Dashboard Update:", { miles: distanceMiles, time: secondsRemaining });
-
+                console.log("1. GPS Update Received:", loc);
+                console.log("2. Distance Calculated:", distanceMiles);
+                console.log("3. Time Calculated:", secondsRemaining);
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
@@ -112,29 +112,27 @@ document.addEventListener('DOMContentLoaded', async () => {
                         const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
                         console.log('Progress:', progress.toFixed(2), 'Town:', ctx.town);
 
-                        // Only update DOM if town changed to avoid flickering
-                        if (ctx.town !== lastTown) {
-                            lastTown = ctx.town;
-                            dashboardEl.innerHTML = `
-                                <div class="dashboard-section where-we-are">
-                                    <h2>Where we are</h2>
-                                    <h2 class="town-name">${ctx.town}</h2>
-                                    <p class="location-context">${ctx.county} County, ${ctx.state}</p>
-                                </div>
-                                <div class="dashboard-section how-far">
-                                    <h2>How far</h2>
-                                    <p class="miles-remaining">${distanceMiles} miles to go</p>
-                                </div>
-                                <div class="dashboard-section how-long">
-                                    <h2>How long</h2>
-                                    <p class="clock-time">⏱ ${clockStr}</p>
-                                    <p class="kid-time">${kidStr}</p>
-                                </div>
-                            `;
-                        }
+                        dashboardEl.innerHTML = `
+                            <div class="dashboard-section where-we-are">
+                                <h2>Where we are</h2>
+                                <h2 class="town-name">${ctx.town}</h2>
+                                <p class="location-context">${ctx.county} County, ${ctx.state}</p>
+                            </div>
+                            <div class="dashboard-section how-far">
+                                <h2>How far</h2>
+                                <p class="miles-remaining">${distanceMiles} miles to go</p>
+                            </div>
+                            <div class="dashboard-section how-long">
+                                <h2>How long</h2>
+                                <p class="clock-time">⏱ ${clockStr}</p>
+                                <p class="kid-time">${kidStr}</p>
+                            </div>
+                        `;
                     } catch (dashboardError) {
                         console.error('Dashboard update error:', dashboardError);
                     }
+                } else {
+                    console.error("Dashboard element NOT FOUND in DOM");
                 }
 
                 // Check discoveries
