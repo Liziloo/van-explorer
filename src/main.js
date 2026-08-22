@@ -120,17 +120,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const dashboardEl = document.getElementById('dashboard');
         const vanIcon = document.getElementById('van-icon');
 
-        let firstLocation = true;
         const totalPoints = routePoints ? routePoints.length : 0;
         const stopTracking = startTracking(
             routePoints,
             (loc) => {
                 try {
                 const { index, totalPoints } = loc;
-                if (firstLocation) {
-                    map.setView([loc.latitude, loc.longitude], 15);
-                    firstLocation = false;
-                }
                 updateVanMarker(map, loc);
                 lastCoords = loc;
 

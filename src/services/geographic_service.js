@@ -24,14 +24,9 @@ const MOCK_THRESHOLDS = [
   { threshold: 0.95, town: "Columbus", county: "Franklin", state: "OH" }
 ];
 
-export function getGeographicContext(latitude, longitude, progress) {
-    const thresholds = [...MOCK_THRESHOLDS].sort((a, b) => b.threshold - a.threshold);
-    const match = thresholds.find(t => progress >= t.threshold);
-    const ctx = match || MOCK_THRESHOLDS[0];
-
-    return {
-        town: ctx.town,
-        county: ctx.county,
-        state: ctx.state
-    };
+export function getGeographicContext(lat, lng, progress) {
+  // Sort thresholds descending to find the highest one passed
+  const sorted = [...MOCK_THRESHOLDS].sort((a, b) => b.threshold - a.threshold);
+  const match = sorted.find(t => progress >= t.threshold);
+  return match || MOCK_THRESHOLDS[0];
 }

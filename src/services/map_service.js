@@ -132,7 +132,7 @@ export function updateMapView(map, data, currentLegIndex, discoveredIds, routePo
             [startStop.location.latitude, startStop.location.longitude],
             [endStop.location.latitude, endStop.location.longitude]
         );
-        map.fitBounds(bounds, { padding: [50, 50] });
+        map.fitBounds(bounds, { padding: [50, 50], animate: true });
     }
 }
 
@@ -175,5 +175,4 @@ export function updateVanMarker(map, coords) {
             zIndexOffset: 1000
         }).addTo(map);
     }
-    map.panTo(latlng, { animate: true, duration: 0.5 });
 }
