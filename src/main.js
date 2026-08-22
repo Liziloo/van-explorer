@@ -42,36 +42,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         const data = await loadTripData('data/real-trip.json');
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
-        // Build leg distances for transition detection
+        // Compute thresholds as fractions of total trip straight‑line distance
         const stops = data.stops;
         const legs = data.trip.legs;
-        const legDistances = [];
+
+        const legFractions = [];
+        let cumulativeLegDistance = 0;
         for (let i = 0; i < legs.length; i++) {
             const leg = legs[i];
-            const startStop = stops.find(s => s.id === leg.startStopId);
-            const endStop = stops.find(s => s.id === leg.endStopId);
-            if (startStop && endStop) {
-                const d = haversine(startStop.location.latitude, startStop.location.longitude,
-                    endStop.location.latitude, endStop.location.longitude);
-                legDistances.push(d);
+            const start = stops.find(s => s.id === leg.startStopId);
+            const end = stops.find(s => s.id === leg.endStopId);
+            if (start && end) {
+                const d = haversine(
+                    start.location.latitude, start.location.longitude,
+                    end.location.latitude, end.location.longitude
+                );
+                cumulativeLegDistance += d;
+                legFractions.push(cumulativeLegDistance / totalTripDistance);
             } else {
-                legDistances.push(0);
+                legFractions.push(1);
             }
         }
-        const legCumulativeDistances = [];
-        let cumulativeLegDistance = 0;
-
-        for (let i = 0; i < legDistances.length; i++) {
-            cumulativeLegDistance += legDistances[i];
-            legCumulativeDistances.push(cumulativeLegDistance);
-        }
-
-        const totalLegDistanceMeters = legCumulativeDistances[legCumulativeDistances.length - 1] || 0;
 
         let currentLegIndex = 0;
 
         // Initial markers for the first leg
-        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints);
+        updateMapView(m, data, currentLegIndex, discoveredIds);
 
         // Get route metadata from Google if not mocking
         if (CONFIG.USE_MOCK_ROUTING) {
@@ -101,6 +97,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             drawRoute(m, { stops: data.stops });
             routePoints = stopCoords;
         }
+        // Ensure map is zoomed to current leg after route drawing
+        updateMapView(m, data, currentLegIndex, discoveredIds);
 
         const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
         const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
@@ -141,21 +139,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                     vanIcon.style.left = progressPercent + '%';
                 }
 
-                // Determine current leg index from cumulative straight-line leg distances
+                // Determine current leg using progress fraction
                 let newLegIdx = 0;
-                for (let i = 0; i < legCumulativeDistances.length; i++) {
-                    if (distanceFromStart < legCumulativeDistances[i]) {
+                for (let i = 0; i < legFractions.length; i++) {
+                    if (progress < legFractions[i]) {
                         newLegIdx = i;
                         break;
                     }
                 }
-                if (distanceFromStart >= totalLegDistanceMeters) {
-                    newLegIdx = legDistances.length - 1;
-                }
+                if (progress >= 1) newLegIdx = legs.length - 1;
 
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
-                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints);
+                    updateMapView(map, data, currentLegIndex, discoveredIds);
                 }
 
                 const remainingDistanceMeters = haversine(
@@ -171,7 +167,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
-                console.log('Progress:', progress.toFixed(2), 'Town:', ctx.town);
+                console.log("Leg:", newLegIdx, "Progress:", progress.toFixed(2), "Town:", ctx.town);
 
                 if (dashboardEl) {
                     dashboardEl.innerHTML = `

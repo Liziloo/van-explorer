@@ -92,9 +92,9 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
     }
 }
 
-export function updateMapView(map, data, currentLegIndex, discoveredIds, routePoints) {
+export function updateMapView(map, data, legIndex, discoveredIds) {
     clearMarkers(map);
-    const leg = data.trip.legs[currentLegIndex];
+    const leg = data.trip.legs[legIndex];
     if (!leg) return;
 
     // Add POI markers for current leg
