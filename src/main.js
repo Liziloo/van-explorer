@@ -6,6 +6,7 @@ import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
+import { getGeographicContext } from './services/geographic_service.js';
 
 function haversine(lat1, lon1, lat2, lon2) {
     const R = 6371000; // metres
@@ -21,24 +22,6 @@ function haversine(lat1, lon1, lat2, lon2) {
 
 const discoveredIds = new Set();
 
-const geographicContext = [
-    { threshold: 0.0, name: "Finneytown", county: "Hamilton", state: "OH" },
-    { threshold: 0.2, name: "Mason", county: "Warren", state: "OH" },
-    { threshold: 0.4, name: "Lebanon", county: "Warren", state: "OH" },
-    { threshold: 0.6, name: "Caesar Creek", county: "Clinton", state: "OH" },
-    { threshold: 0.8, name: "Jeffersonville", county: "Fayette", state: "OH" },
-    { threshold: 0.9, name: "Columbus", county: "Franklin", state: "OH" }
-];
-
-function getGeographicContext(progress) {
-    let ctx = geographicContext[0];
-    for (const entry of geographicContext) {
-        if (progress >= entry.threshold) {
-            ctx = entry;
-        }
-    }
-    return ctx;
-}
 
 function showDiscoveryToast(name) {
     const toast = document.createElement('div');
@@ -98,6 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const dashboardEl = document.getElementById('dashboard');
 
         let firstLocation = true;
+        let lastTown = '';
         const stopTracking = startTracking(
             routePoints,
             (loc) => {
@@ -125,24 +109,28 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (dashboardEl) {
                     try {
                         const progress = totalPoints > 0 ? index / totalPoints : 0;
-                        const ctx = getGeographicContext(progress);
+                        const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
 
-                        dashboardEl.innerHTML = `
-                            <div class="dashboard-section where-we-are">
-                                <h2>Where we are</h2>
-                                <p class="town-name">${ctx.name}</p>
-                                <p class="location-context">${ctx.county} County, ${ctx.state}</p>
-                            </div>
-                            <div class="dashboard-section how-far">
-                                <h2>How far</h2>
-                                <p class="miles-remaining">${distanceMiles} miles to go</p>
-                            </div>
-                            <div class="dashboard-section how-long">
-                                <h2>How long</h2>
-                                <p class="clock-time">⏱ ${clockStr}</p>
-                                <p class="kid-time">${kidStr}</p>
-                            </div>
-                        `;
+                        // Only update DOM if town changed to avoid flickering
+                        if (ctx.town !== lastTown) {
+                            lastTown = ctx.town;
+                            dashboardEl.innerHTML = `
+                                <div class="dashboard-section where-we-are">
+                                    <h2>Where we are</h2>
+                                    <p class="town-name">${ctx.town}</p>
+                                    <p class="location-context">${ctx.county} County, ${ctx.state}</p>
+                                </div>
+                                <div class="dashboard-section how-far">
+                                    <h2>How far</h2>
+                                    <p class="miles-remaining">${distanceMiles} miles to go</p>
+                                </div>
+                                <div class="dashboard-section how-long">
+                                    <h2>How long</h2>
+                                    <p class="clock-time">⏱ ${clockStr}</p>
+                                    <p class="kid-time">${kidStr}</p>
+                                </div>
+                            `;
+                        }
                     } catch (dashboardError) {
                         console.error('Dashboard update error:', dashboardError);
                     }
