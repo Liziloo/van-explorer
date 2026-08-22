@@ -73,6 +73,28 @@ describe('TripSchema Validation', () => {
       expect(result.errors).toHaveLength(0);
     });
 
+    test('should validate a stop with choiceGroups', () => {
+      const validStopWithGroups = {
+        id: 'stop-2',
+        name: 'Dinner Stop',
+        type: StopType.BREAK,
+        location: { latitude: 40.0, longitude: -75.0 },
+        choiceGroups: [
+          {
+            id: 'cg1',
+            title: 'Dinner Options',
+            choices: [
+              { id: 'c1', name: 'Pizza', location: { latitude: 40.1, longitude: -75.1 } },
+              { id: 'c2', name: 'Burger', location: { latitude: 40.2, longitude: -75.2 } }
+            ]
+          }
+        ]
+      };
+      const result = TripSchema.validateStop(validStopWithGroups);
+      expect(result.isValid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+    });
+
     test('should reject stop without id', () => {
       const invalidStop = {
         name: 'Grandma\'s House',
@@ -179,6 +201,22 @@ describe('TripSchema Validation', () => {
       const result = TripSchema.validatePOI(invalidPOI);
       expect(result.isValid).toBe(false);
       expect(result.errors).toContain('POI must have a location');
+    });
+
+    test('should validate POI with rich content', () => {
+      const richPOI = {
+        id: 'poi-2',
+        name: 'Old Mill',
+        category: POICategory.HISTORICAL_SITE,
+        importance: ImportanceLevel.MAJOR,
+        location: { latitude: 40.0, longitude: -75.0 },
+        funFacts: ['Built in 1800'],
+        photos: ['mill.jpg'],
+        historicalInformation: 'A historic mill'
+      };
+      const result = TripSchema.validatePOI(richPOI);
+      expect(result.isValid).toBe(true);
+      expect(result.errors).toHaveLength(0);
     });
   });
 

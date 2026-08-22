@@ -91,6 +91,22 @@ export class TripSchema {
       // This is for cross-referencing validation
     }
 
+    // Validate optional choiceGroups
+    if (stop.choiceGroups !== undefined) {
+      if (!Array.isArray(stop.choiceGroups)) {
+        errors.push('Stop choiceGroups must be an array');
+      } else {
+        stop.choiceGroups.forEach((group, index) => {
+          const groupResult = TripSchema.validateChoiceGroup(group);
+          if (!groupResult.isValid) {
+            groupResult.errors.forEach(err => {
+              errors.push(`choiceGroups[${index}]: ${err}`);
+            });
+          }
+        });
+      }
+    }
+
     return {
       isValid: errors.length === 0,
       errors: errors
@@ -143,6 +159,23 @@ export class TripSchema {
     if (poi.category === POICategory.HISTORICAL_SITE && poi.importance !== ImportanceLevel.MAJOR) {
       // This is a heuristic - historical sites are often major
       errors.push(`POI with category ${poi.category} often has importance 'major'`);
+    }
+
+    // Optional rich content validation
+    if (poi.photos !== undefined && !Array.isArray(poi.photos)) {
+      errors.push('POI photos must be an array');
+    }
+    if (poi.funFacts !== undefined && !Array.isArray(poi.funFacts)) {
+      errors.push('POI funFacts must be an array');
+    }
+    if (poi.activities !== undefined && !Array.isArray(poi.activities)) {
+      errors.push('POI activities must be an array');
+    }
+    if (poi.thingsToLookFor !== undefined && !Array.isArray(poi.thingsToLookFor)) {
+      errors.push('POI thingsToLookFor must be an array');
+    }
+    if (poi.historicalInformation !== undefined && typeof poi.historicalInformation !== 'string') {
+      errors.push('POI historicalInformation must be a string');
     }
 
     return {

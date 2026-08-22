@@ -1,3 +1,5 @@
+import { TripSchema } from './model/TripSchema.js';
+
 const STOP_TYPES = ['destination','overnight','break','planned_stop','optional_stop'];
 const POI_CATEGORIES = ['historical_site','historic_building','genealogical_family','natural_landmark','roadside_attraction','child_interest','food','highway_visible','other'];
 
@@ -70,6 +72,19 @@ function validateAndNormalize(data) {
     if (!('hopedForDeparture' in stop)) {
       stop.hopedForDeparture = null;
     }
+
+    // Validate choiceGroups if present
+    if (stop.choiceGroups !== undefined) {
+      if (!Array.isArray(stop.choiceGroups)) {
+        throw new Error(`Stop ${stop.id} choiceGroups must be an array`);
+      }
+      for (const group of stop.choiceGroups) {
+        const result = TripSchema.validateChoiceGroup(group);
+        if (!result.isValid) {
+          throw new Error(`Stop ${stop.id} choiceGroup '${group.id || '?'}' validation failed: ${result.errors.join('; ')}`);
+        }
+      }
+    }
   }
   // validate pois
   const pois = data.pois;
@@ -96,6 +111,23 @@ function validateAndNormalize(data) {
     }
     if (!poi.location || typeof poi.location !== 'object') {
       throw new Error(`POI ${poi.id} missing location`);
+    }
+
+    // Validate optional rich content fields
+    if ('photos' in poi && !Array.isArray(poi.photos)) {
+      throw new Error(`POI ${poi.id} photos must be an array`);
+    }
+    if ('funFacts' in poi && !Array.isArray(poi.funFacts)) {
+      throw new Error(`POI ${poi.id} funFacts must be an array`);
+    }
+    if ('activities' in poi && !Array.isArray(poi.activities)) {
+      throw new Error(`POI ${poi.id} activities must be an array`);
+    }
+    if ('thingsToLookFor' in poi && !Array.isArray(poi.thingsToLookFor)) {
+      throw new Error(`POI ${poi.id} thingsToLookFor must be an array`);
+    }
+    if ('historicalInformation' in poi && typeof poi.historicalInformation !== 'string') {
+      throw new Error(`POI ${poi.id} historicalInformation must be a string`);
     }
   }
   // validate legs references

@@ -54,3 +54,71 @@ test('throws error when stop missing id', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test('loads valid trip with choiceGroups and rich POI', async () => {
+  const richData = {
+    version: 1,
+    trip: {
+      id: 't2',
+      name: 'Rich Trip',
+      start: 's1',
+      destination: 's2',
+      legs: [
+        {
+          id: 'l1',
+          startStopId: 's1',
+          endStopId: 's2',
+          poiIds: ['p1']
+        }
+      ]
+    },
+    stops: [
+      {
+        id: 's1',
+        name: 'Stop A',
+        type: 'destination',
+        location: { latitude: 1, longitude: 2 },
+        choiceGroups: [
+          {
+            id: 'cg1',
+            title: 'Dinner',
+            choices: [
+              { id: 'c1', name: 'Pizza', location: { latitude: 1, longitude: 2 } },
+              { id: 'c2', name: 'Burger', location: { latitude: 3, longitude: 4 } }
+            ]
+          }
+        ]
+      },
+      {
+        id: 's2',
+        name: 'Stop B',
+        type: 'break',
+        location: { latitude: 5, longitude: 6 }
+      }
+    ],
+    pois: [
+      {
+        id: 'p1',
+        name: 'Bridge',
+        category: 'historical_site',
+        importance: 'major',
+        location: { latitude: 10, longitude: 20 },
+        funFacts: ['It is old'],
+        photos: ['pic1.jpg'],
+        historicalInformation: 'Built in 1900'
+      }
+    ],
+    timeReferences: []
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => richData
+  });
+  try {
+    const data = await loadTripData('data/rich-trip.json');
+    assert.deepStrictEqual(data, richData);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
