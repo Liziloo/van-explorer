@@ -21,24 +21,23 @@ function haversine(lat1, lon1, lat2, lon2) {
 
 const discoveredIds = new Set();
 
-const towns = [
-    { name: 'Finneytown', lat: 39.2031, lng: -84.5120 },
-    { name: 'Kings Island', lat: 39.3450, lng: -84.2631 },
-    { name: 'Caesar Creek', lat: 39.5070, lng: -84.0580 },
-    { name: 'Columbus Zoo', lat: 40.1583, lng: -83.1136 }
+const geographicContext = [
+    { threshold: 0.0, name: "Finneytown", county: "Hamilton", state: "OH" },
+    { threshold: 0.2, name: "Mason", county: "Warren", state: "OH" },
+    { threshold: 0.4, name: "Lebanon", county: "Warren", state: "OH" },
+    { threshold: 0.6, name: "Caesar Creek", county: "Clinton", state: "OH" },
+    { threshold: 0.8, name: "Jeffersonville", county: "Fayette", state: "OH" },
+    { threshold: 0.9, name: "Columbus", county: "Franklin", state: "OH" }
 ];
 
-function findNearestTown(loc, towns) {
-    let nearest = towns[0];
-    let minDist = Infinity;
-    for (const t of towns) {
-        const d = Math.sqrt((t.lat - loc.latitude) ** 2 + (t.lng - loc.longitude) ** 2);
-        if (d < minDist) {
-            minDist = d;
-            nearest = t;
+function getGeographicContext(progress) {
+    let ctx = geographicContext[0];
+    for (const entry of geographicContext) {
+        if (progress >= entry.threshold) {
+            ctx = entry;
         }
     }
-    return nearest;
+    return ctx;
 }
 
 function showDiscoveryToast(name) {
@@ -102,6 +101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const stopTracking = startTracking(
             routePoints,
             (loc) => {
+                const { index, totalPoints } = loc;
                 console.log('Mock GPS Update:', loc);
                 if (firstLocation) {
                     map.setView([loc.latitude, loc.longitude], 15);
@@ -110,40 +110,28 @@ document.addEventListener('DOMContentLoaded', async () => {
                 updateVanMarker(map, loc);
                 lastCoords = loc;
 
-                // Compute remaining time using real route duration if available
-                let secondsRemaining;
-                if (routeMetadata && routeMetadata.durationSeconds) {
-                    secondsRemaining = routeMetadata.durationSeconds;
-                } else {
-                    // fallback to haversine approximation
-                    const endStop = data.stops[data.stops.length - 1];
-                    const endLat = endStop.location.latitude;
-                    const endLng = endStop.location.longitude;
-
-                    const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
-                    const speedMetersPerSec = 20; // mock speed ~72 km/h
-                    secondsRemaining = Math.max(0, distanceMeters / speedMetersPerSec);
-                }
+                // Compute remaining time using distance and mock speed
+                const endStop = data.stops[data.stops.length - 1];
+                const endLat = endStop.location.latitude;
+                const endLng = endStop.location.longitude;
+                const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
+                const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
+                const mockSpeedMPH = 60;
+                const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
 
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 if (dashboardEl) {
                     try {
-                        // compute distance to destination
-                        const endStop = data.stops[data.stops.length - 1];
-                        const endLat = endStop.location.latitude;
-                        const endLng = endStop.location.longitude;
-                        const distanceMeters = haversine(loc.latitude, loc.longitude, endLat, endLng);
-                        const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
-
-                        // find nearest town
-                        const nearestTown = findNearestTown(loc, towns);
+                        const progress = totalPoints > 0 ? index / totalPoints : 0;
+                        const ctx = getGeographicContext(progress);
 
                         dashboardEl.innerHTML = `
                             <div class="dashboard-section where-we-are">
                                 <h2>Where we are</h2>
-                                <p class="town-name">${nearestTown.name}</p>
+                                <p class="town-name">${ctx.name}</p>
+                                <p class="location-context">${ctx.county} County, ${ctx.state}</p>
                             </div>
                             <div class="dashboard-section how-far">
                                 <h2>How far</h2>

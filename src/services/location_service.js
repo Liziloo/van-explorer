@@ -34,16 +34,24 @@ export function startTracking(routePoints, onLocationUpdate, options = {}) {
         if (!interpolated || interpolated.length === 0) {
             return;
         }
+        let pt;
+        let idx;
         if (index >= interpolated.length) {
             // stay at last point
-            const last = interpolated[interpolated.length - 1];
-            onLocationUpdate({ latitude: last.lat, longitude: last.lng });
-            return;
+            pt = interpolated[interpolated.length - 1];
+            idx = interpolated.length - 1;
+        } else {
+            console.log("Advancing to point:", index);
+            pt = interpolated[index];
+            idx = index;
+            index++;
         }
-        console.log("Advancing to point:", index);
-        const pt = interpolated[index];
-        onLocationUpdate({ latitude: pt.lat, longitude: pt.lng });
-        index++;
+        onLocationUpdate({
+            latitude: pt.lat,
+            longitude: pt.lng,
+            index: idx,
+            totalPoints: interpolated.length
+        });
     }, intervalMs);
 
     return () => clearInterval(intervalId);
