@@ -1,6 +1,6 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
-import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered } from './services/map_service.js';
+import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -61,8 +61,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let currentLegIndex = 0;
 
         // Initial markers for the first leg
-        clearMarkers(m);
-        drawLegMarkers(currentLegIndex, m, data, discoveredIds);
+        updateMapView(m, data, currentLegIndex, discoveredIds);
 
         // Get route metadata from Google if not mocking
         if (CONFIG.USE_MOCK_ROUTING) {
@@ -160,8 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
-                    clearMarkers(map);
-                    drawLegMarkers(currentLegIndex, map, data, discoveredIds);
+                    updateMapView(map, data, currentLegIndex, discoveredIds);
                 }
 
                 if (dashboardEl) {

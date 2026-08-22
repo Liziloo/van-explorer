@@ -60,6 +60,49 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
     }
 }
 
+export function updateMapView(map, data, currentLegIndex, discoveredIds) {
+    clearMarkers(map);
+    const leg = data.trip.legs[currentLegIndex];
+    if (!leg) return;
+
+    // Add POI markers for current leg
+    if (leg.poiIds) {
+        leg.poiIds.forEach(poiId => {
+            const poi = data.pois.find(p => p.id === poiId);
+            if (!poi) return;
+            const coords = [poi.location.latitude, poi.location.longitude];
+            const marker = L.marker(coords).addTo(map);
+            marker.on('click', () => {
+                showLocationCard(poi, discoveredIds);
+            });
+            markers.push(marker);
+            poiMarkers[poi.id] = marker;
+        });
+    }
+
+    // Add only overnight/destination stops
+    data.stops.forEach(stop => {
+        if (stop.type !== 'overnight' && stop.type !== 'destination') return;
+        const coords = [stop.location.latitude, stop.location.longitude];
+        const marker = L.marker(coords).addTo(map);
+        marker.on('click', () => {
+            showLocationCard(stop, discoveredIds);
+        });
+        markers.push(marker);
+    });
+
+    // Zoom to leg bounds
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+    if (startStop && endStop) {
+        const bounds = L.latLngBounds(
+            [startStop.location.latitude, startStop.location.longitude],
+            [endStop.location.latitude, endStop.location.longitude]
+        );
+        map.fitBounds(bounds, { padding: [30, 30] });
+    }
+}
+
 export function markAsDiscovered(poiId) {
     const marker = poiMarkers[poiId];
     if (!marker) return;
