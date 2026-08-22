@@ -1,3 +1,4 @@
+self.registration.unregister();
 const CACHE_NAME = 'van-explorer-v2';
 
 const FILES_TO_CACHE = [

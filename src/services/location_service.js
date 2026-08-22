@@ -24,10 +24,12 @@ export function interpolatePoints(points, stepDeg = 0.0005) {
 export function startTracking(routePoints, onLocationUpdate, options = {}) {
     const speedMultiplier = options.speedMultiplier || 10;
     const stepDeg = options.stepDeg || 0.0005;
+    const safeSpeed = Math.max(1, speedMultiplier);
+    const safeStep = Math.max(0.0001, stepDeg);
     const baseIntervalMs = 2000;
-    const intervalMs = Math.max(50, baseIntervalMs / speedMultiplier);
+    const intervalMs = Math.max(50, baseIntervalMs / safeSpeed);
 
-    const interpolated = interpolatePoints(routePoints, stepDeg);
+    const interpolated = interpolatePoints(routePoints, safeStep);
     let index = 0;
 
     const intervalId = setInterval(() => {

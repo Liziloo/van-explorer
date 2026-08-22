@@ -102,6 +102,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const distanceMiles = (distanceMeters * 0.000621371).toFixed(1);
                 const mockSpeedMPH = 60;
                 const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
+                console.log("Dashboard Update:", { miles: distanceMiles, time: secondsRemaining });
 
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
