@@ -43,7 +43,10 @@ function getLegPoints(routePoints, leg, data) {
             break;
         }
     }
-    if (startIdx === -1 || endIdx === -1) return null;
+    if (startIdx === -1 || endIdx === -1) {
+        console.log("Main: getLegPoints fallback to full routePoints");
+        return routePoints;
+    }
     return routePoints.slice(startIdx, endIdx + 1);
 }
 
@@ -132,6 +135,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         // updateMapView will now draw only the current leg's road line
         const leg = data.trip.legs[currentLegIndex];
         const legPoints = leg ? getLegPoints(routePoints, leg, data) : null;
+        console.log("Main: routePoints sample:", routePoints[0]);
+        console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
         console.log("Main: Passing routePoints to updateMapView", routePoints ? routePoints.length : 0);
         updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, legPoints);
 
@@ -177,6 +182,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     currentLegIndex = newLegIdx;
                     const legNew = data.trip.legs[currentLegIndex];
                     const legPointsNew = legNew ? getLegPoints(routePoints, legNew, data) : null;
+                    console.log("Main: routePoints sample:", routePoints[0]);
+                    console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
                     console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
                     updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew);
                 }

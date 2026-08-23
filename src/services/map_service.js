@@ -177,7 +177,15 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             }
             currentLegRoute = null;
         }
-        const routeLine = L.polyline(legPoints, {
+        // Map points to Leaflet-compatible format
+        const leafletPoints = legPoints.map(p => {
+            if (Array.isArray(p)) return p;
+            if (p.latitude !== undefined) return [p.latitude, p.longitude];
+            if (p.lat !== undefined) return [p.lat, p.lng];
+            return p;
+        });
+        console.log("MapService: Drawing polyline with", leafletPoints.length, "points");
+        const routeLine = L.polyline(leafletPoints, {
             color: '#007bff',
             weight: 6,
             opacity: 0.7
