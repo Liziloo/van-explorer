@@ -48,46 +48,50 @@ function renderRibbonMilestones(data, legFractions) {
     const stops = data.stops;
     const legs = data.trip.legs;
 
-    // 1. Place the start stop at left=0%
+    // Build array of stops to render: [startStop, leg1End, leg2End, ... legNEnd]
     const startStopId = data.trip.start;
     const startStop = stops.find(s => s.id === startStopId);
+    const stopsToRender = [];
     if (startStop) {
-        const container = document.createElement('div');
-        container.className = 'milestone milestone-start milestone-low';
-        container.style.left = '0%';
-        const stem = document.createElement('div');
-        stem.className = 'milestone-stem';
-        container.appendChild(stem);
-        const label = document.createElement('div');
-        label.className = 'milestone-label';
-        label.textContent = startStop.name;
-        container.appendChild(label);
-        track.appendChild(container);
+        stopsToRender.push(startStop);
     }
-
-    // 2. Place each leg's end stop at the fraction corresponding to that leg
     for (let i = 0; i < legs.length; i++) {
         const leg = legs[i];
         const endStopId = leg.endStopId;
         const endStop = stops.find(s => s.id === endStopId);
-        if (!endStop) continue;
+        if (endStop) {
+            stopsToRender.push(endStop);
+        }
+    }
 
-        const pct = Math.min(100, Math.max(0, legFractions[i] * 100));
-
+    // Loop through combined array with single index i
+    for (let i = 0; i < stopsToRender.length; i++) {
+        const stop = stopsToRender[i];
         const container = document.createElement('div');
         container.className = 'milestone';
-        container.style.left = pct + '%';
 
-        // Add high/low class based on index
+        // Determine left position
+        let leftPct;
+        if (i === 0) {
+            leftPct = 0;
+        } else {
+            // Use legFractions[i-1] (since first stop is start, subsequent correspond to leg i-1)
+            const legIdx = i - 1;
+            leftPct = legFractions[legIdx] * 100;
+        }
+        container.style.left = leftPct + '%';
+
+        // Apply low/high based on index parity
         if (i % 2 === 0) {
             container.classList.add('milestone-low');
         } else {
             container.classList.add('milestone-high');
         }
 
-        if (pct === 0) {
+        // Apply start/end classes
+        if (i === 0) {
             container.classList.add('milestone-start');
-        } else if (pct === 100) {
+        } else if (i === stopsToRender.length - 1) {
             container.classList.add('milestone-end');
         } else {
             container.style.transform = 'translateX(-50%)';
@@ -98,7 +102,7 @@ function renderRibbonMilestones(data, legFractions) {
         container.appendChild(stem);
         const label = document.createElement('div');
         label.className = 'milestone-label';
-        label.textContent = endStop.name;
+        label.textContent = stop.name;
         container.appendChild(label);
         track.appendChild(container);
     }
