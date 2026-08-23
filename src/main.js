@@ -124,29 +124,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
-        // Compute thresholds as fractions of total trip straight‑line distance
-        const legFractions = [];
-        let cumulativeLegDistance = 0;
-        for (let i = 0; i < legs.length; i++) {
-            const leg = legs[i];
-            const start = stops.find(s => s.id === leg.startStopId);
-            const end = stops.find(s => s.id === leg.endStopId);
-            if (start && end) {
-                const d = haversine(
-                    start.location.latitude, start.location.longitude,
-                    end.location.latitude, end.location.longitude
-                );
-                cumulativeLegDistance += d;
-                legFractions.push(cumulativeLegDistance / totalTripDistance);
-            } else {
-                legFractions.push(1);
-            }
-        }
-
-        if (!milestonesRendered) {
-            renderRibbonMilestones(data, legFractions);
-            milestonesRendered = true;
-        }
+        // legFractions will be computed after route points are fetched
 
         let currentLegIndex = 0;
 
@@ -192,6 +170,22 @@ document.addEventListener('DOMContentLoaded', async () => {
             routePoints = routePoints.concat(legPoints);
         }
 
+        // Compute legFractions based on cumulative point count
+        const legFractions = [];
+        let cumulativePoints = 0;
+        const totalPointsAll = routePoints ? routePoints.length : 0;
+        for (let i = 0; i < data.trip.legs.length; i++) {
+            const legPointsEach = data.trip.legs[i].points;
+            const legPointCount = legPointsEach ? legPointsEach.length : 0;
+            cumulativePoints += legPointCount;
+            legFractions.push(totalPointsAll > 0 ? cumulativePoints / totalPointsAll : 1);
+        }
+
+        if (!milestonesRendered) {
+            renderRibbonMilestones(data, legFractions);
+            milestonesRendered = true;
+        }
+
         console.log("Main: total routePoints count:", routePoints ? routePoints.length : 0);
         // updateMapView with first leg's points
         const firstLeg = data.trip.legs[currentLegIndex];
@@ -215,11 +209,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 updateVanMarker(map, loc);
                 lastCoords = loc;
 
-                const startLat = tripStartStop.location.latitude;
-                const startLng = tripStartStop.location.longitude;
-
-                const distanceFromStart = haversine(startLat, startLng, loc.latitude, loc.longitude);
-                const progress = totalTripDistance > 0 ? Math.min(distanceFromStart / totalTripDistance, 1) : 0;
+                // progress based on index (no haversine)
+                const progress = totalPoints > 0 ? Math.min((index + 1) / totalPoints, 1) : 0;
                 const progressPercent = progress * 100;
 
                 // Update ribbon van icon position
