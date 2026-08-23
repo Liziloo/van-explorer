@@ -175,7 +175,7 @@
 
 - [x] Display actual estimated travel time
 - [x] Format short durations naturally
-- [ ] Format longer durations naturally
+- [x] Format longer durations naturally
 - [ ] Avoid unnecessary precision
 
 Examples:
