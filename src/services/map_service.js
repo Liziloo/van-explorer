@@ -92,10 +92,27 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
     }
 }
 
-export function updateMapView(map, data, legIndex, discoveredIds) {
+export function updateMapView(map, data, legIndex, discoveredIds, routePoints) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
+
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+
+    // Draw route for current leg only
+    if (routePoints && routePoints.length > 0) {
+        const legCoords = getLegRouteCoordinates(leg, data, routePoints);
+        if (legCoords && legCoords.length > 0) {
+            L.polyline(legCoords, { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
+        } else if (startStop && endStop) {
+            // Fallback: straight line between leg stops
+            L.polyline([
+                [startStop.location.latitude, startStop.location.longitude],
+                [endStop.location.latitude, endStop.location.longitude]
+            ], { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
+        }
+    }
 
     // Add POI markers for current leg
     if (leg.poiIds) {
@@ -112,10 +129,7 @@ export function updateMapView(map, data, legIndex, discoveredIds) {
         });
     }
 
-    // Add only the current leg's start and end stops
-    const startStop = data.stops.find(s => s.id === leg.startStopId);
-    const endStop = data.stops.find(s => s.id === leg.endStopId);
-
+    // Add start and end stop markers
     [startStop, endStop].forEach(stop => {
         if (!stop) return;
         const coords = [stop.location.latitude, stop.location.longitude];
@@ -126,13 +140,13 @@ export function updateMapView(map, data, legIndex, discoveredIds) {
         markers.push(marker);
     });
 
-
+    // Zoom to leg bounds — this is the ONLY zoom control
     if (startStop && endStop) {
         const bounds = L.latLngBounds(
             [startStop.location.latitude, startStop.location.longitude],
             [endStop.location.latitude, endStop.location.longitude]
         );
-        map.fitBounds(bounds, { padding: [50, 50], animate: true });
+        map.fitBounds(bounds, { padding: [70, 70], animate: true });
     }
 }
 

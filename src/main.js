@@ -97,17 +97,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
 
-        // Draw route once, never again in the tracking loop
+        // Decode polyline for tracking points, but do NOT draw the full route
         if (routeMetadata && routeMetadata.polyline) {
-            routePoints = drawRoute(m, routeMetadata);
+            const tempPolyline = L.Polyline.fromEncoded(routeMetadata.polyline);
+            routePoints = tempPolyline.getLatLngs();
         } else {
-            // fallback to stops-based route drawing
-            const stopCoords = data.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
-            drawRoute(m, { stops: data.stops });
-            routePoints = stopCoords;
+            routePoints = data.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
         }
-        // Ensure map is zoomed to current leg after route drawing
-        updateMapView(m, data, currentLegIndex, discoveredIds);
+        // updateMapView will draw the route for the current leg only and zoom to it
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints);
 
         map = m;
 
@@ -149,7 +147,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
-                    updateMapView(map, data, currentLegIndex, discoveredIds);
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints);
                 }
 
                 const remainingDistanceMeters = haversine(
