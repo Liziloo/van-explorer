@@ -41,11 +41,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
         const data = await loadTripData('data/real-trip.json');
-        const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
-        // Compute thresholds as fractions of total trip straight‑line distance
+
         const stops = data.stops;
         const legs = data.trip.legs;
+        const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
+        const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
+        const totalTripDistance = haversine(
+            tripStartStop.location.latitude,
+            tripStartStop.location.longitude,
+            tripEndStop.location.latitude,
+            tripEndStop.location.longitude
+        );
 
+        const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
+        // Compute thresholds as fractions of total trip straight‑line distance
         const legFractions = [];
         let cumulativeLegDistance = 0;
         for (let i = 0; i < legs.length; i++) {
@@ -99,16 +108,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         // Ensure map is zoomed to current leg after route drawing
         updateMapView(m, data, currentLegIndex, discoveredIds);
-
-        const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
-        const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
-
-        const totalTripDistance = haversine(
-            tripStartStop.location.latitude,
-            tripStartStop.location.longitude,
-            tripEndStop.location.latitude,
-            tripEndStop.location.longitude
-        );
 
         map = m;
 
