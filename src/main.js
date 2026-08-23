@@ -286,6 +286,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                         localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
                     });
                 }
+                const ki = data.pois.find(p => p.id === 'poi-kings-island');
+                if (ki) {
+                    const dLat = Math.abs(loc.latitude - ki.location.latitude);
+                    const dLng = Math.abs(loc.longitude - ki.location.longitude);
+                    console.log(`Dist to KI: Lat ${dLat.toFixed(3)}, Lng ${dLng.toFixed(3)} (Radius: 0.15)`);
+                }
                 } catch (updateError) {
                     console.error('Location update error:', updateError);
                 }
@@ -317,7 +323,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const resetBtn = document.getElementById('reset-discoveries');
     if (resetBtn) {
         resetBtn.addEventListener('click', () => {
-            localStorage.removeItem('van_explorer_discoveries');
+            localStorage.clear();
             location.reload();
         });
     }
