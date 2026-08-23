@@ -11,17 +11,17 @@
  * @returns {{ town: string, county: string, state: string }}
  */
 const MOCK_THRESHOLDS = [
-  { threshold: 0.0, town: "Finneytown", county: "Hamilton", state: "OH" },
-  { threshold: 0.1, town: "Wyoming", county: "Hamilton", state: "OH" },
-  { threshold: 0.2, town: "Mason", county: "Warren", state: "OH" },
-  { threshold: 0.3, town: "Kings Mills", county: "Warren", state: "OH" },
-  { threshold: 0.4, town: "Lebanon", county: "Warren", state: "OH" },
-  { threshold: 0.5, town: "Oregonia", county: "Warren", state: "OH" },
-  { threshold: 0.6, town: "Caesar Creek", county: "Clinton", state: "OH" },
-  { threshold: 0.7, town: "New Jasper", county: "Greene", state: "OH" },
-  { threshold: 0.8, town: "Jeffersonville", county: "Fayette", state: "OH" },
-  { threshold: 0.9, town: "Grove City", county: "Franklin", state: "OH" },
-  { threshold: 0.95, town: "Columbus", county: "Franklin", state: "OH" }
+  { threshold: 0.00, town: "Finneytown", county: "Hamilton", state: "OH" },
+  { threshold: 0.01, town: "Wyoming", county: "Hamilton", state: "OH" },
+  { threshold: 0.02, town: "Reading", county: "Hamilton", state: "OH" },
+  { threshold: 0.03, town: "Sharonville", county: "Hamilton", state: "OH" },
+  { threshold: 0.04, town: "Mason", county: "Warren", state: "OH" },
+  { threshold: 0.05, town: "Kings Mills", county: "Warren", state: "OH" },
+  { threshold: 0.06, town: "Lebanon", county: "Warren", state: "OH" },
+  { threshold: 0.10, town: "Wilmington", county: "Clinton", state: "OH" },
+  { threshold: 0.20, town: "Washington Court House", county: "Fayette", state: "OH" },
+  { threshold: 0.30, town: "Columbus", county: "Franklin", state: "OH" },
+  { threshold: 0.50, town: "Hershey", county: "Dauphin", state: "PA" }
 ];
 
 export function getGeographicContext(lat, lng, progress) {
