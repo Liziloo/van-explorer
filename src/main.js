@@ -105,6 +105,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         const data = await loadTripData('data/real-trip.json');
 
+        // Mark already discovered POIs
+        discoveredIds.forEach(id => markAsDiscovered(id));
+
         const stops = data.stops;
         const legs = data.trip.legs;
         const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
