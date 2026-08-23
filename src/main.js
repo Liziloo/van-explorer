@@ -23,31 +23,8 @@ function haversine(lat1, lon1, lat2, lon2) {
 const discoveredIds = new Set();
 
 function getLegPoints(routePoints, leg, data) {
-    if (!routePoints || routePoints.length === 0) return null;
-    const startStop = data.stops.find(s => s.id === leg.startStopId);
-    const endStop = data.stops.find(s => s.id === leg.endStopId);
-    if (!startStop || !endStop) return null;
-    const startLatLng = L.latLng(startStop.location.latitude, startStop.location.longitude);
-    const endLatLng = L.latLng(endStop.location.latitude, endStop.location.longitude);
-    const tolerance = 100; // meters
-    let startIdx = -1;
-    let endIdx = -1;
-    for (let i = 0; i < routePoints.length; i++) {
-        const pt = routePoints[i];
-        const latLng = pt.lat !== undefined ? L.latLng(pt.lat, pt.lng) : pt;
-        if (startIdx === -1 && latLng.distanceTo(startLatLng) < tolerance) {
-            startIdx = i;
-        }
-        if (startIdx !== -1 && latLng.distanceTo(endLatLng) < tolerance) {
-            endIdx = i;
-            break;
-        }
-    }
-    if (startIdx === -1 || endIdx === -1) {
-        console.log("Main: getLegPoints fallback to full routePoints");
-        return routePoints;
-    }
-    return routePoints.slice(startIdx, endIdx + 1);
+    // After per‑leg fetching, each leg object has its own .points array
+    return (leg && leg.points) ? leg.points : null;
 }
 
 function showDiscoveryToast(name) {
@@ -105,40 +82,50 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Initial markers for the first leg
         updateMapView(m, data, currentLegIndex, discoveredIds);
 
-        // Get route metadata from Google if not mocking
-        if (CONFIG.USE_MOCK_ROUTING) {
-            routeMetadata = await getRouteMetadata(
-                { latitude: 39.2031, longitude: -84.5120 },
-                { latitude: 40.1583, longitude: -83.1136 }
-            );
-        } else {
-            const startStop = data.stops.find(s => s.id === data.trip.start);
-            const destStop = data.stops.find(s => s.id === data.trip.destination);
-            if (startStop && destStop) {
-                routeMetadata = await getRouteMetadata(
+        // Fetch route for each leg individually and store points
+        routePoints = [];
+        for (let i = 0; i < data.trip.legs.length; i++) {
+            const leg = data.trip.legs[i];
+            const startStop = data.stops.find(s => s.id === leg.startStopId);
+            const endStop = data.stops.find(s => s.id === leg.endStopId);
+            if (!startStop || !endStop) {
+                console.warn(`Cannot find stops for leg ${i}`);
+                continue;
+            }
+
+            let legMeta;
+            if (CONFIG.USE_MOCK_ROUTING) {
+                legMeta = await getRouteMetadata(
                     startStop.location,
-                    destStop.location
+                    endStop.location
                 );
             } else {
-                console.warn('Cannot find start/destination stops');
+                legMeta = await getRouteMetadata(
+                    startStop.location,
+                    endStop.location
+                );
             }
+
+            let legPoints = [];
+            if (legMeta && legMeta.polyline) {
+                const tempP = L.Polyline.fromEncoded(legMeta.polyline);
+                legPoints = tempP.getLatLngs();
+            } else {
+                // fallback: straight line between stops
+                legPoints = [
+                    L.latLng(startStop.location.latitude, startStop.location.longitude),
+                    L.latLng(endStop.location.latitude, endStop.location.longitude)
+                ];
+            }
+            leg.points = legPoints;
+            routePoints = routePoints.concat(legPoints);
         }
 
-        // Decode polyline to get points for tracking (no full route drawn)
-        if (routeMetadata && routeMetadata.polyline) {
-            const tempP = L.Polyline.fromEncoded(routeMetadata.polyline);
-            routePoints = tempP.getLatLngs();
-        } else {
-            routePoints = data.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
-        }
-
-        // updateMapView will now draw only the current leg's road line
-        const leg = data.trip.legs[currentLegIndex];
-        const legPoints = leg ? getLegPoints(routePoints, leg, data) : null;
-        console.log("Main: routePoints sample:", routePoints[0]);
-        console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
-        console.log("Main: Passing routePoints to updateMapView", routePoints ? routePoints.length : 0);
-        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, legPoints);
+        console.log("Main: total routePoints count:", routePoints ? routePoints.length : 0);
+        // updateMapView with first leg's points
+        const firstLeg = data.trip.legs[currentLegIndex];
+        const firstLegPoints = firstLeg ? firstLeg.points : null;
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints);
 
         map = m;
 
@@ -181,7 +168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
                     const legNew = data.trip.legs[currentLegIndex];
-                    const legPointsNew = legNew ? getLegPoints(routePoints, legNew, data) : null;
+                    const legPointsNew = legNew ? legNew.points : null;
                     console.log("Main: routePoints sample:", routePoints[0]);
                     console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
                     console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
