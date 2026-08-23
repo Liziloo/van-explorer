@@ -271,38 +271,60 @@ document.addEventListener('DOMContentLoaded', async () => {
                     updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew);
                 }
 
+                const currentLeg = data.trip.legs[currentLegIndex];
+                const targetStopId = currentLeg ? currentLeg.endStopId : data.trip.destination;
+                const targetStop = data.stops.find(s => s.id === targetStopId);
+                const targetLocation = targetStop ? targetStop.location : tripEndStop.location;
+                const targetStopName = targetStop ? targetStop.name : 'Destination';
                 const remainingDistanceMeters = haversine(
                     loc.latitude,
                     loc.longitude,
-                    tripEndStop.location.latitude,
-                    tripEndStop.location.longitude
+                    targetLocation.latitude,
+                    targetLocation.longitude
                 );
-                const distanceMiles = (remainingDistanceMeters * 0.000621371).toFixed(1);
+                const rawMiles = remainingDistanceMeters * 0.000621371;
+                let distanceMiles;
+                if (rawMiles < 1) {
+                    distanceMiles = 'Just a tiny bit more!';
+                } else {
+                    distanceMiles = Math.round(rawMiles).toString();
+                }
                 const mockSpeedMPH = 60;
-                const secondsRemaining = (distanceMiles / mockSpeedMPH) * 3600;
+                const secondsRemaining = (rawMiles / mockSpeedMPH) * 3600;
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
                 console.log("Progress:", progress.toFixed(3), "Town:", ctx.town);
 
+                const isArrivalMode = remainingDistanceMeters < 500;
                 if (dashboardEl) {
-                    dashboardEl.innerHTML = `
-                        <div class="dashboard-section where-we-are">
-                            <h2>Where we are</h2>
-                            <h2 class="town-name">${ctx.town}</h2>
-                            <p class="location-context">${ctx.county} County, ${ctx.state}</p>
-                        </div>
-                        <div class="dashboard-section how-far">
-                            <h2>How far</h2>
-                            <p class="miles-remaining">${distanceMiles} miles to go</p>
-                        </div>
-                        <div class="dashboard-section how-long">
-                            <h2>How long</h2>
-                            <p class="clock-time">⏱ ${clockStr}</p>
-                            <p class="kid-time">${kidStr}</p>
-                        </div>
-                    `;
+                    if (isArrivalMode) {
+                        dashboardEl.classList.add('arrival-mode');
+                        dashboardEl.innerHTML = `
+                            <div class="dashboard-section arrival-celebration">
+                                <h2>HOORAY! WE ARE ALMOST AT <span class="next-stop-name">${targetStopName}</span>!</h2>
+                            </div>
+                        `;
+                    } else {
+                        dashboardEl.classList.remove('arrival-mode');
+                        dashboardEl.innerHTML = `
+                            <div class="dashboard-section where-we-are">
+                                <h2>Where we are</h2>
+                                <h2 class="town-name">${ctx.town}</h2>
+                                <p class="location-context">${ctx.county} County, ${ctx.state}</p>
+                            </div>
+                            <div class="dashboard-section how-far">
+                                <h2>How far to Next Stop</h2>
+                                <p class="miles-remaining">${distanceMiles} ${distanceMiles === 'Just a tiny bit more!' ? '' : 'miles'} to <span class="next-stop-name">${targetStopName}</span></p>
+                            </div>
+                            <div class="dashboard-section how-long">
+                                <h2>How long</h2>
+                                <p class="clock-time">⏱ ${clockStr}</p>
+                                <p class="kid-time">${kidStr}</p>
+                            </div>
+                        `;
+                    }
                 } else {
                     console.error("Dashboard element NOT FOUND in DOM");
                 }
