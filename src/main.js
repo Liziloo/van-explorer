@@ -302,8 +302,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (isArrivalMode) {
                         dashboardEl.classList.add('arrival-mode');
                         dashboardEl.innerHTML = `
+                            <div class="dashboard-section next-stop">
+                                <h2>Next Stop: <span class="next-stop-name">${targetStopName}</span></h2>
+                            </div>
                             <div class="dashboard-section arrival-celebration">
-                                <h2>HOORAY! WE ARE ALMOST AT <span class="next-stop-name">${targetStopName}</span>!</h2>
+                                <h2>We are almost there!</h2>
                             </div>
                         `;
                     } else {
@@ -314,9 +317,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 <h2 class="town-name">${ctx.town}</h2>
                                 <p class="location-context">${ctx.county} County, ${ctx.state}</p>
                             </div>
+                            <div class="dashboard-section next-stop">
+                                <h2>Next Stop: <span class="next-stop-name">${targetStopName}</span></h2>
+                            </div>
                             <div class="dashboard-section how-far">
                                 <h2>How far to Next Stop</h2>
-                                <p class="miles-remaining">${distanceMiles} ${distanceMiles === 'Just a tiny bit more!' ? '' : 'miles'} to <span class="next-stop-name">${targetStopName}</span></p>
+                                <p class="miles-remaining">${distanceMiles} ${distanceMiles === 'Just a tiny bit more!' ? '' : 'miles'}</p>
                             </div>
                             <div class="dashboard-section how-long">
                                 <h2>How long</h2>
