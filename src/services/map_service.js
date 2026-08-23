@@ -1,9 +1,9 @@
 import { showLocationCard } from '../ui/location_card.js';
 
+let currentLegRoute = null;
 const poiMarkers = {};
 let markers = [];
 let vanMarker = null;
-let currentLegRoute = null;
 
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
@@ -168,6 +168,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
     });
 
     // Draw the road line for this leg using legPoints
+    console.log("MapService: Received legPoints count:", legPoints ? legPoints.length : 0);
     if (legPoints && legPoints.length > 0) {
         // Remove previous leg route line if exists
         if (currentLegRoute) {
@@ -176,7 +177,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             }
             currentLegRoute = null;
         }
-        const routeLine = L.polyline(legPoints.map(p => p.lat ? L.latLng(p.lat, p.lng) : p), {
+        const routeLine = L.polyline(legPoints, {
             color: '#007bff',
             weight: 6,
             opacity: 0.7

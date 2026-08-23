@@ -132,6 +132,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // updateMapView will now draw only the current leg's road line
         const leg = data.trip.legs[currentLegIndex];
         const legPoints = leg ? getLegPoints(routePoints, leg, data) : null;
+        console.log("Main: Passing routePoints to updateMapView", routePoints ? routePoints.length : 0);
         updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, legPoints);
 
         map = m;
@@ -176,6 +177,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     currentLegIndex = newLegIdx;
                     const legNew = data.trip.legs[currentLegIndex];
                     const legPointsNew = legNew ? getLegPoints(routePoints, legNew, data) : null;
+                    console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
                     updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew);
                 }
 
