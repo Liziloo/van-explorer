@@ -22,6 +22,30 @@ function haversine(lat1, lon1, lat2, lon2) {
 
 const discoveredIds = new Set();
 
+function getLegPoints(routePoints, leg, data) {
+    if (!routePoints || routePoints.length === 0) return null;
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+    if (!startStop || !endStop) return null;
+    const startLatLng = L.latLng(startStop.location.latitude, startStop.location.longitude);
+    const endLatLng = L.latLng(endStop.location.latitude, endStop.location.longitude);
+    const tolerance = 100; // meters
+    let startIdx = -1;
+    let endIdx = -1;
+    for (let i = 0; i < routePoints.length; i++) {
+        const pt = routePoints[i];
+        const latLng = pt.lat !== undefined ? L.latLng(pt.lat, pt.lng) : pt;
+        if (startIdx === -1 && latLng.distanceTo(startLatLng) < tolerance) {
+            startIdx = i;
+        }
+        if (startIdx !== -1 && latLng.distanceTo(endLatLng) < tolerance) {
+            endIdx = i;
+            break;
+        }
+    }
+    if (startIdx === -1 || endIdx === -1) return null;
+    return routePoints.slice(startIdx, endIdx + 1);
+}
 
 function showDiscoveryToast(name) {
     const toast = document.createElement('div');
@@ -106,7 +130,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // updateMapView will now draw only the current leg's road line
-        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints);
+        const leg = data.trip.legs[currentLegIndex];
+        const legPoints = leg ? getLegPoints(routePoints, leg, data) : null;
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, legPoints);
 
         map = m;
 
@@ -148,7 +174,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
-                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints);
+                    const legNew = data.trip.legs[currentLegIndex];
+                    const legPointsNew = legNew ? getLegPoints(routePoints, legNew, data) : null;
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew);
                 }
 
                 const remainingDistanceMeters = haversine(

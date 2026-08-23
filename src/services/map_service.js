@@ -132,7 +132,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
     }
 }
 
-export function updateMapView(map, data, legIndex, discoveredIds, routePoints) {
+export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
@@ -167,18 +167,9 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints) {
         markers.push(marker);
     });
 
-    // Draw the road line for this leg (clipped from the full routePoints)
-    if (routePoints) {
-        const legPoints = getLegRouteCoordinates(leg, data, routePoints);
-        if (legPoints) {
-            drawLegRoute(map, legPoints);
-        } else if (startStop && endStop) {
-            // Fallback: straight line between stops
-            drawLegRoute(map, [
-                L.latLng(startStop.location.latitude, startStop.location.longitude),
-                L.latLng(endStop.location.latitude, endStop.location.longitude)
-            ]);
-        }
+    // Draw the road line for this leg using provided legPoints
+    if (legPoints && legPoints.length > 0) {
+        drawLegRoute(map, legPoints);
     }
 
     // Zoom to leg bounds — this is the ONLY zoom control
