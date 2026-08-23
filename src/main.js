@@ -53,14 +53,11 @@ function renderRibbonMilestones(data, legFractions) {
     const startStop = stops.find(s => s.id === startStopId);
     if (startStop) {
         const ms = document.createElement('div');
-        ms.className = 'milestone milestone-start';
+        ms.className = 'milestone milestone-start milestone-low';
         ms.style.left = '0%';
         ms.textContent = startStop.name;
         track.appendChild(ms);
     }
-
-    let lastPlacedPct = 0;
-    const minGap = 12; // minimum gap as percentage
 
     // 2. Place each leg's end stop at the fraction corresponding to that leg
     for (let i = 0; i < legs.length; i++) {
@@ -69,19 +66,19 @@ function renderRibbonMilestones(data, legFractions) {
         const endStop = stops.find(s => s.id === endStopId);
         if (!endStop) continue;
 
-        let pct = Math.min(100, Math.max(0, legFractions[i] * 100));
-
-        // Apply collision avoidance
-        if (pct < lastPlacedPct + minGap) {
-            pct = lastPlacedPct + minGap;
-        }
-        // Ensure not exceeding 100
-        if (pct > 100) pct = 100;
+        const pct = Math.min(100, Math.max(0, legFractions[i] * 100));
 
         const milestone = document.createElement('div');
         milestone.className = 'milestone';
         milestone.style.left = pct + '%';
         milestone.textContent = endStop.name;
+
+        // Vertical staggering to avoid overlap
+        if (i % 2 === 0) {
+            milestone.classList.add('milestone-low');
+        } else {
+            milestone.classList.add('milestone-high');
+        }
 
         if (pct === 0) {
             milestone.classList.add('milestone-start');
@@ -92,8 +89,6 @@ function renderRibbonMilestones(data, legFractions) {
         }
 
         track.appendChild(milestone);
-
-        lastPlacedPct = pct;
     }
 }
 
@@ -110,17 +105,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const legs = data.trip.legs;
         const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
         const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
-        const totalTripDistance = legs.reduce((sum, leg) => {
-            const start = stops.find(s => s.id === leg.startStopId);
-            const end = stops.find(s => s.id === leg.endStopId);
-            if (start && end) {
-                return sum + haversine(
-                    start.location.latitude, start.location.longitude,
-                    end.location.latitude, end.location.longitude
-                );
-            }
-            return sum;
-        }, 0);
 
 
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
@@ -210,7 +194,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 lastCoords = loc;
 
                 // progress based on index (no haversine)
-                const progress = totalPoints > 0 ? Math.min((index + 1) / totalPoints, 1) : 0;
+                const progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
                 const progressPercent = progress * 100;
 
                 // Update ribbon van icon position
