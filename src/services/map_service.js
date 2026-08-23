@@ -147,7 +147,19 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             const poi = data.pois.find(p => p.id === poiId);
             if (!poi) return;
             const coords = [poi.location.latitude, poi.location.longitude];
-            const marker = L.marker(coords).addTo(map);
+            const isDiscovered = discoveredIds.has(poi.id);
+            let marker;
+            if (isDiscovered) {
+                const starIcon = L.divIcon({
+                    className: 'discovered-poi-icon',
+                    html: '⭐',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                marker = L.marker(coords, { icon: starIcon }).addTo(map);
+            } else {
+                marker = L.marker(coords).addTo(map);
+            }
             marker.on('click', () => {
                 showLocationCard(poi, discoveredIds);
             });
