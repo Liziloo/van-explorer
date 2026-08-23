@@ -21,7 +21,7 @@ function haversine(lat1, lon1, lat2, lon2) {
 }
 
 const discoveredIds = new Set();
-let ribbonMilestonesRendered = false;
+let milestonesRendered = false;
 
 function getLegPoints(routePoints, leg, data) {
     // After per‑leg fetching, each leg object has its own .points array
@@ -125,6 +125,14 @@ function renderRibbonMilestones(data, totalTripDistance) {
         milestone.className = 'milestone';
         milestone.style.left = adjustedPercent + '%';
         milestone.textContent = stop.name;
+        // Edge case: if raw percent is 0, align left and remove translateX
+        if (percent === 0) {
+            milestone.style.textAlign = 'left';
+            milestone.style.transform = 'none';
+        } else if (percent === 100) {
+            milestone.style.textAlign = 'right';
+            milestone.style.transform = 'none';
+        }
         ribbonTrack.appendChild(milestone);
     });
 }
@@ -170,9 +178,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
 
-        if (!ribbonMilestonesRendered) {
+        if (!milestonesRendered) {
             renderRibbonMilestones(data, totalTripDistance);
-            ribbonMilestonesRendered = true;
+            milestonesRendered = true;
         }
 
         let currentLegIndex = 0;
