@@ -79,6 +79,7 @@
     {
       "id": "poi-kings-island",
       "name": "Kings Island",
+      "importance": "major",
       "location": { "latitude": 39.3450, "longitude": -84.2631 },
       "category": "child_interest",
       "description": "Amusement park with roller coasters",
@@ -101,6 +102,7 @@
     {
       "id": "poi-caesar-creek",
       "name": "Caesar Creek State Park",
+      "importance": "normal",
       "location": { "latitude": 39.5070, "longitude": -84.0580 },
       "category": "natural_landmark",
       "description": "State park with lake and trails",
