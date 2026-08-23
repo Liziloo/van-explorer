@@ -38,103 +38,46 @@ function showDiscoveryToast(name) {
     }, 3000);
 }
 
-function renderRibbonMilestones(data, totalTripDistance) {
+function renderRibbonMilestones(data, legFractions) {
     document.querySelectorAll('.milestone').forEach(el => el.remove());
     const ribbonTrack = document.querySelector('.ribbon-track');
-
-    const startStopId = data.trip.start;
-    const destinationStopId = data.trip.destination;
     const stops = data.stops;
     const legs = data.trip.legs;
 
-    // Build list of stops that are referenced in the trip (start, destination, plus internal leg stops)
-    const referencedStopIds = new Set();
-    referencedStopIds.add(startStopId);
-    referencedStopIds.add(destinationStopId);
-    legs.forEach(leg => {
-        if (leg.startStopId) referencedStopIds.add(leg.startStopId);
-        if (leg.endStopId) referencedStopIds.add(leg.endStopId);
-    });
-
-    const referencedStops = stops.filter(s => referencedStopIds.has(s.id));
-    // Order by hop sequence: start must be first, destination last.
-    // We'll compute cumulative distances from start along the planned route.
-    // Since we don't have full polyline distance per stop, we'll use straight‑line distances between consecutive stops.
-    // Sort based on appearance in the leg chain.
-    const orderedStopIds = [startStopId];
-    // Follow the legs to get the order of intermediate stops
-    for (const leg of legs) {
-        if (leg.endStopId && !orderedStopIds.includes(leg.endStopId)) {
-            orderedStopIds.push(leg.endStopId);
-        }
-        if (leg.startStopId && !orderedStopIds.includes(leg.startStopId) && leg.startStopId !== startStopId) {
-            // insert before the end? For simplicity push later. But startStopId already first.
-        }
-    }
-    // Ensure destination is last
-    if (orderedStopIds[orderedStopIds.length-1] !== destinationStopId) {
-        orderedStopIds.push(destinationStopId);
+    // 1. Place the start stop at left=0%
+    const startStopId = data.trip.start;
+    const startStop = stops.find(s => s.id === startStopId);
+    if (startStop) {
+        const ms = document.createElement('div');
+        ms.className = 'milestone milestone-start';
+        ms.style.left = '0%';
+        ms.textContent = startStop.name;
+        ribbonTrack.appendChild(ms);
     }
 
-    // Compute cumulative distance from start for each stop in order
-    let cumulative = 0;
-    const stopDistances = [];
-    const startLoc = stops.find(s => s.id === orderedStopIds[0]);
-    if (!startLoc) return;
+    // 2. Place each leg's end stop at the fraction corresponding to that leg
+    for (let i = 0; i < legs.length; i++) {
+        const leg = legs[i];
+        const endStopId = leg.endStopId;
+        const endStop = stops.find(s => s.id === endStopId);
+        if (!endStop) continue;
 
-    for (let i = 0; i < orderedStopIds.length; i++) {
-        const currentStop = stops.find(s => s.id === orderedStopIds[i]);
-        if (!currentStop) {
-            stopDistances.push(cumulative);
-            continue;
-        }
-        if (i === 0) {
-            stopDistances.push(0);
-        } else {
-            const prevStop = stops.find(s => s.id === orderedStopIds[i-1]);
-            if (prevStop) {
-                const segmentDist = haversine(
-                    prevStop.location.latitude,
-                    prevStop.location.longitude,
-                    currentStop.location.latitude,
-                    currentStop.location.longitude
-                );
-                cumulative += segmentDist;
-                stopDistances.push(cumulative);
-            } else {
-                stopDistances.push(cumulative);
-            }
-        }
-    }
-
-    const totalDistFromStops = cumulative > 0 ? cumulative : totalTripDistance;
-    // Use max to avoid division by zero
-    const safeTotal = totalDistFromStops > 0 ? totalDistFromStops : 1;
-
-    orderedStopIds.forEach((stopId, idx) => {
-        const stop = stops.find(s => s.id === stopId);
-        if (!stop) return;
-        const percent = (stopDistances[idx] / safeTotal) * 100;
-        // Clamp between 0 and 100, with small nudge for endpoints
-        let adjustedPercent = Math.min(100, Math.max(0, percent));
-        // Offset first and last to avoid clipping
-        if (idx === 0) adjustedPercent = Math.max(5, adjustedPercent);
-        if (idx === orderedStopIds.length - 1) adjustedPercent = Math.min(95, adjustedPercent);
-
+        const pct = Math.min(100, Math.max(0, legFractions[i] * 100));
         const milestone = document.createElement('div');
         milestone.className = 'milestone';
-        milestone.style.left = adjustedPercent + '%';
-        milestone.textContent = stop.name;
-        // Edge case: if raw percent is 0, align left and remove translateX
-        if (percent === 0) {
-            milestone.style.textAlign = 'left';
-            milestone.style.transform = 'none';
-        } else if (percent === 100) {
-            milestone.style.textAlign = 'right';
-            milestone.style.transform = 'none';
+        milestone.style.left = pct + '%';
+        milestone.textContent = endStop.name;
+
+        if (pct === 0) {
+            milestone.classList.add('milestone-start');
+        } else if (pct === 100) {
+            milestone.classList.add('milestone-end');
+        } else {
+            milestone.style.transform = 'translateX(-50%)';
         }
+
         ribbonTrack.appendChild(milestone);
-    });
+    }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -179,7 +122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (!milestonesRendered) {
-            renderRibbonMilestones(data, totalTripDistance);
+            renderRibbonMilestones(data, legFractions);
             milestonesRendered = true;
         }
 

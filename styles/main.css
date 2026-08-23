@@ -36,6 +36,14 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
     z-index: 5;
 }
+.milestone-start {
+    transform: none;
+    text-align: left;
+}
+.milestone-end {
+    transform: translateX(-100%);
+    text-align: right;
+}
 
 .van-icon {
     position: absolute;
