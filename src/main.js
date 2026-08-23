@@ -313,4 +313,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             alert('No van coordinates yet');
         }
     });
+
+    const resetBtn = document.getElementById('reset-discoveries');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            localStorage.removeItem('van_explorer_discoveries');
+            location.reload();
+        });
+    }
 });
