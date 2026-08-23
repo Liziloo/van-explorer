@@ -110,12 +110,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         const legs = data.trip.legs;
         const tripStartStop = data.stops.find(s => s.id === data.trip.start) || data.stops[0];
         const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
-        const totalTripDistance = haversine(
-            tripStartStop.location.latitude,
-            tripStartStop.location.longitude,
-            tripEndStop.location.latitude,
-            tripEndStop.location.longitude
-        );
+        const totalTripDistance = legs.reduce((sum, leg) => {
+            const start = stops.find(s => s.id === leg.startStopId);
+            const end = stops.find(s => s.id === leg.endStopId);
+            if (start && end) {
+                return sum + haversine(
+                    start.location.latitude, start.location.longitude,
+                    end.location.latitude, end.location.longitude
+                );
+            }
+            return sum;
+        }, 0);
 
 
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
