@@ -3,6 +3,7 @@ import { showLocationCard } from '../ui/location_card.js';
 const poiMarkers = {};
 let markers = [];
 let vanMarker = null;
+let currentLegRoute = null;
 
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
@@ -55,10 +56,10 @@ function getLegRouteCoordinates(leg, data, routePoints) {
     for (let i = 0; i < routePoints.length; i++) {
         const pt = routePoints[i];
         const latLng = pt.lat ? L.latLng(pt.lat, pt.lng) : pt;
-        if (startIdx === -1 && latLng.distanceTo(startLatLng) < 0.001) {
+        if (startIdx === -1 && latLng.distanceTo(startLatLng) < 0.01) {
             startIdx = i;
         }
-        if (startIdx !== -1 && latLng.distanceTo(endLatLng) < 0.001) {
+        if (startIdx !== -1 && latLng.distanceTo(endLatLng) < 0.01) {
             endIdx = i;
             break;
         }
@@ -66,6 +67,28 @@ function getLegRouteCoordinates(leg, data, routePoints) {
 
     if (startIdx === -1 || endIdx === -1) return null;
     return routePoints.slice(startIdx, endIdx + 1);
+}
+
+export function drawLegRoute(map, points) {
+    // Remove previous leg route line
+    if (currentLegRoute) {
+        if (map.hasLayer(currentLegRoute)) {
+            map.removeLayer(currentLegRoute);
+        }
+        currentLegRoute = null;
+    }
+
+    if (!points || points.length === 0) return;
+
+    const polyline = L.polyline(points.map(p => p.lat ? L.latLng(p.lat, p.lng) : p), {
+        color: '#007bff',
+        weight: 6,
+        opacity: 0.7
+    }).addTo(map);
+
+    // Mark so clearMarkers() won’t delete it
+    polyline.isRoute = true;
+    currentLegRoute = polyline;
 }
 
 export function drawLegMarkers(legIdx, map, data, discoveredIds) {
@@ -143,6 +166,20 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints) {
         });
         markers.push(marker);
     });
+
+    // Draw the road line for this leg (clipped from the full routePoints)
+    if (routePoints) {
+        const legPoints = getLegRouteCoordinates(leg, data, routePoints);
+        if (legPoints) {
+            drawLegRoute(map, legPoints);
+        } else if (startStop && endStop) {
+            // Fallback: straight line between stops
+            drawLegRoute(map, [
+                L.latLng(startStop.location.latitude, startStop.location.longitude),
+                L.latLng(endStop.location.latitude, endStop.location.longitude)
+            ]);
+        }
+    }
 
     // Zoom to leg bounds — this is the ONLY zoom control
     if (startStop && endStop) {
