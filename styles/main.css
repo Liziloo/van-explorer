@@ -5,7 +5,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     top: 0;
     left: 0;
     width: 100%;
-    flex: 0 0 80px;
+    flex: 0 0 100px;
     background: rgba(0, 40, 80, 0.9);
     border-bottom: 4px solid #ffcc00;
     z-index: 1500;
@@ -27,30 +27,52 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .milestone {
     position: absolute;
+    top: 0;
     transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     color: #ffcc00;
     font-weight: bold;
     font-size: 14px;
-    white-space: nowrap;
     text-shadow: 3px 3px 5px rgba(0,0,0,1);
     z-index: 5;
     transition: left 0.3s ease-out;
 }
 
+.milestone-stem {
+    width: 2px;
+    background: #ffcc00;
+}
+
+.milestone-high .milestone-stem {
+    height: 20px;
+}
+
+.milestone-low .milestone-stem {
+    height: 60px;
+}
+
+.milestone-label {
+    color: #ffcc00;
+    font-weight: bold;
+    font-size: 14px;
+    text-shadow: 3px 3px 5px rgba(0,0,0,1);
+    white-space: nowrap;
+}
+
 .milestone-low {
-    bottom: -45px;
 }
 
 .milestone-high {
-    bottom: -25px;
 }
 .milestone-start {
     transform: none;
-    text-align: left;
+    align-items: flex-start;
 }
 .milestone-end {
     transform: translateX(-100%);
-    text-align: right;
+    align-items: flex-end;
 }
 
 .van-icon {

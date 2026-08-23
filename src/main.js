@@ -52,11 +52,17 @@ function renderRibbonMilestones(data, legFractions) {
     const startStopId = data.trip.start;
     const startStop = stops.find(s => s.id === startStopId);
     if (startStop) {
-        const ms = document.createElement('div');
-        ms.className = 'milestone milestone-start milestone-low';
-        ms.style.left = '0%';
-        ms.textContent = startStop.name;
-        track.appendChild(ms);
+        const container = document.createElement('div');
+        container.className = 'milestone milestone-start milestone-low';
+        container.style.left = '0%';
+        const stem = document.createElement('div');
+        stem.className = 'milestone-stem';
+        container.appendChild(stem);
+        const label = document.createElement('div');
+        label.className = 'milestone-label';
+        label.textContent = startStop.name;
+        container.appendChild(label);
+        track.appendChild(container);
     }
 
     // 2. Place each leg's end stop at the fraction corresponding to that leg
@@ -68,27 +74,33 @@ function renderRibbonMilestones(data, legFractions) {
 
         const pct = Math.min(100, Math.max(0, legFractions[i] * 100));
 
-        const milestone = document.createElement('div');
-        milestone.className = 'milestone';
-        milestone.style.left = pct + '%';
-        milestone.textContent = endStop.name;
+        const container = document.createElement('div');
+        container.className = 'milestone';
+        container.style.left = pct + '%';
 
-        // Vertical staggering to avoid overlap
+        // Add high/low class based on index
         if (i % 2 === 0) {
-            milestone.classList.add('milestone-low');
+            container.classList.add('milestone-low');
         } else {
-            milestone.classList.add('milestone-high');
+            container.classList.add('milestone-high');
         }
 
         if (pct === 0) {
-            milestone.classList.add('milestone-start');
+            container.classList.add('milestone-start');
         } else if (pct === 100) {
-            milestone.classList.add('milestone-end');
+            container.classList.add('milestone-end');
         } else {
-            milestone.style.transform = 'translateX(-50%)';
+            container.style.transform = 'translateX(-50%)';
         }
 
-        track.appendChild(milestone);
+        const stem = document.createElement('div');
+        stem.className = 'milestone-stem';
+        container.appendChild(stem);
+        const label = document.createElement('div');
+        label.className = 'milestone-label';
+        label.textContent = endStop.name;
+        container.appendChild(label);
+        track.appendChild(container);
     }
 }
 
