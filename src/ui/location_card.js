@@ -36,6 +36,25 @@ export function showLocationCard(poi, discoveredIds) {
         triviaHtml = `<p class="trivia">🧠 Did you know? ${poi.trivia}</p>`;
     }
 
+    // Build historicalInformation section
+    let historicalInformationHtml = '';
+    if (poi.historicalInformation) {
+        historicalInformationHtml = `<div class="history-section"><h2>History</h2><p>${poi.historicalInformation}</p></div>`;
+    }
+
+    // Build activities section
+    let activitiesHtml = '';
+    if (poi.activities && poi.activities.length > 0) {
+        const items = poi.activities.map(a => `<li>${a}</li>`).join('');
+        activitiesHtml = `<ul class="activities-list"><strong>Activities</strong>${items}</ul>`;
+    }
+
+    // Build familyConnection section
+    let familyConnectionHtml = '';
+    if (poi.familyConnection) {
+        familyConnectionHtml = `<div class="family-note"><strong>Family Note</strong><p>${poi.familyConnection}</p></div>`;
+    }
+
     // Build choice groups
     let choiceGroupsHtml = '';
     if (poi.choiceGroups && poi.choiceGroups.length > 0) {
@@ -60,6 +79,9 @@ export function showLocationCard(poi, discoveredIds) {
             ${funFactsHtml}
             ${thingsToLookForHtml}
             ${triviaHtml}
+            ${historicalInformationHtml}
+            ${activitiesHtml}
+            ${familyConnectionHtml}
             ${choiceGroupsHtml}
             <div class="can-you-see">
                 <strong>Can you see it?</strong>
@@ -76,7 +98,7 @@ export function showLocationCard(poi, discoveredIds) {
         btn.addEventListener('click', (e) => {
             // Remove selected class from all siblings in same group
             const container = btn.closest('.choices-container');
-            container.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+            container.querySelectorAll('.choice-button').forEach(b => b.classList.remove('selected'));
             // Add selected class to this button
             btn.classList.add('selected');
             // Log selection
