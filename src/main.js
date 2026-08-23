@@ -303,22 +303,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.error('Init failed:', e);
     }
 
-    const btn = document.createElement('button');
-    btn.id = 'find-me';
-    btn.textContent = 'Find Van';
-    btn.style.position = 'fixed';
-    btn.style.top = '10px';
-    btn.style.right = '10px';
-    btn.style.zIndex = '1000';
-    document.body.appendChild(btn);
 
-    btn.addEventListener('click', () => {
-        if (lastCoords) {
-            map.setView([lastCoords.latitude, lastCoords.longitude], 15);
-        } else {
-            alert('No van coordinates yet');
-        }
-    });
+    const findBtn = document.getElementById('find-me');
+    if (findBtn) {
+        findBtn.addEventListener('click', () => {
+            if (lastCoords) {
+                map.setView([lastCoords.latitude, lastCoords.longitude], 15);
+            }
+        });
+    }
 
     const resetBtn = document.getElementById('reset-discoveries');
     if (resetBtn) {
