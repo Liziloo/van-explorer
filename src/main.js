@@ -139,14 +139,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
 
                 // Determine current leg using progress fraction
-                let newLegIdx = 0;
+                let newLegIdx = legs.length - 1;
                 for (let i = 0; i < legFractions.length; i++) {
                     if (progress < legFractions[i]) {
                         newLegIdx = i;
                         break;
                     }
                 }
-                if (progress >= 1) newLegIdx = legs.length - 1;
 
                 if (newLegIdx !== currentLegIndex) {
                     currentLegIndex = newLegIdx;
@@ -166,7 +165,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
-                console.log("Leg:", newLegIdx, "Progress:", progress.toFixed(2), "Town:", ctx.town);
+                console.log("Progress:", progress.toFixed(3), "Town:", ctx.town);
 
                 if (dashboardEl) {
                     dashboardEl.innerHTML = `

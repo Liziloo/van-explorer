@@ -112,9 +112,12 @@ export function updateMapView(map, data, legIndex, discoveredIds) {
         });
     }
 
-    // Add only overnight/destination stops
-    data.stops.forEach(stop => {
-        if (stop.type !== 'overnight' && stop.type !== 'destination') return;
+    // Add only the current leg's start and end stops
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+
+    [startStop, endStop].forEach(stop => {
+        if (!stop) return;
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
@@ -123,9 +126,6 @@ export function updateMapView(map, data, legIndex, discoveredIds) {
         markers.push(marker);
     });
 
-    // Zoom to the current leg's start and end stops only
-    const startStop = data.stops.find(s => s.id === leg.startStopId);
-    const endStop = data.stops.find(s => s.id === leg.endStopId);
 
     if (startStop && endStop) {
         const bounds = L.latLngBounds(
