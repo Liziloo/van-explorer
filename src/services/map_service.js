@@ -167,9 +167,22 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         markers.push(marker);
     });
 
-    // Draw the road line for this leg using provided legPoints
+    // Draw the road line for this leg using legPoints
     if (legPoints && legPoints.length > 0) {
-        drawLegRoute(map, legPoints);
+        // Remove previous leg route line if exists
+        if (currentLegRoute) {
+            if (map.hasLayer(currentLegRoute)) {
+                map.removeLayer(currentLegRoute);
+            }
+            currentLegRoute = null;
+        }
+        const routeLine = L.polyline(legPoints.map(p => p.lat ? L.latLng(p.lat, p.lng) : p), {
+            color: '#007bff',
+            weight: 6,
+            opacity: 0.7
+        }).addTo(map);
+        routeLine.isRoute = true;
+        currentLegRoute = routeLine;
     }
 
     // Zoom to leg bounds — this is the ONLY zoom control
