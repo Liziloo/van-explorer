@@ -97,14 +97,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
 
-        // Decode polyline for tracking points, but do NOT draw the full route
-        if (routeMetadata && routeMetadata.polyline) {
-            const tempPolyline = L.Polyline.fromEncoded(routeMetadata.polyline);
-            routePoints = tempPolyline.getLatLngs();
-        } else {
-            routePoints = data.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
-        }
-        // updateMapView will draw the route for the current leg only and zoom to it
+        // Draw the full road route once and use the exact same decoded points for tracking.
+        routePoints = drawRoute(m, {
+            polyline: routeMetadata && routeMetadata.polyline ? routeMetadata.polyline : null,
+            stops: data.stops
+        });
+
+        // updateMapView now only refreshes leg markers and zoom; it preserves the full route.
         updateMapView(m, data, currentLegIndex, discoveredIds, routePoints);
 
         map = m;

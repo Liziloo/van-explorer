@@ -2,6 +2,7 @@ import { showLocationCard } from '../ui/location_card.js';
 
 const poiMarkers = {};
 let markers = [];
+let vanMarker = null;
 
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
@@ -15,11 +16,27 @@ export function initMap(containerId, center) {
 }
 
 export function clearMarkers(map) {
-    markers.forEach(m => {
-        if (map.hasLayer(m)) {
-            map.removeLayer(m);
+    const layersToRemove = [];
+
+    map.eachLayer(layer => {
+        // Remove marker layers, except the moving van marker
+        if (layer instanceof L.Marker && layer !== vanMarker) {
+            layersToRemove.push(layer);
+        }
+
+        // Remove stale non-route vector layers, but keep the full route layer.
+        // The route layer is marked with `isRoute = true` in `drawRoute`.
+        if ((layer instanceof L.Polyline || layer instanceof L.Polygon) && !layer.isRoute) {
+            layersToRemove.push(layer);
         }
     });
+
+    layersToRemove.forEach(layer => {
+        if (map.hasLayer(layer)) {
+            map.removeLayer(layer);
+        }
+    });
+
     markers = [];
 }
 
@@ -100,19 +117,6 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints) {
     const startStop = data.stops.find(s => s.id === leg.startStopId);
     const endStop = data.stops.find(s => s.id === leg.endStopId);
 
-    // Draw route for current leg only
-    if (routePoints && routePoints.length > 0) {
-        const legCoords = getLegRouteCoordinates(leg, data, routePoints);
-        if (legCoords && legCoords.length > 0) {
-            L.polyline(legCoords, { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
-        } else if (startStop && endStop) {
-            // Fallback: straight line between leg stops
-            L.polyline([
-                [startStop.location.latitude, startStop.location.longitude],
-                [endStop.location.latitude, endStop.location.longitude]
-            ], { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
-        }
-    }
 
     // Add POI markers for current leg
     if (leg.poiIds) {
@@ -165,18 +169,27 @@ export function markAsDiscovered(poiId) {
 
 export function drawRoute(map, routeData) {
     if (routeData.polyline) {
-        const polyline = L.Polyline.fromEncoded(routeData.polyline, { color: '#007bff', weight: 6, opacity: 0.7 }).addTo(map);
-        // The polyline has been drawn; return the decoded LatLng objects
+        const polyline = L.Polyline.fromEncoded(routeData.polyline, {
+            color: '#007bff',
+            weight: 6,
+            opacity: 0.7
+        }).addTo(map);
+
+        polyline.isRoute = true;
         return polyline.getLatLngs();
     } else if (routeData.stops) {
         const stopCoords = routeData.stops.map(s => L.latLng(s.location.latitude, s.location.longitude));
-        L.polyline(stopCoords, { color: 'blue', weight: 3 }).addTo(map);
+        const polyline = L.polyline(stopCoords, {
+            color: 'blue',
+            weight: 3
+        }).addTo(map);
+
+        polyline.isRoute = true;
         return stopCoords;
     }
+
     return [];
 }
-
-let vanMarker = null;
 
 export function updateVanMarker(map, coords) {
     console.log('Map: Drawing van at', coords);
