@@ -21,6 +21,7 @@ function haversine(lat1, lon1, lat2, lon2) {
 }
 
 const discoveredIds = new Set();
+let ribbonMilestonesRendered = false;
 
 function getLegPoints(routePoints, leg, data) {
     // After per‑leg fetching, each leg object has its own .points array
@@ -38,10 +39,8 @@ function showDiscoveryToast(name) {
 }
 
 function renderRibbonMilestones(data, totalTripDistance) {
+    document.querySelectorAll('.milestone').forEach(el => el.remove());
     const ribbonTrack = document.querySelector('.ribbon-track');
-    // Remove any existing milestone elements (keep van-icon)
-    const existingMilestones = ribbonTrack.querySelectorAll('.milestone');
-    existingMilestones.forEach(el => el.remove());
 
     const startStopId = data.trip.start;
     const destinationStopId = data.trip.destination;
@@ -150,8 +149,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             tripEndStop.location.longitude
         );
 
-        // render milestones as soon as data is loaded and totalTripDistance is available
-        renderRibbonMilestones(data, totalTripDistance);
 
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
         // Compute thresholds as fractions of total trip straight‑line distance
@@ -171,6 +168,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             } else {
                 legFractions.push(1);
             }
+        }
+
+        if (!ribbonMilestonesRendered) {
+            renderRibbonMilestones(data, totalTripDistance);
+            ribbonMilestonesRendered = true;
         }
 
         let currentLegIndex = 0;
