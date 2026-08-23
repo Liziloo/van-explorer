@@ -36,7 +36,7 @@
     },
     {
       "id": "stop-hershey",
-      "name": "Hershey",
+      "name": "Chocolate Town",
       "type": "overnight",
       "location": { "latitude": 40.2859, "longitude": -76.6502 },
       "hopedForDeparture": "2026-08-21T18:00:00Z",
