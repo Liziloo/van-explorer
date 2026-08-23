@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
                 console.log("Progress:", progress.toFixed(3), "Town:", ctx.town);
 
-                const isArrivalMode = remainingDistanceMeters < 500;
+                const isArrivalMode = remainingDistanceMeters < 5000;
                 if (dashboardEl) {
                     if (isArrivalMode) {
                         dashboardEl.classList.add('arrival-mode');

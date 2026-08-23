@@ -9,7 +9,7 @@
       {
         "id": "leg-001",
         "startStopId": "stop-finneytown",
-        "endStopId": "stop-hershey",
+        "endStopId": "stop-xenia",
         "plannedRoute": {
           "geometry": "some geometry"
         },
@@ -17,6 +17,15 @@
       },
       {
         "id": "leg-002",
+        "startStopId": "stop-xenia",
+        "endStopId": "stop-hershey",
+        "plannedRoute": {
+          "geometry": "some geometry"
+        },
+        "poiIds": []
+      },
+      {
+        "id": "leg-003",
         "startStopId": "stop-hershey",
         "endStopId": "stop-boston",
         "plannedRoute": {
@@ -33,6 +42,12 @@
       "type": "destination",
       "location": { "latitude": 39.2031, "longitude": -84.5120 },
       "hopedForDeparture": "2026-08-21T09:00:00Z"
+    },
+    {
+      "id": "stop-xenia",
+      "name": "Xenia",
+      "type": "break",
+      "location": { "latitude": 39.6848, "longitude": -83.9297 }
     },
     {
       "id": "stop-hershey",
