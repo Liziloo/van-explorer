@@ -33,8 +33,9 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-weight: bold;
     font-size: 14px;
     white-space: nowrap;
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
+    text-shadow: 3px 3px 5px rgba(0,0,0,1);
     z-index: 5;
+    transition: left 0.3s ease-out;
 }
 .milestone-start {
     transform: none;

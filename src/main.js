@@ -8,6 +8,9 @@ import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 
+const discoveredIds = new Set();
+let milestonesRendered = false;
+
 function haversine(lat1, lon1, lat2, lon2) {
     const R = 6371000; // metres
     const toRad = x => x * Math.PI / 180;
@@ -19,9 +22,6 @@ function haversine(lat1, lon1, lat2, lon2) {
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
 }
-
-const discoveredIds = new Set();
-let milestonesRendered = false;
 
 function getLegPoints(routePoints, leg, data) {
     // After per‑leg fetching, each leg object has its own .points array
@@ -39,8 +39,12 @@ function showDiscoveryToast(name) {
 }
 
 function renderRibbonMilestones(data, legFractions) {
-    document.querySelectorAll('.milestone').forEach(el => el.remove());
-    const ribbonTrack = document.querySelector('.ribbon-track');
+    const track = document.querySelector('.ribbon-track');
+    if (!track) return;
+
+    // Remove existing milestones
+    track.querySelectorAll('.milestone').forEach(m => m.remove());
+
     const stops = data.stops;
     const legs = data.trip.legs;
 
@@ -52,8 +56,11 @@ function renderRibbonMilestones(data, legFractions) {
         ms.className = 'milestone milestone-start';
         ms.style.left = '0%';
         ms.textContent = startStop.name;
-        ribbonTrack.appendChild(ms);
+        track.appendChild(ms);
     }
+
+    let lastPlacedPct = 0;
+    const minGap = 12; // minimum gap as percentage
 
     // 2. Place each leg's end stop at the fraction corresponding to that leg
     for (let i = 0; i < legs.length; i++) {
@@ -62,7 +69,15 @@ function renderRibbonMilestones(data, legFractions) {
         const endStop = stops.find(s => s.id === endStopId);
         if (!endStop) continue;
 
-        const pct = Math.min(100, Math.max(0, legFractions[i] * 100));
+        let pct = Math.min(100, Math.max(0, legFractions[i] * 100));
+
+        // Apply collision avoidance
+        if (pct < lastPlacedPct + minGap) {
+            pct = lastPlacedPct + minGap;
+        }
+        // Ensure not exceeding 100
+        if (pct > 100) pct = 100;
+
         const milestone = document.createElement('div');
         milestone.className = 'milestone';
         milestone.style.left = pct + '%';
@@ -76,7 +91,9 @@ function renderRibbonMilestones(data, legFractions) {
             milestone.style.transform = 'translateX(-50%)';
         }
 
-        ribbonTrack.appendChild(milestone);
+        track.appendChild(milestone);
+
+        lastPlacedPct = pct;
     }
 }
 
