@@ -48,25 +48,14 @@ function renderRibbonMilestones(data, legFractions) {
     const stops = data.stops;
     const legs = data.trip.legs;
 
-    // Build array of stops to render: [startStop, leg1End, leg2End, ... legNEnd]
-    const startStopId = data.trip.start;
-    const startStop = stops.find(s => s.id === startStopId);
-    const stopsToRender = [];
-    if (startStop) {
-        stopsToRender.push(startStop);
-    }
-    for (let i = 0; i < legs.length; i++) {
-        const leg = legs[i];
-        const endStopId = leg.endStopId;
-        const endStop = stops.find(s => s.id === endStopId);
-        if (endStop) {
-            stopsToRender.push(endStop);
-        }
-    }
+    // Build array of stop IDs: [startStopId, ...legEndStopIds]
+    const stopsToRender = [data.trip.start, ...legs.map(l => l.endStopId)];
 
-    // Loop through combined array with single index i
     for (let i = 0; i < stopsToRender.length; i++) {
-        const stop = stopsToRender[i];
+        const stopId = stopsToRender[i];
+        const stop = stops.find(s => s.id === stopId);
+        if (!stop) continue;
+
         const container = document.createElement('div');
         container.className = 'milestone';
 
@@ -75,9 +64,7 @@ function renderRibbonMilestones(data, legFractions) {
         if (i === 0) {
             leftPct = 0;
         } else {
-            // Use legFractions[i-1] (since first stop is start, subsequent correspond to leg i-1)
-            const legIdx = i - 1;
-            leftPct = legFractions[legIdx] * 100;
+            leftPct = legFractions[i - 1] * 100;
         }
         container.style.left = leftPct + '%';
 
