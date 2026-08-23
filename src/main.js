@@ -8,7 +8,8 @@ import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 
-const discoveredIds = new Set();
+const saved = localStorage.getItem('van_explorer_discoveries');
+const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
 let milestonesRendered = false;
 
 function haversine(lat1, lon1, lat2, lon2) {
@@ -179,6 +180,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         map = m;
 
+        // Mark already discovered POIs
+        discoveredIds.forEach(id => markAsDiscovered(id));
+
         // Determine next stop name
         const nextStop = data.stops[1] ? data.stops[1].name : 'Destination';
 
@@ -275,6 +279,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
                         showDiscoveryToast(poi.name);
                         markAsDiscovered(poi.id);
+                        discoveredIds.add(poi.id);
+                        localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
                     });
                 }
                 } catch (updateError) {
