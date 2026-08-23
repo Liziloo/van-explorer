@@ -79,7 +79,9 @@
         "The Beast is the world's longest wooden roller coaster.",
         "It has 15 roller coasters!"
       ],
-      "trivia": "Did you know? Kings Island was originally a soybean field."
+      "trivia": "Did you know? Kings Island was originally a soybean field.",
+      "historicalInformation": "Opened in 1972, this park was named after the 'King' of the Little Miami Railroad and the 'Island' of the nearby river.",
+      "activities": ["Ride the Beast", "Eat blue ice cream", "Watch the fireworks"]
     },
     {
       "id": "poi-caesar-creek",
@@ -92,7 +94,8 @@
       ],
       "thingsToLookFor": [
         "A big blue lake"
-      ]
+      ],
+      "familyConnection": "Grandpa used to take your Dad fishing here when he was exactly your age!"
     },
     {
       "id": "poi-hersheypark",
@@ -118,7 +121,9 @@
       ],
       "thingsToLookFor": [
         "A big pond"
-      ]
+      ],
+      "historicalInformation": "This is the oldest park in the whole country! People used to bring their cows here to eat grass 400 years ago.",
+      "activities": ["Ride the Swan Boats", "Splash in the Frog Pond", "Visit the Make Way for Ducklings statues"]
     }
   ],
   "timeReferences": [
