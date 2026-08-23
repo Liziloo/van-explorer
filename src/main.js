@@ -138,25 +138,23 @@ document.addEventListener('DOMContentLoaded', async () => {
                 continue;
             }
 
-            let legMeta;
-            if (CONFIG.USE_MOCK_ROUTING) {
-                legMeta = await getRouteMetadata(
-                    startStop.location,
-                    endStop.location
-                );
-            } else {
-                legMeta = await getRouteMetadata(
-                    startStop.location,
-                    endStop.location
-                );
-            }
-
             let legPoints = [];
-            if (legMeta && legMeta.polyline) {
-                const tempP = L.Polyline.fromEncoded(legMeta.polyline);
-                legPoints = tempP.getLatLngs();
-            } else {
-                // fallback: straight line between stops
+            try {
+                const legMeta = await getRouteMetadata(
+                    startStop.location,
+                    endStop.location
+                );
+                if (legMeta && legMeta.polyline) {
+                    const tempP = L.Polyline.fromEncoded(legMeta.polyline);
+                    legPoints = tempP.getLatLngs();
+                } else {
+                    legPoints = [
+                        L.latLng(startStop.location.latitude, startStop.location.longitude),
+                        L.latLng(endStop.location.latitude, endStop.location.longitude)
+                    ];
+                }
+            } catch (err) {
+                console.warn(`Route API failed for leg ${i}:`, err);
                 legPoints = [
                     L.latLng(startStop.location.latitude, startStop.location.longitude),
                     L.latLng(endStop.location.latitude, endStop.location.longitude)

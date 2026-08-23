@@ -27,7 +27,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .milestone {
     position: absolute;
-    top: 0;
+    bottom: 0;
     transform: translateX(-50%);
     display: flex;
     flex-direction: column;
@@ -46,11 +46,11 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 
 .milestone-high .milestone-stem {
-    height: 20px;
+    height: 15px;
 }
 
 .milestone-low .milestone-stem {
-    height: 60px;
+    height: 50px;
 }
 
 .milestone-label {
@@ -317,4 +317,10 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-size: 2.5rem;
     font-weight: bold;
     color: #ffcc00;
+}
+.milestone-start .milestone-label {
+    text-align: left;
+}
+.milestone-end .milestone-label {
+    text-align: right;
 }
