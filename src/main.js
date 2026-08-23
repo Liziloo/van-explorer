@@ -301,36 +301,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (dashboardEl) {
                     if (isArrivalMode) {
                         dashboardEl.classList.add('arrival-mode');
-                        dashboardEl.innerHTML = `
-                            <div class="dashboard-section next-stop">
-                                <h2>Next Stop: <span class="next-stop-name">${targetStopName}</span></h2>
-                            </div>
-                            <div class="dashboard-section arrival-celebration">
-                                <h2>We are almost there!</h2>
-                            </div>
-                        `;
                     } else {
                         dashboardEl.classList.remove('arrival-mode');
-                        dashboardEl.innerHTML = `
-                            <div class="dashboard-section where-we-are">
-                                <h2>Where we are</h2>
-                                <h2 class="town-name">${ctx.town}</h2>
-                                <p class="location-context">${ctx.county} County, ${ctx.state}</p>
-                            </div>
-                            <div class="dashboard-section next-stop">
-                                <h2>Next Stop: <span class="next-stop-name">${targetStopName}</span></h2>
-                            </div>
-                            <div class="dashboard-section how-far">
-                                <h2>How far to Next Stop</h2>
-                                <p class="miles-remaining">${distanceMiles} ${distanceMiles === 'Just a tiny bit more!' ? '' : 'miles'}</p>
-                            </div>
-                            <div class="dashboard-section how-long">
-                                <h2>How long</h2>
-                                <p class="clock-time">⏱ ${clockStr}</p>
-                                <p class="kid-time">${kidStr}</p>
-                            </div>
-                        `;
                     }
+                    dashboardEl.innerHTML = `
+                        <div class="dashboard-section where-we-are" style="grid-column: 1 / span 2;">
+                            <h2>Where we are: ${ctx.town}, ${ctx.county} County, ${ctx.state}</h2>
+                        </div>
+                        <div class="dashboard-section next-stop">
+                            <h2>Next Stop: ${targetStopName} — ${distanceMiles}${distanceMiles === 'Just a tiny bit more!' ? '' : ' miles'} to go</h2>
+                        </div>
+                        <div class="dashboard-section how-long">
+                            <h2>How long? ⏱ ${clockStr} — ${kidStr}</h2>
+                        </div>
+                    `;
                 } else {
                     console.error("Dashboard element NOT FOUND in DOM");
                 }

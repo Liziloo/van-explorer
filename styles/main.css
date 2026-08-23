@@ -25,7 +25,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .milestone {
     position: absolute;
-    bottom: -20px;
+    bottom: -25px;
     transform: translateX(-50%);
     color: #ffcc00;
     font-weight: bold;
@@ -54,14 +54,14 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 .dashboard-overlay { 
     position: relative; bottom: auto; width: 100%; background: rgba(0, 40, 80, 0.9); 
-    color: white; padding: 15px; z-index: 1000; text-align: center; border-top: 5px solid #ffcc00;
+    color: white; padding: 5px; z-index: 1000; text-align: center; border-top: 5px solid #ffcc00;
     flex: 0 0 auto;
-    max-height: 30vh;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding: 15px;
+    grid-template-rows: auto auto;
+    gap: 5px;
 }
 .location-card {
     position: fixed; top: 10%; left: 10%; right: 10%; bottom: 10%;
@@ -230,6 +230,29 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 .family-note strong {
     font-size: 1.4rem;
     color: #856404;
+}
+
+.dashboard-section.where-we-are {
+    grid-column: 1 / span 2;
+    font-size: 1.2rem;
+    background: rgba(255,255,255,0.1);
+    padding: 2px 5px;
+    margin: 0;
+}
+
+.dashboard-section {
+    margin: 0;
+    padding: 2px;
+}
+
+.dashboard-section h2 {
+    font-size: 1.2rem;
+    margin: 0;
+}
+
+.dashboard-section.next-stop h2,
+.dashboard-section.how-long h2 {
+    font-size: 1.8rem;
 }
 .arrival-mode {
     background: #28a745 !important;
