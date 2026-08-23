@@ -2,11 +2,15 @@ export function checkDiscoveries(currentLocation, pois, discoveredIds, onDiscove
     pois.forEach(poi => {
         if (discoveredIds.has(poi.id)) return;
 
-        // Simple distance check (approx 2km)
         const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
         const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
-        
-        if (dLat < 0.02 && dLng < 0.02) {
+
+        // Determine radius based on importance or category
+        const radius = (poi.importance === 'major' || poi.category === 'highway_visible')
+            ? 0.08
+            : 0.02;
+
+        if (dLat < radius && dLng < radius) {
             discoveredIds.add(poi.id);
             onDiscover(poi);
         }
