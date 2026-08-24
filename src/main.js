@@ -8,7 +8,7 @@ import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 
-const USE_REAL_GPS = true;
+let USE_REAL_GPS = true;
 const saved = localStorage.getItem('van_explorer_discoveries');
 const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
 const savedChoices = localStorage.getItem('van_explorer_choices');
@@ -308,14 +308,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
 
 let stopTracking;
+const overlay = document.getElementById('gps-error-overlay');
 if (USE_REAL_GPS) {
-    const overlay = document.getElementById('gps-error-overlay');
     stopTracking = startRealTracking(
         handleLocationUpdate,
         (error) => {
             if (overlay) {
                 overlay.style.display = 'flex';
-                overlay.textContent = "OH NO! THE VAN LOST ITS MAP! 🛰️ Check your settings!";
             }
         }
     );
@@ -355,6 +354,34 @@ if (USE_REAL_GPS) {
                 if (map && data && currentLegIndex !== undefined) {
                     fitToLeg(map, data, currentLegIndex);
                 }
+            });
+        }
+
+        const retryBtn = document.getElementById('gps-retry');
+        if (retryBtn) {
+            retryBtn.addEventListener('click', () => {
+                location.reload();
+            });
+        }
+
+        const demoBtn = document.getElementById('gps-demo');
+        if (demoBtn) {
+            demoBtn.addEventListener('click', () => {
+                if (overlay) {
+                    overlay.style.display = 'none';
+                }
+                // Switch to demo mode
+                USE_REAL_GPS = false;
+                // If we had a real tracking stop function, stop it
+                if (stopTracking) {
+                    stopTracking();
+                }
+                // Start mock tracking
+                stopTracking = startTracking(
+                    routePoints,
+                    handleLocationUpdate,
+                    { speedMultiplier: 20 }
+                );
             });
         }
     } catch (e) {
