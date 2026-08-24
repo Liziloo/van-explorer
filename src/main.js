@@ -16,7 +16,6 @@ const userChoices = savedChoices ? JSON.parse(savedChoices) : {};
 let milestonesRendered = false;
 let isTrackingVan = false;
 let lastAutoOpenedStopId = null;
-let lastAutoOpenedStopId = null;
 
 function haversine(lat1, lon1, lat2, lon2) {
     const R = 6371000; // metres
