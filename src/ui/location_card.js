@@ -2,6 +2,22 @@ export function showLocationCard(poi, discoveredIds, userChoices) {
     userChoices = userChoices || {};
     const card = document.getElementById('location-card');
 
+    // Determine if this is a POI (not a Stop) by checking type
+    const isStop = poi.type === 'stop';
+    const isLocked = !isStop && discoveredIds && !discoveredIds.has(poi.id);
+
+    // Override display data if locked
+    const displayName = isLocked ? '❓ Mystery Spot!' : (poi.name || '');
+    const displayDescription = isLocked ? 'This place is a secret! Keep driving to find out what it is.' : (poi.description || '');
+    const photoUrls = isLocked ? [] : (poi.photoUrls || poi.photos || []);
+    const funFacts = isLocked ? [] : (poi.funFacts || []);
+    const thingsToLookFor = isLocked ? [] : (poi.thingsToLookFor || []);
+    const trivia = isLocked ? '' : (poi.trivia || '');
+    const historicalInformation = isLocked ? '' : (poi.historicalInformation || '');
+    const activities = isLocked ? [] : (poi.activities || []);
+    const familyConnection = isLocked ? '' : (poi.familyConnection || '');
+    const choiceGroups = isLocked ? [] : (poi.choiceGroups || []);
+
     // Build discovered badge
     let discoveredBadgeHtml = '';
     if (discoveredIds && discoveredIds.has(poi.id)) {
@@ -10,56 +26,55 @@ export function showLocationCard(poi, discoveredIds, userChoices) {
 
     // Build photos section
     let photosHtml = '';
-    const photoUrls = poi.photoUrls || poi.photos || [];
     if (photoUrls.length > 0) {
         photosHtml = `<div class="card-photos">${photoUrls.map(url =>
-            `<img src="${url}" alt="${poi.name}" class="card-photo" />`
+            `<img src="${url}" alt="${displayName}" class="card-photo" />`
         ).join('')}</div>`;
     }
 
     // Build funFacts bullet list
     let funFactsHtml = '';
-    if (poi.funFacts && poi.funFacts.length > 0) {
-        const items = poi.funFacts.map(f => `<li>${f}</li>`).join('');
+    if (funFacts.length > 0) {
+        const items = funFacts.map(f => `<li>${f}</li>`).join('');
         funFactsHtml = `<ul class="fun-facts">${items}</ul>`;
     }
 
     // Build thingsToLookFor section (Backseat Challenges)
     let thingsToLookForHtml = '';
-    if (poi.thingsToLookFor && poi.thingsToLookFor.length > 0) {
-        const items = poi.thingsToLookFor.map(t => `<li>${t}</li>`).join('');
+    if (thingsToLookFor.length > 0) {
+        const items = thingsToLookFor.map(t => `<li>${t}</li>`).join('');
         thingsToLookForHtml = `<div class="can-you-see"><strong>Backseat Challenges</strong><ul>${items}</ul></div>`;
     }
 
     // Build trivia section
     let triviaHtml = '';
-    if (poi.trivia) {
-        triviaHtml = `<p class="trivia">🧠 Did you know? ${poi.trivia}</p>`;
+    if (trivia) {
+        triviaHtml = `<p class="trivia">🧠 Did you know? ${trivia}</p>`;
     }
 
     // Build historicalInformation section
     let historicalInformationHtml = '';
-    if (poi.historicalInformation) {
-        historicalInformationHtml = `<div class="history-section"><h2>History</h2><p>${poi.historicalInformation}</p></div>`;
+    if (historicalInformation) {
+        historicalInformationHtml = `<div class="history-section"><h2>History</h2><p>${historicalInformation}</p></div>`;
     }
 
     // Build activities section
     let activitiesHtml = '';
-    if (poi.activities && poi.activities.length > 0) {
-        const items = poi.activities.map(a => `<li>${a}</li>`).join('');
+    if (activities.length > 0) {
+        const items = activities.map(a => `<li>${a}</li>`).join('');
         activitiesHtml = `<ul class="activities-list"><strong>Activities</strong>${items}</ul>`;
     }
 
     // Build familyConnection section
     let familyConnectionHtml = '';
-    if (poi.familyConnection) {
-        familyConnectionHtml = `<div class="family-note"><strong>Family Note</strong><p>${poi.familyConnection}</p></div>`;
+    if (familyConnection) {
+        familyConnectionHtml = `<div class="family-note"><strong>Family Note</strong><p>${familyConnection}</p></div>`;
     }
 
     // Build choice groups
     let choiceGroupsHtml = '';
-    if (poi.choiceGroups && poi.choiceGroups.length > 0) {
-        choiceGroupsHtml = poi.choiceGroups.map(group => {
+    if (choiceGroups.length > 0) {
+        choiceGroupsHtml = choiceGroups.map(group => {
             const selectedChoiceId = userChoices ? userChoices[group.id] : null;
             const choicesHtml = group.choices.map(choice => {
                 const selectedAttr = selectedChoiceId === choice.id ? ' selected' : '';
@@ -77,9 +92,9 @@ export function showLocationCard(poi, discoveredIds, userChoices) {
         <div class="card-inner">
             ${discoveredBadgeHtml}
             ${photosHtml}
-            <h1>${poi.name}</h1>
-            <h3>${poi.category ? poi.category.replace(/_/g, ' ') : ''}</h3>
-            <p class="description">${poi.description || ''}</p>
+            <h1>${displayName}</h1>
+            <h3>${isLocked ? '' : (poi.category ? poi.category.replace(/_/g, ' ') : '')}</h3>
+            <p class="description">${displayDescription}</p>
             ${funFactsHtml}
             ${thingsToLookForHtml}
             ${triviaHtml}
@@ -89,7 +104,7 @@ export function showLocationCard(poi, discoveredIds, userChoices) {
             ${choiceGroupsHtml}
             <div class="can-you-see">
                 <strong>Can you see it?</strong>
-                <p>Look for: ${poi.name} nearby!</p>
+                <p>Look for: ${displayName} nearby!</p>
             </div>
             <button class="close-btn" id="close-card-btn">CLOSE</button>
         </div>
