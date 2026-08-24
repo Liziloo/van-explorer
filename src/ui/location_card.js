@@ -1,14 +1,44 @@
-export function showLocationCard(poi, discoveredIds, userChoices) {
+export function showLocationCard(poi, discoveredIds, userChoices, currentLocation, onDiscover) {
     userChoices = userChoices || {};
     const card = document.getElementById('location-card');
 
     // Determine if this is a POI (not a Stop) by checking type
     const isStop = poi.type === 'stop';
-    const isLocked = !isStop && discoveredIds && !discoveredIds.has(poi.id);
+    let isLocked = !isStop && discoveredIds && !discoveredIds.has(poi.id);
+
+    // Tap-to-unlock logic
+    if (isLocked && currentLocation && poi.location) {
+        const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
+        const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
+        const radius = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.07 : 0.02;
+        if (dLat < radius && dLng < radius) {
+            // Within range: unlock and notify
+            isLocked = false;
+            if (typeof onDiscover === 'function') {
+                onDiscover(poi);
+            }
+        }
+    }
 
     // Override display data if locked
     const displayName = isLocked ? '❓ Mystery Spot!' : (poi.name || '');
-    const displayDescription = isLocked ? 'This place is a secret! Keep driving to find out what it is.' : (poi.description || '');
+    let displayDescription;
+    if (isLocked) {
+        if (currentLocation && poi.location) {
+            const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
+            const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
+            const radius = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.07 : 0.02;
+            if (dLat >= radius || dLng >= radius) {
+                displayDescription = 'Too far away! Get closer to unlock.';
+            } else {
+                displayDescription = 'This place is a secret! Keep driving to find out what it is.';
+            }
+        } else {
+            displayDescription = 'This place is a secret! Keep driving to find out what it is.';
+        }
+    } else {
+        displayDescription = poi.description || '';
+    }
     const photoUrls = isLocked ? [] : (poi.photoUrls || poi.photos || []);
     const funFacts = isLocked ? [] : (poi.funFacts || []);
     const thingsToLookFor = isLocked ? [] : (poi.thingsToLookFor || []);
