@@ -182,7 +182,13 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                 });
                 marker = L.marker(coords, { icon: starIcon }).addTo(map);
             } else {
-                marker = L.marker(coords).addTo(map);
+                const mysteryIcon = L.divIcon({
+                    className: 'mystery-poi-icon',
+                    html: '❓',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                marker = L.marker(coords, { icon: mysteryIcon, title: 'Mystery Spot' }).addTo(map);
             }
             marker.on('click', () => {
                 showLocationCard(poi, discoveredIds, userChoices);
