@@ -191,7 +191,11 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                 marker = L.marker(coords, { icon: mysteryIcon, title: 'Mystery Spot' }).addTo(map);
             }
             marker.on('click', () => {
-                showLocationCard(poi, discoveredIds, userChoices);
+                showLocationCard(poi, discoveredIds, userChoices, currentLocation, (poi) => {
+                    discoveredIds.add(poi.id);
+                    localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
+                    markAsDiscovered(poi.id);
+                });
             });
             markers.push(marker);
             poiMarkers[poi.id] = marker;
