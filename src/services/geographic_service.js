@@ -12,18 +12,15 @@
 export function getGeographicContext(lat, lng, currentLeg, data) {
   // Find the start stop of the current leg
   if (!currentLeg || !currentLeg.startStopId || !data || !data.stops) {
-    return { town: "Unknown", county: "Traveling through...", state: "Unknown" };
+    return { town: "Traveling", county: "Unknown", state: "Unknown" };
   }
-  const startStop = data.stops.find(s => s.id === currentLeg.startStopId);
-  if (!startStop) {
-    return { town: "Unknown", county: "Traveling through...", state: "Unknown" };
+  const stop = data.stops.find(s => s.id === currentLeg.startStopId);
+  if (!stop) {
+    return { town: "Traveling", county: "Unknown", state: "Unknown" };
   }
-  const town = startStop.name || "Unknown";
-  let county = startStop.county;
-  let state = startStop.state;
-  if (!county || !state) {
-    county = "Traveling through...";
-    state = startStop.name || "Unknown";
-  }
-  return { town, county, state };
+  return {
+    town: stop.name,
+    county: stop.county || "Traveling through...",
+    state: stop.state || ""
+  };
 }
