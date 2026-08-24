@@ -168,8 +168,8 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         });
     }
 
-    // Add start and end stop markers
-    [startStop, endStop].forEach(stop => {
+    // Add markers for all stops
+    data.stops.forEach(stop => {
         if (!stop) return;
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
@@ -214,6 +214,19 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         );
         map.fitBounds(bounds, { padding: [70, 70], animate: true });
     }
+}
+
+export function fitToLeg(map, data, legIndex) {
+    const leg = data.trip.legs[legIndex];
+    if (!leg) return;
+    const startStop = data.stops.find(s => s.id === leg.startStopId);
+    const endStop = data.stops.find(s => s.id === leg.endStopId);
+    if (!startStop || !endStop) return;
+    const bounds = L.latLngBounds(
+        [startStop.location.latitude, startStop.location.longitude],
+        [endStop.location.latitude, endStop.location.longitude]
+    );
+    map.fitBounds(bounds, { padding: [70, 70], animate: true });
 }
 
 export function markAsDiscovered(poiId) {
