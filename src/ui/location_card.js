@@ -3,7 +3,7 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     const card = document.getElementById('location-card');
 
     // Determine if this is a POI (not a Stop) by checking type
-    const isStop = poi.type === 'stop';
+    const isStop = poi.type !== undefined;
     let isLocked = !isStop && discoveredIds && !discoveredIds.has(poi.id);
 
     // Tap-to-unlock logic (more generous radius than toast)
