@@ -183,16 +183,16 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                 const starIcon = L.divIcon({
                     className: 'discovered-poi-icon',
                     html: '⭐',
-                    iconSize: [30, 30],
-                    iconAnchor: [15, 15]
+                    iconSize: [60, 60],
+                    iconAnchor: [30, 30]
                 });
                 marker = L.marker(coords, { icon: starIcon }).addTo(map);
             } else {
                 const mysteryIcon = L.divIcon({
                     className: 'mystery-poi-icon',
                     html: '❓',
-                    iconSize: [30, 30],
-                    iconAnchor: [15, 15]
+                    iconSize: [60, 60],
+                    iconAnchor: [30, 30]
                 });
                 marker = L.marker(coords, { icon: mysteryIcon, title: 'Mystery Spot' }).addTo(map);
             }
@@ -276,8 +276,8 @@ export function markAsDiscovered(poiId) {
     const starIcon = L.divIcon({
         className: 'discovered-poi-icon',
         html: '⭐',
-        iconSize: [30, 30],
-        iconAnchor: [15, 15]
+        iconSize: [60, 60],
+        iconAnchor: [30, 30]
     });
     marker.setIcon(starIcon);
 }
