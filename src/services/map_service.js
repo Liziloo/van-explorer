@@ -1,6 +1,7 @@
 import { showLocationCard } from '../ui/location_card.js';
 
 let currentLegRoute = null;
+let ghostRoute = null;
 const poiMarkers = {};
 let markers = [];
 let vanMarker = null;
@@ -140,6 +141,28 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
     const startStop = data.stops.find(s => s.id === leg.startStopId);
     const endStop = data.stops.find(s => s.id === leg.endStopId);
 
+
+    // Draw ghost route for entire trip
+    if (ghostRoute) {
+        if (map.hasLayer(ghostRoute)) {
+            map.removeLayer(ghostRoute);
+        }
+        ghostRoute = null;
+    }
+    if (routePoints && routePoints.length > 0) {
+        const leafletPoints = routePoints.map(p => {
+            if (Array.isArray(p)) return p;
+            if (p.latitude !== undefined) return [p.latitude, p.longitude];
+            if (p.lat !== undefined) return [p.lat, p.lng];
+            return p;
+        });
+        ghostRoute = L.polyline(leafletPoints, {
+            color: '#cccccc',
+            weight: 4,
+            opacity: 0.5
+        }).addTo(map);
+        ghostRoute.isRoute = true;
+    }
 
     // Add POI markers for current leg
     if (leg.poiIds) {
