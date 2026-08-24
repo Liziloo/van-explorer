@@ -6,12 +6,13 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     const isStop = poi.type === 'stop';
     let isLocked = !isStop && discoveredIds && !discoveredIds.has(poi.id);
 
-    // Tap-to-unlock logic
+    // Tap-to-unlock logic (more generous radius than toast)
     if (isLocked && currentLocation && poi.location) {
         const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
         const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
-        const radius = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.07 : 0.02;
-        if (dLat <= radius && dLng <= radius) {
+        const radiusUnlock = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.10 : 0.04;
+        console.log(`Card Check: dLat=${dLat.toFixed(3)}, dLng=${dLng.toFixed(3)} vs Radius=${radiusUnlock}`);
+        if (dLat <= radiusUnlock && dLng <= radiusUnlock) {
             // Within range: unlock and notify
             isLocked = false;
             if (typeof onDiscover === 'function') {
@@ -24,18 +25,7 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     const displayName = isLocked ? '❓ Mystery Spot!' : (poi.name || '');
     let displayDescription;
     if (isLocked) {
-        if (currentLocation && poi.location) {
-            const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
-            const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
-            const radius = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.07 : 0.02;
-            if (dLat > radius || dLng > radius) {
-                displayDescription = 'Too far away! ❓';
-            } else {
-                displayDescription = 'This place is a secret! Keep driving to find out what it is.';
-            }
-        } else {
-            displayDescription = 'This place is a secret! Keep driving to find out what it is.';
-        }
+        displayDescription = 'Too far away! ❓';
     } else {
         displayDescription = poi.description || '';
     }
