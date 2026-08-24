@@ -16,6 +16,7 @@ const userChoices = savedChoices ? JSON.parse(savedChoices) : {};
 let milestonesRendered = false;
 let isTrackingVan = false;
 let lastAutoOpenedStopId = null;
+const notifiedNearbyIds = new Set();
 
 function handlePoiDiscovery(poi) {
     discoveredIds.add(poi.id);
@@ -301,7 +302,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Check discoveries
                 if (data.pois) {
                     checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
-                        showDiscoveryToast(poi.name);
+                        if (!notifiedNearbyIds.has(poi.id)) {
+                            showDiscoveryToast(poi.name);
+                            notifiedNearbyIds.add(poi.id);
+                        }
                     });
                 }
                 const ki = data.pois.find(p => p.id === 'poi-kings-island');
@@ -361,6 +365,7 @@ if (USE_REAL_GPS) {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
                 localStorage.clear();
+                notifiedNearbyIds.clear();
                 location.reload();
             });
         }
