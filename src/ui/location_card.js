@@ -1,4 +1,4 @@
-export function showLocationCard(poi, discoveredIds, userChoices = {}) {
+export function showLocationCard(poi, discoveredIds, userChoices) {
     const card = document.getElementById('location-card');
 
     // Build discovered badge
