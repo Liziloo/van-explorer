@@ -57,3 +57,40 @@ export function startTracking(routePoints, onLocationUpdate, options = {}) {
 
     return () => clearInterval(intervalId);
 }
+
+export function startRealTracking(onLocationUpdate, onError) {
+    // Use the Geolocation API to watch the user's real position
+    if (!navigator.geolocation) {
+        // Geolocation not available
+        if (onError) {
+            onError(new Error('Geolocation is not supported by this browser.'));
+        }
+        return () => {};
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+        (position) => {
+            const { latitude, longitude, accuracy } = position.coords;
+            const timestamp = position.timestamp;
+            onLocationUpdate({
+                latitude,
+                longitude,
+                accuracy,
+                timestamp
+            });
+        },
+        (error) => {
+            if (onError) {
+                onError(error);
+            }
+        },
+        {
+            enableHighAccuracy: true
+        }
+    );
+
+    // Return a cleanup function to stop watching
+    return () => {
+        navigator.geolocation.clearWatch(watchId);
+    };
+}
