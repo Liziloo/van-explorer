@@ -1,6 +1,6 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
-import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView } from './services/map_service.js';
+import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg } from './services/map_service.js';
 import { startTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -321,6 +321,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         resetBtn.addEventListener('click', () => {
             localStorage.clear();
             location.reload();
+        });
+    }
+
+    const journeyBtn = document.getElementById('show-journey');
+    if (journeyBtn) {
+        journeyBtn.addEventListener('click', () => {
+            if (map && data && currentLegIndex !== undefined) {
+                fitToLeg(map, data, currentLegIndex);
+            }
         });
     }
 });
