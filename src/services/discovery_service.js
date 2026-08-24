@@ -7,8 +7,8 @@ export function checkDiscoveries(currentLocation, pois, discoveredIds, onDiscove
 
         // Determine radius based on importance or category
         const radius = (poi.importance === 'major' || poi.category === 'highway_visible')
-            ? 0.07
-            : 0.02;
+            ? 0.08
+            : 0.03;
 
         if (dLat < radius && dLng < radius) {
             // Notification‑only: do NOT mark the POI as discovered yet
