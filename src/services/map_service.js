@@ -157,9 +157,10 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             return p;
         });
         ghostRoute = L.polyline(leafletPoints, {
-            color: '#cccccc',
+            color: '#666666',
             weight: 4,
-            opacity: 0.5
+            opacity: 0.6,
+            dashArray: '10, 10'
         }).addTo(map);
         ghostRoute.isRoute = true;
     }
