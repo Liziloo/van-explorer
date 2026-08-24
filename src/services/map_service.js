@@ -1,5 +1,11 @@
 import { showLocationCard } from '../ui/location_card.js';
 
+let currentVanCoords = null;
+
+export function setCurrentVanCoords(coords) {
+    currentVanCoords = coords;
+}
+
 let currentLegRoute = null;
 let ghostRoute = null;
 const poiMarkers = {};
@@ -191,7 +197,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                 marker = L.marker(coords, { icon: mysteryIcon, title: 'Mystery Spot' }).addTo(map);
             }
             marker.on('click', () => {
-                showLocationCard(poi, discoveredIds, userChoices, currentLocation, (poi) => {
+                showLocationCard(poi, discoveredIds, userChoices, currentVanCoords, (poi) => {
                     discoveredIds.add(poi.id);
                     localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
                     markAsDiscovered(poi.id);

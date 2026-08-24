@@ -1,6 +1,6 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
-import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg } from './services/map_service.js';
+import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -217,6 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     map.setView([loc.latitude, loc.longitude], 15);
                 }
                 lastCoords = loc;
+                setCurrentVanCoords(loc);
 
                 // progress based on index (no haversine)
                 const progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
