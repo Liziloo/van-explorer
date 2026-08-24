@@ -1,13 +1,14 @@
 import { loadTripData } from './data_loader.js';
 import { CONFIG } from './config.js';
 import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg } from './services/map_service.js';
-import { startTracking } from './services/location_service.js';
+import { startTracking, startRealTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 
+const USE_REAL_GPS = false;
 const saved = localStorage.getItem('van_explorer_discoveries');
 const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
 const savedChoices = localStorage.getItem('van_explorer_choices');
@@ -199,9 +200,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const vanIcon = document.getElementById('van-icon');
 
         const totalPoints = routePoints ? routePoints.length : 0;
-        const stopTracking = startTracking(
-            routePoints,
-            (loc) => {
+        const handleLocationUpdate = (loc) => {
                 try {
                 const { index, totalPoints } = loc;
                 updateVanMarker(map, loc);
@@ -306,8 +305,27 @@ document.addEventListener('DOMContentLoaded', async () => {
                 } catch (updateError) {
                     console.error('Location update error:', updateError);
                 }
-            }, { speedMultiplier: 20 }
-        );
+            };
+
+let stopTracking;
+if (USE_REAL_GPS) {
+    const overlay = document.getElementById('gps-error-overlay');
+    stopTracking = startRealTracking(
+        handleLocationUpdate,
+        (error) => {
+            if (overlay) {
+                overlay.style.display = 'flex';
+                overlay.textContent = "OH NO! THE VAN LOST ITS MAP! 🛰️ Check your settings!";
+            }
+        }
+    );
+} else {
+    stopTracking = startTracking(
+        routePoints,
+        handleLocationUpdate,
+        { speedMultiplier: 20 }
+    );
+}
 
         console.log('Van Explorer: Phase 4 & 5 (Mock) started');
 
