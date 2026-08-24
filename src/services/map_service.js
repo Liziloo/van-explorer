@@ -189,7 +189,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                 marker = L.marker(coords, { icon: starIcon }).addTo(map);
             } else {
                 const mysteryIcon = L.divIcon({
-                    className: 'mystery-poi-icon',
+                    className: 'mystery-icon',
                     html: '❓',
                     iconSize: [60, 60],
                     iconAnchor: [30, 30]
