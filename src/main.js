@@ -261,7 +261,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const clockStr = formatClockTime(secondsRemaining);
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
-                const ctx = getGeographicContext(loc.latitude, loc.longitude, progress);
+                const ctx = getGeographicContext(loc.latitude, loc.longitude, currentLeg, data);
                 console.log("Progress:", progress.toFixed(3), "Town:", ctx.town);
 
                 const isArrivalMode = remainingDistanceMeters < 5000;
@@ -309,6 +309,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 let stopTracking;
 const overlay = document.getElementById('gps-error-overlay');
+
+function initMockTracking() {
+    USE_REAL_GPS = false;
+    if (stopTracking) {
+        stopTracking();
+    }
+    stopTracking = startTracking(
+        routePoints,
+        handleLocationUpdate,
+        { speedMultiplier: 20 }
+    );
+}
+
 if (USE_REAL_GPS) {
     stopTracking = startRealTracking(
         handleLocationUpdate,
@@ -319,11 +332,7 @@ if (USE_REAL_GPS) {
         }
     );
 } else {
-    stopTracking = startTracking(
-        routePoints,
-        handleLocationUpdate,
-        { speedMultiplier: 20 }
-    );
+    initMockTracking();
 }
 
         console.log('Van Explorer: Phase 4 & 5 (Mock) started');
@@ -367,21 +376,8 @@ if (USE_REAL_GPS) {
         const demoBtn = document.getElementById('gps-demo');
         if (demoBtn) {
             demoBtn.addEventListener('click', () => {
-                if (overlay) {
-                    overlay.style.display = 'none';
-                }
-                // Switch to demo mode
-                USE_REAL_GPS = false;
-                // If we had a real tracking stop function, stop it
-                if (stopTracking) {
-                    stopTracking();
-                }
-                // Start mock tracking
-                stopTracking = startTracking(
-                    routePoints,
-                    handleLocationUpdate,
-                    { speedMultiplier: 20 }
-                );
+                document.getElementById('gps-error-overlay').style.display = 'none';
+                initMockTracking();
             });
         }
     } catch (e) {
