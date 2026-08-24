@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let currentLegIndex = 0;
 
         // Initial markers for the first leg
-        updateMapView(m, data, currentLegIndex, discoveredIds);
+        updateMapView(m, data, currentLegIndex, discoveredIds, undefined, undefined, userChoices);
 
         // Fetch route for each leg individually and store points
         routePoints = [];
@@ -182,7 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // updateMapView with first leg's points
         const firstLeg = data.trip.legs[currentLegIndex];
         const firstLegPoints = firstLeg ? firstLeg.points : null;
-        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints);
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints, userChoices);
 
         map = m;
 
@@ -236,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     console.log("Main: routePoints sample:", routePoints[0]);
                     console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
                     console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
-                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew);
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew, userChoices);
                 }
 
                 const currentLeg = data.trip.legs[currentLegIndex];

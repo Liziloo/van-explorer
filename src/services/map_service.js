@@ -92,13 +92,13 @@ export function drawLegRoute(map, points) {
     currentLegRoute = polyline;
 }
 
-export function drawLegMarkers(legIdx, map, data, discoveredIds) {
+export function drawLegMarkers(legIdx, map, data, discoveredIds, userChoices = {}) {
     // Always show stops
     data.stops.forEach(stop => {
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
-            showLocationCard(stop, discoveredIds);
+            showLocationCard(stop, discoveredIds, userChoices);
         });
         markers.push(marker);
     });
@@ -112,7 +112,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
             const coords = [poi.location.latitude, poi.location.longitude];
             const marker = L.marker(coords).addTo(map);
             marker.on('click', () => {
-                showLocationCard(poi, discoveredIds);
+                showLocationCard(poi, discoveredIds, userChoices);
             });
             markers.push(marker);
             poiMarkers[poi.id] = marker;
@@ -133,7 +133,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds) {
     }
 }
 
-export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints) {
+export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
@@ -185,7 +185,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                 marker = L.marker(coords).addTo(map);
             }
             marker.on('click', () => {
-                showLocationCard(poi, discoveredIds);
+                showLocationCard(poi, discoveredIds, userChoices);
             });
             markers.push(marker);
             poiMarkers[poi.id] = marker;
@@ -198,7 +198,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
-            showLocationCard(stop, discoveredIds);
+            showLocationCard(stop, discoveredIds, userChoices);
         });
         markers.push(marker);
     });
