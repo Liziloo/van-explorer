@@ -301,12 +301,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Check discoveries
                 if (data.pois) {
                     checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
-                        showLocationCard(poi, discoveredIds, userChoices, loc, (poi) => {
-                            showDiscoveryToast(poi.name);
-                            markAsDiscovered(poi.id);
-                            discoveredIds.add(poi.id);
-                            localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
-                        });
+                        showDiscoveryToast(poi.name);
                     });
                 }
                 const ki = data.pois.find(p => p.id === 'poi-kings-island');
