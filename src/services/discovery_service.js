@@ -11,8 +11,9 @@ export function checkDiscoveries(currentLocation, pois, discoveredIds, onDiscove
             : 0.02;
 
         if (dLat < radius && dLng < radius) {
-            discoveredIds.add(poi.id);
-            onDiscover(poi);
+            // Notification‑only: do NOT mark the POI as discovered yet
+            // The mystery spot will be revealed when the kid taps it.
+            onDiscover(poi, { notificationOnly: true });
         }
     });
 }
