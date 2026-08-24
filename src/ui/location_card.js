@@ -10,8 +10,8 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     if (isLocked && currentLocation && poi.location) {
         const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
         const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
-        const radiusUnlock = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.10 : 0.04;
-        console.log(`Card Check: dLat=${dLat.toFixed(3)}, dLng=${dLng.toFixed(3)} vs Radius=${radiusUnlock}`);
+        const radiusUnlock = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.18 : 0.03;
+        console.log(`Distance to ${poi.name}: ${dLat.toFixed(3)}, ${dLng.toFixed(3)} vs Required: ${radiusUnlock}`);
         if (dLat <= radiusUnlock && dLng <= radiusUnlock) {
             // Within range: unlock and notify
             isLocked = false;
