@@ -13,6 +13,7 @@ const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
 const savedChoices = localStorage.getItem('van_explorer_choices');
 const userChoices = savedChoices ? JSON.parse(savedChoices) : {};
 let milestonesRendered = false;
+let isTrackingVan = false;
 
 function haversine(lat1, lon1, lat2, lon2) {
     const R = 6371000; // metres
@@ -185,6 +186,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         map = m;
 
+        // Add dragstart listener to stop auto-follow
+        map.on('dragstart', () => { isTrackingVan = false; });
+
         // Mark already discovered POIs
         discoveredIds.forEach(id => markAsDiscovered(id));
 
@@ -201,6 +205,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try {
                 const { index, totalPoints } = loc;
                 updateVanMarker(map, loc);
+                // Auto-follow
+                if (isTrackingVan) {
+                    map.setView([loc.latitude, loc.longitude], 15);
+                }
                 lastCoords = loc;
 
                 // progress based on index (no haversine)
@@ -302,34 +310,36 @@ document.addEventListener('DOMContentLoaded', async () => {
         );
 
         console.log('Van Explorer: Phase 4 & 5 (Mock) started');
+
+        // Add event listeners inside try block to access local variables
+        const findBtn = document.getElementById('find-me');
+        if (findBtn) {
+            findBtn.addEventListener('click', () => {
+                if (lastCoords) {
+                    map.setView([lastCoords.latitude, lastCoords.longitude], 15);
+                }
+                // Enable auto-follow
+                isTrackingVan = true;
+            });
+        }
+
+        const resetBtn = document.getElementById('reset-discoveries');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                localStorage.clear();
+                location.reload();
+            });
+        }
+
+        const journeyBtn = document.getElementById('show-journey');
+        if (journeyBtn) {
+            journeyBtn.addEventListener('click', () => {
+                if (map && data && currentLegIndex !== undefined) {
+                    fitToLeg(map, data, currentLegIndex);
+                }
+            });
+        }
     } catch (e) {
         console.error('Init failed:', e);
-    }
-
-
-    const findBtn = document.getElementById('find-me');
-    if (findBtn) {
-        findBtn.addEventListener('click', () => {
-            if (lastCoords) {
-                map.setView([lastCoords.latitude, lastCoords.longitude], 15);
-            }
-        });
-    }
-
-    const resetBtn = document.getElementById('reset-discoveries');
-    if (resetBtn) {
-        resetBtn.addEventListener('click', () => {
-            localStorage.clear();
-            location.reload();
-        });
-    }
-
-    const journeyBtn = document.getElementById('show-journey');
-    if (journeyBtn) {
-        journeyBtn.addEventListener('click', () => {
-            if (map && data && currentLegIndex !== undefined) {
-                fitToLeg(map, data, currentLegIndex);
-            }
-        });
     }
 });
