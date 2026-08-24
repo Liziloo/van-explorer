@@ -11,7 +11,7 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
         const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
         const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
         const radius = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.07 : 0.02;
-        if (dLat < radius && dLng < radius) {
+        if (dLat <= radius && dLng <= radius) {
             // Within range: unlock and notify
             isLocked = false;
             if (typeof onDiscover === 'function') {
@@ -28,8 +28,8 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
             const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
             const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
             const radius = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.07 : 0.02;
-            if (dLat >= radius || dLng >= radius) {
-                displayDescription = 'Too far away! Get closer to unlock.';
+            if (dLat > radius || dLng > radius) {
+                displayDescription = 'Too far away! ❓';
             } else {
                 displayDescription = 'This place is a secret! Keep driving to find out what it is.';
             }
