@@ -8,7 +8,7 @@ import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 
-const USE_REAL_GPS = false;
+const USE_REAL_GPS = true;
 const saved = localStorage.getItem('van_explorer_discoveries');
 const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
 const savedChoices = localStorage.getItem('van_explorer_choices');
