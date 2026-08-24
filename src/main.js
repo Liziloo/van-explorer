@@ -15,6 +15,8 @@ const savedChoices = localStorage.getItem('van_explorer_choices');
 const userChoices = savedChoices ? JSON.parse(savedChoices) : {};
 let milestonesRendered = false;
 let isTrackingVan = false;
+let lastAutoOpenedStopId = null;
+let lastAutoOpenedStopId = null;
 
 function haversine(lat1, lon1, lat2, lon2) {
     const R = 6371000; // metres
@@ -265,6 +267,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 console.log("Progress:", progress.toFixed(3), "Town:", ctx.town);
 
                 const isArrivalMode = remainingDistanceMeters < 5000;
+                // Auto‑open stop card when arriving
+                if (remainingDistanceMeters < 300 && targetStop && targetStop.id !== lastAutoOpenedStopId) {
+                    showLocationCard(targetStop, discoveredIds, userChoices);
+                    lastAutoOpenedStopId = targetStop.id;
+                }
                 if (dashboardEl) {
                     if (isArrivalMode) {
                         dashboardEl.classList.add('arrival-mode');
