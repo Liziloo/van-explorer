@@ -98,7 +98,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds, userChoices = {
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
-            showLocationCard(stop, discoveredIds, userChoices);
+            showLocationCard(stop, discoveredIds, userChoices, currentLocation, onDiscover);
         });
         markers.push(marker);
     });
@@ -112,7 +112,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds, userChoices = {
             const coords = [poi.location.latitude, poi.location.longitude];
             const marker = L.marker(coords).addTo(map);
             marker.on('click', () => {
-                showLocationCard(poi, discoveredIds, userChoices);
+                showLocationCard(poi, discoveredIds, userChoices, currentLocation, onDiscover);
             });
             markers.push(marker);
             poiMarkers[poi.id] = marker;
@@ -133,7 +133,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds, userChoices = {
     }
 }
 
-export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}) {
+export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}, currentLocation = null, onDiscover = null) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
