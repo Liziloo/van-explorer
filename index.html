@@ -30,6 +30,15 @@
         navigator.serviceWorker.register('./service-worker.js');
       }
     </script> -->
-<div id="gps-error-overlay" class="error-overlay" style="display:none;"></div>
+<div id="gps-error-overlay" class="error-overlay" style="display:none;">
+    <div>
+        <p>OH NO! THE VAN LOST ITS MAP! 🛰️</p>
+        <p>Check your settings or use Demo Mode to keep exploring.</p>
+    </div>
+    <div>
+        <button id="gps-retry" class="control-button">Try Again</button>
+        <button id="gps-demo" class="control-button">Use Demo Mode</button>
+    </div>
+</div>
 </body>
 </html>
