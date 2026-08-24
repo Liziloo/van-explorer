@@ -190,7 +190,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // updateMapView with first leg's points
         const firstLeg = data.trip.legs[currentLegIndex];
         const firstLegPoints = firstLeg ? firstLeg.points : null;
-        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints, userChoices);
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints, userChoices, lastCoords, handlePoiDiscovery);
 
         map = m;
 
