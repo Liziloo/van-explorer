@@ -39,6 +39,8 @@
     {
       "id": "stop-finneytown",
       "name": "Finneytown",
+      "county": "Hamilton",
+      "state": "OH",
       "type": "destination",
       "location": { "latitude": 39.2031, "longitude": -84.5120 },
       "hopedForDeparture": "2026-08-21T09:00:00Z"
@@ -47,13 +49,15 @@
       "id": "stop-xenia",
       "name": "Xenia",
       "county": "Greene",
-      "state": "Ohio",
+      "state": "OH",
       "type": "break",
       "location": { "latitude": 39.6848, "longitude": -83.9297 }
     },
     {
       "id": "stop-hershey",
       "name": "Chocolate Town",
+      "county": "Dauphin",
+      "state": "PA",
       "type": "overnight",
       "location": { "latitude": 40.2859, "longitude": -76.6502 },
       "hopedForDeparture": "2026-08-21T18:00:00Z",
