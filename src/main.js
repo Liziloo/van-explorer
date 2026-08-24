@@ -275,7 +275,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const isArrivalMode = remainingDistanceMeters < 5000;
                 // Auto‑open stop card when arriving
                 if (remainingDistanceMeters < 300 && targetStop && targetStop.id !== lastAutoOpenedStopId) {
-                    showLocationCard(targetStop, discoveredIds, userChoices);
+                    showLocationCard(targetStop, discoveredIds, userChoices, lastCoords, (poi) => {
+                        discoveredIds.add(poi.id);
+                        localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
+                        markAsDiscovered(poi.id);
+                    });
                     lastAutoOpenedStopId = targetStop.id;
                 }
                 if (dashboardEl) {
