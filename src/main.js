@@ -10,6 +10,8 @@ import { getGeographicContext } from './services/geographic_service.js';
 
 const saved = localStorage.getItem('van_explorer_discoveries');
 const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
+const savedChoices = localStorage.getItem('van_explorer_choices');
+const userChoices = savedChoices ? JSON.parse(savedChoices) : {};
 let milestonesRendered = false;
 
 function haversine(lat1, lon1, lat2, lon2) {
@@ -284,6 +286,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         markAsDiscovered(poi.id);
                         discoveredIds.add(poi.id);
                         localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
+                        showLocationCard(poi, discoveredIds, userChoices);
                     });
                 }
                 const ki = data.pois.find(p => p.id === 'poi-kings-island');

@@ -1,4 +1,4 @@
-export function showLocationCard(poi, discoveredIds) {
+export function showLocationCard(poi, discoveredIds, userChoices = {}) {
     const card = document.getElementById('location-card');
 
     // Build discovered badge
@@ -59,10 +59,12 @@ export function showLocationCard(poi, discoveredIds) {
     let choiceGroupsHtml = '';
     if (poi.choiceGroups && poi.choiceGroups.length > 0) {
         choiceGroupsHtml = poi.choiceGroups.map(group => {
+            const selectedChoiceId = userChoices ? userChoices[group.id] : null;
             const choicesHtml = group.choices.map(choice => {
-                return `<button class="choice-button" data-choice-id="${choice.id}" data-choice-name="${choice.name}">${choice.name}</button>`;
+                const selectedAttr = selectedChoiceId === choice.id ? ' selected' : '';
+                return `<button class="choice-button${selectedAttr}" data-choice-id="${choice.id}" data-choice-name="${choice.name}">${choice.name}</button>`;
             }).join('');
-            return `<div class="choice-group">
+            return `<div class="choice-group" data-group-id="${group.id}">
                 <h2 class="choice-group-title">${group.title}</h2>
                 <div class="choices-container">${choicesHtml}</div>
             </div>`;
@@ -112,6 +114,14 @@ export function showLocationCard(poi, discoveredIds) {
             msg.className = 'great-choice';
             msg.textContent = 'Great choice! 🎉';
             container.appendChild(msg);
+
+            // Save selection to localStorage
+            const groupDiv = btn.closest('.choice-group');
+            const groupId = groupDiv.dataset.groupId;
+            if (groupId) {
+                userChoices[groupId] = choiceId;
+                localStorage.setItem('van_explorer_choices', JSON.stringify(userChoices));
+            }
         });
     });
 
