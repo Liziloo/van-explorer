@@ -343,7 +343,11 @@ if (USE_REAL_GPS) {
     stopTracking = startRealTracking(
         handleLocationUpdate,
         (error) => {
-            if (overlay) {
+            console.warn('GPS temporarily unavailable:', error.code, error.message);
+
+            // Permission denied is a genuine configuration problem.
+            // Position unavailable / timeout can be transient.
+            if (error.code === 1 && overlay) {
                 overlay.style.display = 'flex';
             }
         }
