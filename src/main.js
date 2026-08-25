@@ -1,5 +1,4 @@
 import { loadTripData } from './data_loader.js';
-import { CONFIG } from '../config.js';
 import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
 import { getRouteMetadata } from './services/route_service.js';

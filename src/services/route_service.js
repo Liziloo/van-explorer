@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG } from '../../config.js';
 
 export async function getRouteMetadata(origin, destination) {
   if (CONFIG.USE_MOCK_ROUTING) {
