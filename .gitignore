@@ -147,3 +147,5 @@ vite.config.ts.timestamp-*
 repomix-output.xml
 config.js
 real-trip.json
+
+.wrangler/
