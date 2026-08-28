@@ -85,7 +85,9 @@ export function startRealTracking(onLocationUpdate, onError) {
             }
         },
         {
-            enableHighAccuracy: true
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 30000
         }
     );
 

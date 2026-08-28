@@ -112,6 +112,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     let lastCoords = null;
     let routeMetadata = null;
     let routePoints = null;
+    let currentRouteIndex = 0;
+    let estimatedSpeedMps = null;
+    let lastGpsTimestamp = null;
+    let lastRouteIndex = null;
+    let deadReckoningTimerId = null;
+    let cumulativeDistances = [];
 
     try {
         const data = await loadTripData('data/real-trip.json');
@@ -181,6 +187,21 @@ document.addEventListener('DOMContentLoaded', async () => {
             legFractions.push(totalPointsAll > 0 ? cumulativePoints / totalPointsAll : 1);
         }
 
+        // Compute cumulative distances along routePoints for dead reckoning
+        cumulativeDistances = [0];
+        if (routePoints && routePoints.length > 0) {
+            for (let i = 1; i < routePoints.length; i++) {
+                const prev = routePoints[i - 1];
+                const curr = routePoints[i];
+                const prevLat = prev.lat !== undefined ? prev.lat : (Array.isArray(prev) ? prev[0] : prev.latitude);
+                const prevLng = prev.lng !== undefined ? prev.lng : (Array.isArray(prev) ? prev[1] : prev.longitude);
+                const currLat = curr.lat !== undefined ? curr.lat : (Array.isArray(curr) ? curr[0] : curr.latitude);
+                const currLng = curr.lng !== undefined ? curr.lng : (Array.isArray(curr) ? curr[1] : curr.longitude);
+                const dist = haversine(prevLat, prevLng, currLat, currLng);
+                cumulativeDistances.push(cumulativeDistances[i - 1] + dist);
+            }
+        }
+
         if (!milestonesRendered) {
             renderRibbonMilestones(data, legFractions);
             milestonesRendered = true;
@@ -212,9 +233,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 let index = loc.index;
                 let totalPoints = loc.totalPoints;
                 let progress;
-                if (index !== undefined) {
+                if (index !== undefined && loc.routeIndex === undefined) {
                     // mock mode – progress based on index
                     progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
+                } else if (loc.routeIndex !== undefined) {
+                    // dead reckoning – use provided routeIndex
+                    index = loc.routeIndex;
+                    totalPoints = routePoints ? routePoints.length : 0;
+                    progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
+                    currentRouteIndex = index;
                 } else {
                     // real GPS – find closest route point
                     if (routePoints && routePoints.length > 0) {
@@ -236,6 +263,31 @@ document.addEventListener('DOMContentLoaded', async () => {
                         index = closestIdx;
                         totalPoints = totalPointsAll;
                         progress = totalPointsAll > 1 ? closestIdx / (totalPointsAll - 1) : 0;
+
+                        // Update speed estimate
+                        const now = loc.timestamp || Date.now();
+                        if (lastGpsTimestamp !== null && lastRouteIndex !== null) {
+                            const dist = cumulativeDistances[closestIdx] - cumulativeDistances[lastRouteIndex];
+                            const dt = (now - lastGpsTimestamp) / 1000;
+                            if (dt > 0 && dist >= 0) {
+                                const speed = dist / dt;
+                                const alpha = 0.3;
+                                if (estimatedSpeedMps === null) {
+                                    estimatedSpeedMps = speed;
+                                } else {
+                                    estimatedSpeedMps = alpha * speed + (1 - alpha) * estimatedSpeedMps;
+                                }
+                            }
+                        }
+                        currentRouteIndex = closestIdx;
+                        lastGpsTimestamp = now;
+                        lastRouteIndex = closestIdx;
+
+                        // Stop dead reckoning if running
+                        if (deadReckoningTimerId !== null) {
+                            clearInterval(deadReckoningTimerId);
+                            deadReckoningTimerId = null;
+                        }
                     } else {
                         index = 0;
                         totalPoints = 1;
@@ -377,6 +429,12 @@ if (USE_REAL_GPS) {
             // Position unavailable / timeout can be transient.
             if (error.code === 1 && overlay) {
                 overlay.style.display = 'flex';
+            }
+            // Transient errors: start dead reckoning if possible
+            if (error.code === 2 || error.code === 3) {
+                if (estimatedSpeedMps !== null && cumulativeDistances.length > 0) {
+                    startDeadReckoning();
+                }
             }
         }
     );
