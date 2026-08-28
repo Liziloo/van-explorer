@@ -404,6 +404,41 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             };
 
+function startDeadReckoning() {
+    if (deadReckoningTimerId !== null) return;
+    if (estimatedSpeedMps === null || currentRouteIndex === null || cumulativeDistances.length === 0) return;
+    deadReckoningTimerId = setInterval(() => {
+        const now = Date.now();
+        const elapsed = (now - lastGpsTimestamp) / 1000;
+        if (elapsed < 0) return;
+        const distance = estimatedSpeedMps * elapsed;
+        // Advance along route
+        let newIdx = currentRouteIndex;
+        for (let i = currentRouteIndex + 1; i < cumulativeDistances.length; i++) {
+            if (cumulativeDistances[i] - cumulativeDistances[currentRouteIndex] <= distance) {
+                newIdx = i;
+            } else {
+                break;
+            }
+        }
+        if (newIdx >= cumulativeDistances.length - 1) {
+            newIdx = cumulativeDistances.length - 1;
+        }
+        const pt = routePoints[newIdx];
+        if (!pt) return;
+        const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
+        const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
+        const syntheticLoc = {
+            latitude: ptLat,
+            longitude: ptLng,
+            accuracy: 0,
+            timestamp: now,
+            routeIndex: newIdx
+        };
+        currentRouteIndex = newIdx;
+        handleLocationUpdate(syntheticLoc);
+    }, 2000);
+}
 let stopTracking;
 const overlay = document.getElementById('gps-error-overlay');
 
