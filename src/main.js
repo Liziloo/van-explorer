@@ -209,7 +209,39 @@ document.addEventListener('DOMContentLoaded', async () => {
         const totalPoints = routePoints ? routePoints.length : 0;
         const handleLocationUpdate = (loc) => {
                 try {
-                const { index, totalPoints } = loc;
+                let index = loc.index;
+                let totalPoints = loc.totalPoints;
+                let progress;
+                if (index !== undefined) {
+                    // mock mode – progress based on index
+                    progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
+                } else {
+                    // real GPS – find closest route point
+                    if (routePoints && routePoints.length > 0) {
+                        let closestIdx = 0;
+                        let minDist = Infinity;
+                        const locLat = loc.latitude;
+                        const locLng = loc.longitude;
+                        for (let i = 0; i < routePoints.length; i++) {
+                            const pt = routePoints[i];
+                            const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
+                            const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
+                            const d = haversine(locLat, locLng, ptLat, ptLng);
+                            if (d < minDist) {
+                                minDist = d;
+                                closestIdx = i;
+                            }
+                        }
+                        const totalPointsAll = routePoints.length;
+                        index = closestIdx;
+                        totalPoints = totalPointsAll;
+                        progress = totalPointsAll > 1 ? closestIdx / (totalPointsAll - 1) : 0;
+                    } else {
+                        index = 0;
+                        totalPoints = 1;
+                        progress = 0;
+                    }
+                }
                 updateVanMarker(map, loc);
                 // Auto-follow
                 if (isTrackingVan) {
@@ -217,9 +249,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 lastCoords = loc;
                 setCurrentVanCoords(loc);
-
-                // progress based on index (no haversine)
-                const progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
                 const progressPercent = progress * 100;
 
                 // Update ribbon van icon position
