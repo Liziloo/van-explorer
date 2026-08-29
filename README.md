@@ -13,6 +13,8 @@ Adults plan the trip using their preferred planning tools and load the route dat
 - **Rich Location Cards:** Modal displays presenting age-appropriate descriptions, trivia, photos, and parent-configured choice selections (e.g., picking between pre-approved dinner options).
 - **Gamified Discoveries:** Passive progress tracking and exploration rewards for unlocking POIs and reaching trip milestones.
 - **Child-Safe Boundary:** Read-only exploration interface preventing accidental alteration of route data, settings, or external web browsing.
+- **Route-Based Dead Reckoning:** During temporary GPS outages, the app continues moving the van marker along the road geometry using an estimated speed derived from recent GPS fixes.
+- **GPS Tolerance:** Configurable `timeout` and `maximumAge` values allow the app to work reliably on devices with lower‑accuracy location sources (iPads, laptops using Wi‑Fi positioning).
 
 ## Tech Stack
 
@@ -83,6 +85,12 @@ van-explorer/
 │   ├── model/
 │   ├── data/
 │   └── services/
+│       ├── location_service.js   # Mock & real GPS tracking, dead‑reckoning support
+│       ├── map_service.js        # Leaflet map, markers, route drawing
+│       ├── geographic_service.js # Nearest‑stop geographic context
+│       ├── route_service.js      # Google Routes API integration
+│       ├── time_engine.js        # Time formatting & child‑friendly metrics
+│       └── discovery_service.js  # POI proximity detection
 ├── styles/
 ├── tests/
 ├── index.html
@@ -90,6 +98,35 @@ van-explorer/
 ├── LICENSE
 └── README.md
 ```
+
+## Architecture Overview
+
+### Location Tracking
+
+The app supports two location modes:
+
+- **Mock/Demo Mode** (`startTracking`): Simulates movement along the route using interpolated points. Sends location objects with `index` and `totalPoints` for progress calculation.
+- **Real GPS Mode** (`startRealTracking`): Uses the browser's Geolocation API with `enableHighAccuracy: true`, `timeout: 10000`, and `maximumAge: 30000`. Sends `latitude`, `longitude`, `accuracy`, and `timestamp`.
+
+### Progress Calculation
+
+- **Mock mode**: Progress is derived directly from the `index` / `totalPoints` ratio.
+- **Real GPS mode**: Progress is determined by finding the closest point in the pre‑fetched route geometry (`routePoints`) using a Haversine distance scan. The resulting index is used to compute overall trip progress and determine the current leg.
+
+### Dead Reckoning
+
+When a transient GPS error (code 2 or 3) occurs and a speed estimate is available, the app starts a 2‑second interval that:
+
+1. Calculates elapsed time since the last valid GPS fix.
+2. Multiplies elapsed time by the estimated speed (rolling exponential moving average) to get a distance.
+3. Advances the van's position along the route geometry by that distance.
+4. Generates a synthetic location object with a `routeIndex` property, which is fed through the same `handleLocationUpdate` path as real GPS fixes.
+
+Dead reckoning stops automatically when a new valid GPS fix arrives.
+
+### Geographic Context
+
+`getGeographicContext()` uses the van's actual GPS coordinates (or dead‑reckoned position) to find the nearest stop in the trip data using a simple squared‑distance comparison. This ensures the dashboard displays the correct town/county/state regardless of which leg the van is on.
 
 ## Non-Goals (V1 Scope Boundary)
 
