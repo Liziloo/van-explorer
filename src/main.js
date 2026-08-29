@@ -465,10 +465,13 @@ if (USE_REAL_GPS) {
             if (error.code === 1 && overlay) {
                 overlay.style.display = 'flex';
             }
-            // Transient errors: start dead reckoning if possible
+            // Transient errors: start dead reckoning if possible, else fall back to mock tracking
             if (error.code === 2 || error.code === 3) {
                 if (estimatedSpeedMps !== null && cumulativeDistances.length > 0) {
                     startDeadReckoning();
+                } else {
+                    // No previous speed estimate – switch to simulated tracking
+                    initMockTracking();
                 }
             }
         }
