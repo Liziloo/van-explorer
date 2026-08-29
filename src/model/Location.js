@@ -1,6 +1,7 @@
 /**
  * Location data structure for Van Explorer
  * Simple value object containing geographic coordinates
+ * and optional accuracy/timestamp metadata.
  */
 
 export class Location {
@@ -8,10 +9,14 @@ export class Location {
    * Create a Location instance
    * @param {number} latitude - The latitude coordinate
    * @param {number} longitude - The longitude coordinate
+   * @param {number|null} [accuracy=null] - position accuracy in meters
+   * @param {number|null} [timestamp=null] - timestamp of the fix
    */
-  constructor(latitude, longitude) {
+  constructor(latitude, longitude, accuracy = null, timestamp = null) {
     this.latitude = latitude;
     this.longitude = longitude;
+    this.accuracy = accuracy;
+    this.timestamp = timestamp;
   }
 
   /**
@@ -51,7 +56,9 @@ export class Location {
   toJSON() {
     return {
       latitude: this.latitude,
-      longitude: this.longitude
+      longitude: this.longitude,
+      accuracy: this.accuracy,
+      timestamp: this.timestamp
     };
   }
 
@@ -61,6 +68,11 @@ export class Location {
    * @returns {Location} - Location instance
    */
   static fromJSON(json) {
-    return new Location(json.latitude, json.longitude);
+    return new Location(
+      json.latitude,
+      json.longitude,
+      json.accuracy !== undefined ? json.accuracy : null,
+      json.timestamp !== undefined ? json.timestamp : null
+    );
   }
 }

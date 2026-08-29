@@ -1,3 +1,13 @@
+let lastKnownPosition = null;
+
+export function getLastKnownPosition() {
+    return lastKnownPosition;
+}
+
+export function setLastKnownPosition(pos) {
+    lastKnownPosition = pos;
+}
+
 export function interpolatePoints(points, stepDeg = 0.0005) {
     if (!points || points.length < 2) return points || [];
     const result = [];
@@ -21,7 +31,18 @@ export function interpolatePoints(points, stepDeg = 0.0005) {
     return result;
 }
 
-export function startTracking(routePoints, onLocationUpdate, options = {}) {
+export function startTracking(routePoints, onLocationUpdate, options = {}, startPoint = null) {
+    // Determine effective start point
+    if (!startPoint) {
+        const known = getLastKnownPosition();
+        if (known) {
+            startPoint = { lat: known.latitude, lng: known.longitude };
+        } else {
+            // No known position – cannot start dead reckoning
+            return () => {};
+        }
+    }
+
     const speedMultiplier = options.speedMultiplier || 10;
     const stepDeg = options.stepDeg || 0.0005;
     const safeSpeed = Math.max(1, speedMultiplier);
@@ -29,7 +50,9 @@ export function startTracking(routePoints, onLocationUpdate, options = {}) {
     const baseIntervalMs = 2000;
     const intervalMs = Math.max(50, baseIntervalMs / safeSpeed);
 
-    const interpolated = interpolatePoints(routePoints, safeStep);
+    // Build route starting from startPoint
+    const fullRoute = [startPoint, ...routePoints];
+    const interpolated = interpolatePoints(fullRoute, safeStep);
     let index = 0;
 
     const intervalId = setInterval(() => {
@@ -72,6 +95,8 @@ export function startRealTracking(onLocationUpdate, onError) {
         (position) => {
             const { latitude, longitude, accuracy } = position.coords;
             const timestamp = position.timestamp;
+            // Preserve the last known position for later use by dead reckoning
+            setLastKnownPosition({ latitude, longitude, accuracy, timestamp });
             onLocationUpdate({
                 latitude,
                 longitude,
