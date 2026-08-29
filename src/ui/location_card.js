@@ -115,6 +115,7 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
             <h1>${displayName}</h1>
             <h3>${isLocked ? '' : (poi.category ? poi.category.replace(/_/g, ' ') : '')}</h3>
             <p class="description">${displayDescription}</p>
+            <div id="where-we-are">Where we are: ${currentLocation && currentLocation.latitude ? `${currentLocation.latitude.toFixed(4)}, ${currentLocation.longitude.toFixed(4)}` : 'Unknown'}</div>
             ${funFactsHtml}
             ${thingsToLookForHtml}
             ${triviaHtml}
