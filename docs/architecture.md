@@ -1,5 +1,13 @@
 # Van Explorer — Architecture
 
+## V2 Implementation Decisions
+
+**Server**: Node.js + Express
+**Database**: SQLite (single-file relational DB with SQL migrations)
+**Trip vs. Run**: Snapshot-on-start (TripRun clones the saved Trip)
+**Auth**: Built-in local accounts + cookie sessions first, with trusted-proxy header support for Authelia/Authentik
+**Offline**: IndexedDB active-run cache + mutation outbox
+
 ## 1. Purpose
 
 Van Explorer is a child-facing trip exploration application for family road trips.
@@ -10,8 +18,8 @@ Van Explorer is not a navigation system. It does not replace the adult's normal 
 
 The application has two interfaces:
 
-* **Child interface:** exploration, trip progress, discoveries, and choices.
-* **Parent interface:** trip creation, editing, configuration, and management.
+- **Child interface:** exploration, trip progress, discoveries, and choices.
+- **Parent interface:** trip creation, editing, configuration, and management.
 
 Both interfaces use the same underlying application and data model, with permissions determining which actions are available.
 
@@ -52,8 +60,6 @@ The server provides persistent application data and server-side integrations tha
 
 The database stores persistent application data.
 
-The exact server framework, database engine, and deployment platform remain implementation decisions.
-
 ---
 
 ## 3. Deployment Model
@@ -64,10 +70,10 @@ Van Explorer should be deployable in more than one environment.
 
 A normal Van Explorer installation should require only:
 
-* A server capable of running the application backend
-* A database
-* Appropriate authentication
-* Internet access for external services that require it
+- A server capable of running the application backend
+- A database
+- Appropriate authentication
+- Internet access for external services that require it
 
 It must not require a specialized "van server."
 
@@ -79,8 +85,8 @@ For the author's own use, the Van Explorer server may eventually run on infrastr
 
 The Archer A7 running OpenWrt is currently used primarily as the van's networking, DAS, and media infrastructure. It has:
 
-* 32 GB USB storage used for OpenWrt overlay/system storage
-* 1 TB SSD attached as DAS
+- 32 GB USB storage used for OpenWrt overlay/system storage
+- 1 TB SSD attached as DAS
 
 The router is not required to become a dedicated application server.
 
@@ -102,20 +108,20 @@ The application should not require a WireGuard connection to the home network du
 
 The browser client is responsible for:
 
-* Rendering the child interface
-* Rendering the parent interface
-* Displaying maps
-* Obtaining browser/device GPS
-* Maintaining short-lived local runtime information
-* Performing geographic calculations that do not require server data
-* Performing dead reckoning
-* Displaying trip progress
-* Displaying POIs
-* Displaying stop information
-* Displaying imagery
-* Presenting child-friendly travel-time comparisons
-* Sending and receiving persistent application state through the API
-* Providing appropriate behavior during temporary loss of connectivity
+- Rendering the child interface
+- Rendering the parent interface
+- Displaying maps
+- Obtaining browser/device GPS
+- Maintaining short-lived local runtime information
+- Performing geographic calculations that do not require server data
+- Performing dead reckoning
+- Displaying trip progress
+- Displaying POIs
+- Displaying stop information
+- Displaying imagery
+- Presenting child-friendly travel-time comparisons
+- Sending and receiving persistent application state through the API
+- Providing appropriate behavior during temporary loss of connectivity
 
 The client must not contain private API credentials.
 
@@ -123,19 +129,19 @@ The client must not contain private API credentials.
 
 The server is responsible for:
 
-* Authentication integration
-* Parent/child authorization
-* Trip persistence
-* Trip creation and editing
-* Runtime trip-state persistence
-* Choice persistence and communication
-* Discovery persistence
-* Routing-provider access
-* Route caching
-* Serving application data through an API
-* Validating mutations
-* Managing persistent data
-* Providing a stable boundary between the client and external services
+- Authentication integration
+- Parent/child authorization
+- Trip persistence
+- Trip creation and editing
+- Runtime trip-state persistence
+- Choice persistence and communication
+- Discovery persistence
+- Routing-provider access
+- Route caching
+- Serving application data through an API
+- Validating mutations
+- Managing persistent data
+- Providing a stable boundary between the client and external services
 
 The server does not need to perform every geographic calculation. Work should remain on the client when doing so is simpler and does not expose private information or credentials.
 
@@ -145,8 +151,8 @@ The server does not need to perform every geographic calculation. Work should re
 
 Van Explorer requires two permission levels:
 
-* **Parent**
-* **Child**
+- **Parent**
+- **Child**
 
 There is no requirement for a larger role hierarchy.
 
@@ -154,8 +160,8 @@ Authentication should preferably be compatible with common authentication infras
 
 The application should support either:
 
-* Its own simple account authentication, or
-* Integration with an external authentication layer such as Authelia or Authentik
+- Its own simple account authentication, or
+- Integration with an external authentication layer such as Authelia or Authentik
 
 The application should not require one particular authentication product.
 
@@ -167,30 +173,30 @@ Authorization establishes whether the authenticated user is a parent or child an
 
 A parent may:
 
-* Create trips
-* Edit trips
-* Save trips
-* Manage trip content
-* Manage stops
-* Manage POIs
-* Manage choices
-* Manage trip settings
-* Manage active-trip state where appropriate
-* View child choices
-* Respond to child choices
+- Create trips
+- Edit trips
+- Save trips
+- Manage trip content
+- Manage stops
+- Manage POIs
+- Manage choices
+- Manage trip settings
+- Manage active-trip state where appropriate
+- View child choices
+- Respond to child choices
 
 ### Child
 
 A child may:
 
-* View the active trip
-* Explore the map
-* View stops
-* View POIs
-* View imagery
-* View discoveries
-* Make parent-approved choices
-* See relevant feedback about choices
+- View the active trip
+- Explore the map
+- View stops
+- View POIs
+- View imagery
+- View discoveries
+- Make parent-approved choices
+- See relevant feedback about choices
 
 A child cannot directly modify the trip definition.
 
@@ -206,16 +212,16 @@ Trip definition describes what the parent has planned and configured.
 
 It includes:
 
-* Trip
-* Legs
-* Stops
-* POIs
-* Choice groups
-* Choices
-* Child-facing content
-* Images and image references
-* Time references
-* Planned route information where appropriate
+- Trip
+- Legs
+- Stops
+- POIs
+- Choice groups
+- Choices
+- Child-facing content
+- Images and image references
+- Time references
+- Planned route information where appropriate
 
 The trip definition is editable.
 
@@ -227,19 +233,19 @@ Runtime state describes what is happening during a particular journey.
 
 It may include:
 
-* Active trip
-* Current leg
-* Current stop
-* Current route
-* Route version
-* Last known GPS position
-* Last valid GPS timestamp
-* Current route progress
-* Child choices
-* Choice response state
-* Discoveries
-* Actual itinerary changes
-* Other persistent information needed to recover the active trip after interruption
+- Active trip
+- Current leg
+- Current stop
+- Current route
+- Route version
+- Last known GPS position
+- Last valid GPS timestamp
+- Current route progress
+- Child choices
+- Choice response state
+- Discoveries
+- Actual itinerary changes
+- Other persistent information needed to recover the active trip after interruption
 
 Runtime state is associated with a particular trip journey rather than being confused with the reusable trip definition.
 
@@ -247,11 +253,11 @@ Runtime state is associated with a particular trip journey rather than being con
 
 This includes:
 
-* User accounts or external identity references
-* Parent/child roles
-* Trip ownership
-* Trip sharing or access
-* Other application-level metadata
+- User accounts or external identity references
+- Parent/child roles
+- Trip ownership
+- Trip sharing or access
+- Other application-level metadata
 
 ---
 
@@ -296,14 +302,14 @@ Van Explorer must support meaningful changes during a trip.
 
 Examples include:
 
-* An unexpected breakdown
-* A long delay
-* A missed stop
-* A new overnight stop
-* A substantially different highway route
-* A stop being abandoned
-* A planned stop being replaced
-* A new destination being added
+- An unexpected breakdown
+- A long delay
+- A missed stop
+- A new overnight stop
+- A substantially different highway route
+- A stop being abandoned
+- A planned stop being replaced
+- A new destination being added
 
 A short excursion does not necessarily constitute an itinerary change.
 
@@ -323,17 +329,17 @@ A child selecting an option must result in a server-side state change.
 
 The selection should survive:
 
-* Browser refresh
-* Accidental navigation
-* Device interruption
-* Temporary connectivity loss
-* Reopening the application
+- Browser refresh
+- Accidental navigation
+- Device interruption
+- Temporary connectivity loss
+- Reopening the application
 
 A choice should have enough state to distinguish at least:
 
-* Available
-* Selected
-* Responded to, where applicable
+- Available
+- Selected
+- Responded to, where applicable
 
 The parent should be able to see a child's selection.
 
@@ -355,11 +361,11 @@ A Stop represents a meaningful place in the family's journey.
 
 Examples:
 
-* Lunch
-* Overnight location
-* Planned activity
-* Major destination
-* Break
+- Lunch
+- Overnight location
+- Planned activity
+- Major destination
+- Break
 
 A stop may contain choices.
 
@@ -371,13 +377,13 @@ A POI does not imply that the family is stopping.
 
 Examples:
 
-* Historic site
-* Weird roadside attraction
-* Natural landmark
-* Highway-visible landmark
-* Interesting building
-* Child-interest location
-* Family-history location
+- Historic site
+- Weird roadside attraction
+- Natural landmark
+- Highway-visible landmark
+- Interesting building
+- Child-interest location
+- Family-history location
 
 POIs exist primarily to make travel interesting and provide geographic context.
 
@@ -393,10 +399,10 @@ Images should be represented as persistent content or references to persistent c
 
 The architecture should leave room for:
 
-* Uploaded images
-* Externally hosted images where appropriate
-* Generated thumbnails
-* Multiple images per location
+- Uploaded images
+- Externally hosted images where appropriate
+- Generated thumbnails
+- Multiple images per location
 
 The initial implementation should use the simplest reliable storage mechanism available in the selected deployment.
 
@@ -410,10 +416,10 @@ Van Explorer does not require navigation-level GPS accuracy.
 
 The application should tolerate:
 
-* Lower-accuracy location sources
-* Temporary GPS outages
-* Stale fixes
-* Temporary location-service errors
+- Lower-accuracy location sources
+- Temporary GPS outages
+- Stale fixes
+- Temporary location-service errors
 
 The application needs enough accuracy to determine the approximate geographic area or town in which the vehicle is traveling.
 
@@ -437,11 +443,11 @@ Dead reckoning is a normal part of Van Explorer's location behavior.
 
 The client may estimate movement along the current route using:
 
-* Last valid GPS position
-* Recent movement history
-* Estimated speed
-* Route geometry
-* Elapsed time since the last valid fix
+- Last valid GPS position
+- Recent movement history
+- Estimated speed
+- Route geometry
+- Elapsed time since the last valid fix
 
 Dead reckoning is intended to bridge temporary GPS loss, not replace GPS indefinitely.
 
@@ -474,9 +480,9 @@ Google Routes API
 
 The routing implementation should request only the information Van Explorer actually needs, including:
 
-* Route geometry
-* Distance
-* Duration
+- Route geometry
+- Distance
+- Duration
 
 Traffic-aware routing is not required.
 
@@ -504,17 +510,17 @@ A minor excursion should not automatically replace the route.
 
 Examples of minor excursions:
 
-* Gas station
-* Rest area
-* Brief food stop
-* Short local detour
+- Gas station
+- Rest area
+- Brief food stop
+- Short local detour
 
 Examples of substantial deviations:
 
-* Choosing a different highway for a significant portion of the journey
-* Missing the planned route and continuing on another major route
-* Changing the destination
-* Adding an unplanned overnight stop
+- Choosing a different highway for a significant portion of the journey
+- Missing the planned route and continuing on another major route
+- Changing the destination
+- Adding an unplanned overnight stop
 
 The exact route-replacement heuristic remains an implementation decision.
 
@@ -524,10 +530,10 @@ The exact route-replacement heuristic remains an implementation decision.
 
 If the routing service becomes unavailable:
 
-* The most recent usable route should remain available.
-* The application should continue using that route for position tracking and display.
-* The application should not repeatedly discard the route because a refresh failed.
-* A successful routing request may replace the cached route later.
+- The most recent usable route should remain available.
+- The application should continue using that route for position tracking and display.
+- The application should not repeatedly discard the route because a refresh failed.
+- A successful routing request may replace the cached route later.
 
 Routing failure should not prevent the child interface from continuing to display already-known trip information.
 
@@ -567,22 +573,22 @@ The application should instead define a practical offline boundary.
 
 When the network disappears temporarily, the client should retain enough local state to continue:
 
-* Displaying the application shell
-* Displaying already-loaded trip information
-* Displaying the most recently known route
-* Displaying the last known location
-* Continuing dead reckoning for the supported GPS-loss interval
-* Displaying already-loaded POI and stop information
-* Preserving locally pending state until it can be synchronized
+- Displaying the application shell
+- Displaying already-loaded trip information
+- Displaying the most recently known route
+- Displaying the last known location
+- Continuing dead reckoning for the supported GPS-loss interval
+- Displaying already-loaded POI and stop information
+- Preserving locally pending state until it can be synchronized
 
 Server-dependent operations cannot be guaranteed while disconnected.
 
 Examples include:
 
-* Fetching a new route
-* Loading data not previously cached
-* Synchronizing a new parent edit
-* Delivering a new choice response
+- Fetching a new route
+- Loading data not previously cached
+- Synchronizing a new parent edit
+- Delivering a new choice response
 
 The client should reconcile pending state when connectivity returns.
 
@@ -602,11 +608,11 @@ Van Explorer should therefore avoid unnecessary large downloads.
 
 In particular:
 
-* Route requests should be infrequent.
-* Images should be appropriately sized.
-* Already-loaded assets should be reused.
-* The child interface should not continuously download large resources.
-* Repeated refreshes should not cause unnecessary full-trip downloads.
+- Route requests should be infrequent.
+- Images should be appropriately sized.
+- Already-loaded assets should be reused.
+- The child interface should not continuously download large resources.
+- Repeated refreshes should not cause unnecessary full-trip downloads.
 
 Bandwidth efficiency is a product requirement, not merely a van-server concern.
 
@@ -634,16 +640,16 @@ Parents should no longer need to construct the application's complete trip defin
 
 The parent interface should eventually allow creation and editing of:
 
-* Trips
-* Legs
-* Stops
-* POIs
-* Choice groups
-* Choices
-* Child-facing content
-* Images
-* Time references
-* Relevant route information
+- Trips
+- Legs
+- Stops
+- POIs
+- Choice groups
+- Choices
+- Child-facing content
+- Images
+- Time references
+- Relevant route information
 
 The UI should manipulate the same underlying data model used by the child interface.
 
@@ -661,11 +667,11 @@ An active trip/run is a particular use of that saved trip.
 
 This permits:
 
-* Reusing a trip
-* Copying a trip
-* Editing a future trip without changing a current trip
-* Maintaining multiple unrelated trips
-* Eventually sharing trips with other users
+- Reusing a trip
+- Copying a trip
+- Editing a future trip without changing a current trip
+- Maintaining multiple unrelated trips
+- Eventually sharing trips with other users
 
 There is no assumption that multiple trips are simultaneously active for the same family.
 
@@ -675,20 +681,18 @@ There is no assumption that multiple trips are simultaneously active for the sam
 
 A database is appropriate for v2 because Van Explorer now has persistent relational concepts including:
 
-* Users
-* Roles
-* Trips
-* Legs
-* Stops
-* POIs
-* Choices
-* Active trip runs
-* Choice state
-* Discovery state
-* Route state
-* Ownership/access relationships
-
-The database should be chosen according to the actual deployment requirements.
+- Users
+- Roles
+- Trips
+- Legs
+- Stops
+- POIs
+- Choices
+- Active trip runs
+- Choice state
+- Discovery state
+- Route state
+- Ownership/access relationships
 
 A relational database is the natural initial direction because these entities have explicit relationships and persistent state.
 
@@ -745,9 +749,9 @@ External services should remain behind replaceable application interfaces.
 
 Initial external integrations may include:
 
-* Authentication provider
-* Google Routes API
-* Image storage/provider
+- Authentication provider
+- Google Routes API
+- Image storage/provider
 
 The child-facing application should not directly depend on the implementation details of these providers.
 
@@ -759,11 +763,11 @@ Private credentials must remain server-side.
 
 In particular:
 
-* Google API keys used for server-side routing must not be shipped to the browser.
-* Authentication credentials must not be embedded in trip data.
-* Parent-only mutations must be enforced server-side.
-* Child restrictions must not depend solely on hiding UI controls.
-* Trip ownership/access must be enforced by the server.
+- Google API keys used for server-side routing must not be shipped to the browser.
+- Authentication credentials must not be embedded in trip data.
+- Parent-only mutations must be enforced server-side.
+- Child restrictions must not depend solely on hiding UI controls.
+- Trip ownership/access must be enforced by the server.
 
 ---
 
@@ -771,22 +775,22 @@ In particular:
 
 The existing client technology remains appropriate:
 
-* HTML
-* CSS
-* Vanilla JavaScript
-* Leaflet
+- HTML
+- CSS
+- Vanilla JavaScript
+- Leaflet
 
 A frontend framework is not currently required.
 
-The server technology should be selected based on:
+The server technology was selected based on:
 
-* Simplicity
-* Resource requirements
-* Maintainability
-* Authentication integration
-* Database support
-* Ease of deployment
-* Suitability for both ordinary hosting and the author's constrained van hardware
+- Simplicity
+- Resource requirements
+- Maintainability
+- Authentication integration
+- Database support
+- Ease of deployment
+- Suitability for both ordinary hosting and the author's constrained van hardware
 
 The server does not need to be artificially small. It does need to be proportionate to the application's actual requirements.
 
@@ -796,24 +800,24 @@ The server does not need to be artificially small. It does need to be proportion
 
 The v2 architecture should provide:
 
-* Persistent trips
-* GUI trip creation/editing
-* Persistent child choices
-* Parent visibility of choices
-* Recoverable active-trip state
-* Dynamic route updates
-* Route persistence during routing outages
-* Dead reckoning during temporary GPS loss
-* Server-side routing credentials
-* Practical offline behavior
-* Production caching that does not interfere with development
-* Parent/child permissions
-* Multiple saved trips
-* A deployment model suitable for both personal and public use
-* No required WireGuard connection
-* No required van server
-* $0 recurring operating cost where practical
-* Room for future parent features without redesigning the core data model
+- Persistent trips
+- GUI trip creation/editing
+- Persistent child choices
+- Parent visibility of choices
+- Recoverable active-trip state
+- Dynamic route updates
+- Route persistence during routing outages
+- Dead reckoning during temporary GPS loss
+- Server-side routing credentials
+- Practical offline behavior
+- Production caching that does not interfere with development
+- Parent/child permissions
+- Multiple saved trips
+- A deployment model suitable for both personal and public use
+- No required WireGuard connection
+- No required van server
+- $0 recurring operating cost where practical
+- Room for future parent features without redesigning the core data model
 
 ---
 
@@ -821,16 +825,16 @@ The v2 architecture should provide:
 
 Van Explorer is not intended to become:
 
-* A turn-by-turn navigation system
-* A replacement for Google Maps or Apple Maps
-* A general trip-planning service
-* A restaurant-discovery service
-* A live traffic service
-* A genealogy database
-* A general educational platform
-* An unrestricted child web browser
-* A native mobile application unless a future requirement establishes a reason
-* A sophisticated offline mapping platform
+- A turn-by-turn navigation system
+- A replacement for Google Maps or Apple Maps
+- A general trip-planning service
+- A restaurant-discovery service
+- A live traffic service
+- A genealogy database
+- A general educational platform
+- An unrestricted child web browser
+- A native mobile application unless a future requirement establishes a reason
+- A sophisticated offline mapping platform
 
 Gamification beyond the existing discovery concept remains optional future work.
 
