@@ -2,11 +2,10 @@
 
 ## V2 Implementation Decisions
 
-**Server**: Node.js + Express
-**Database**: SQLite (single-file relational DB with SQL migrations)
-**Trip vs. Run**: Snapshot-on-start (TripRun clones the saved Trip)
-**Auth**: Built-in local accounts + cookie sessions first, with trusted-proxy header support for Authelia/Authentik
-**Offline**: IndexedDB active-run cache + mutation outbox
+- Runtime & Server: Node.js + Express (single-origin server serving /api/\* and static frontend files).
+- Database: SQLite (single-file relational DB on a persistent homelab directory/volume, managed via sequential SQL migrations).
+- Primary Deployment: Homelab server (reachable from the van's Archer A7 over WireGuard), while remaining environment-driven and portable for standard self-hosted installs.
+- Image Storage: Local filesystem directory behind an ImageStorage service and authenticated /api/images/:id route, generating a compressed web size + thumbnail on upload.
 
 ## 1. Purpose
 
