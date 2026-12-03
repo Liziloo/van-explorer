@@ -1,5 +1,7 @@
 # Van Explorer
 
+**_Note: This branch is migrating to V2; see docs/v2-spec.md for the active architecture_**
+
 Van Explorer is a child-facing trip exploration interface designed for family road trips. Built using HTML, CSS, vanilla JavaScript, and Leaflet, it transforms long car rides into interactive journeys. By rendering the full route, tracking real-time vehicle progress, and offering interactive points of interest (POIs), Van Explorer gives children geographic context, age-appropriate insights, and familiar time comparisons to answer "Are we there yet?" before it gets asked.
 
 Adults plan the trip using their preferred planning tools and load the route data into Van Explorer. The application then presents a safe, curiosity-driven dashboard for young passengers.
@@ -59,21 +61,24 @@ A modern web browser (Chrome, Firefox, Safari, Edge) with Geolocation permission
 ### Local Installation
 
 1. Clone the repository:
+
 ```bash
 git clone https://github.com/your-username/van-explorer.git
 ```
-    
+
 2. Navigate into the project directory:
+
 ```bash
 cd van-explorer
 ```
 
 3. Open `index.html` directly in your browser, or serve it locally using any static file server:
+
 ```bash
 # Example using Python 3
 python3 -m http.server 8000
 ```
- 
+
 4. Access the application in your browser at `http://localhost:8000`.
 
 ## Project Structure
