@@ -1,0 +1,6 @@
+- Use Node.js + Express + better-sqlite3 on the server.
+- Keep the client in Vanilla ES6+ JS/HTML/CSS/Leaflet.
+- Never put Google API keys or direct Google routing URLs in client files.
+- Enforce parent vs child authorization server-side.
+- Only modify files explicitly named in the task.
+- Run relevant Jest tests after code edits.
