@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test": "node tests/data_loader.test.js",
-    "start": "live-server . --port=3001 --entry-file=index.html"
+    "dev:server": "node --watch server/index.js",
+    "start": "node server/index.js"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,10 @@
     "live-server": "^1.2.0"
   },
   "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
     "leaflet": "^1.9.4",
     "node-fetch": "^2.7.0"
   }
