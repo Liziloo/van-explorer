@@ -1,39 +1,106 @@
-# API Specification
+# API Specification (v2)
+
+Contract for `server/routes/*` against `docs/spec-db.md` (v2). Auth levels: `public` = no
+session; `auth` = any valid session (parent or child); `parent` = `users.role = 'parent'`.
+Authorization is enforced server-side on every route; parent definition mutations act only on rows owned by the caller, while in V2 single-family mode any authenticated parent or child can read the active run and its images (multi-family trip sharing, spec-db §22, is future work). Kid mutations carry
+`client_mutation_id` (stored UNIQUE on `run_discoveries` / `run_choice_states`): resending
+the same id returns the stored result (idempotent).
 
 ## Environment Variables
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PORT` | Server port | 3000 |
-| `NODE_ENV` | Environment (development, production) | development |
-| `DB_PATH` | Path to SQLite database file | ./db/app.db |
-| `UPLOAD_DIR` | Directory for local image storage | ./uploads |
-| `SESSION_SECRET` | Secret key for session signing | Use a secure random string |
-| `AUTH_MODE` | Auth type (local, oauth) | local |
-| `TRUSTED_PROXY_IPS` | List of trusted proxy IP addresses | 127.0.0.1 |
-| `GOOGLE_ROUTES_API_KEY` | Key for Google Maps Routing API | |
 
-## REST API Reference
+| Variable                | Description                                                         | Default          |
+| ----------------------- | ------------------------------------------------------------------- | ---------------- |
+| `PORT`                  | Server port                                                         | `3000`           |
+| `NODE_ENV`              | `development` \| `production`                                       | `development`    |
+| `DB_PATH`               | SQLite database file                                                | `./data/app.db`  |
+| `UPLOAD_DIR`            | Local image storage directory                                       | `./data/uploads` |
+| `SESSION_SECRET`        | Session signing secret (server generates a random one if unset)     | —                |
+| `AUTH_MODE`             | `local` \| `proxy` \| `both`                                        | `local`          |
+| `TRUSTED_PROXY_IPS`     | Comma-separated trusted proxy IPs (used by `proxy`/`both`)          | `127.0.0.1`      |
+| `GOOGLE_ROUTES_API_KEY` | Google Maps Routing key; server-side only, never sent to the client | —                |
 
-| Method | Path | Auth | Request Fields | Response Fields |
-|--------|------|------|----------------|-----------------|
-| POST | `/api/auth/register` | public | username, email, password, name | user_id, success |
-| POST | `/api/auth/login` | public | username, password | token, user_id |
-| GET | `/api/trips` | auth | (filter params) | list of trips |
-| GET | `/api/trips/:id` | auth | | trip details |
-| POST | `/api/trips` | auth | name, desc, sort_order | created_trip_id |
-| GET | `/api/images` | auth | (filter params) | list of images |
-| POST | `/api/images` | auth | image data / urls, refs | image_id |
-| GET | `/api/runs` | auth | (filter params) | list of runs |
-| GET | `/api/runs/:id` | auth | | run details + state |
-| POST | `/api/runs` | auth | title, route_params | run_id |
-| PATCH | `/api/runs/:id/update` | auth | status, progress, etc. | updated_run |
-| GET | `/api/discoveries` | auth | (filter params) | list of discoveries |
-| POST | `/api/discoveries` | auth | run_id, poi_id, note | success |
-| GET | `/api/choices` | auth | filter by state/run | choice details |
-| POST | `/api/choices` | auth | selection data | updated_state |
-| GET | `/api/routing` | auth | route_key / context | distance, duration, geom |
+## System & Auth
 
-## Data Mapping Notes
-- **Nested Entities**: Trip sub-entities (legs, stops, pois) are often retrieved via the main trip/run endpoints to minimize requests.
-- **Run State**: `run_choice_states` and `run_discoveries` are fetched during active sessions.
-- **Routing**: Cached results from `route_cache` are served by the routing service.
+| Method | Path               | Auth   | Request                                                        | Response                                        |
+| ------ | ------------------ | ------ | -------------------------------------------------------------- | ----------------------------------------------- |
+| GET    | `/api/health`      | public | —                                                              | `status: "ok"`, `db: "ok"`                      |
+| GET    | `/api/config`      | public | —                                                              | `env`, `appVersion` (never secrets or API keys) |
+| POST   | `/api/auth/login`  | public | `username`, `password`                                         | `token`, `user_id`, `role`                      |
+| POST   | `/api/auth/logout` | auth   | (session)                                                      | `success`                                       |
+| GET    | `/api/auth/me`     | auth   | —                                                              | `user_id`, `username`, `display_name`, `role`   |
+| POST   | `/api/users`       | parent | `username`, `display_name`, `role` (parent\|child), `password` | `user_id`                                       |
+
+No public self-registration: `POST /api/auth/register` is removed; accounts are created by
+a parent via `POST /api/users` or provisioned in `proxy` mode.
+
+## Authentication & Errors
+
+- Session/Token: `POST /api/auth/login` stores a token in `sessions` (`token` UNIQUE, `expires_at`), sets an `HttpOnly`, `SameSite=Lax` session cookie (so browser requests and `<img src>` tags authenticate automatically), and also accepts `Authorization: Bearer <token>`.
+- `AUTH_MODE`: `local` = credentials only; `proxy` = identity must come from a trusted proxy
+  (IPs in `TRUSTED_PROXY_IPS`); `both` = either source is accepted.
+- Errors are JSON: `401 {"error":"unauthorized"}`; `403 {"error":"forbidden","reason":"role|owner"}`;
+  `404 {"error":"not_found"}` (also for rows not owned by the caller);
+  `400 {"error":"invalid","field":"<name>"}` on bad payloads.
+
+## Trip Definition
+
+| Method | Path                       | Auth   | Request                              | Response                                                                                |
+| ------ | -------------------------- | ------ | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| GET    | `/api/trips`               | auth   | —                                    | list: `id`, `name`, `description`, `sort_order`, `updated_at`                           |
+| GET    | `/api/trips/:id`           | auth   | —                                    | full hydrated trip: legs→stops→choice_groups→choices, pois, image refs, time_references |
+| POST   | `/api/trips`               | parent | `name`, `description?`, `sort_order` | `trip_id`                                                                               |
+| PATCH  | `/api/trips/:id`           | parent | `name`, `description`, `sort_order`  | updated trip                                                                            |
+| DELETE | `/api/trips/:id`           | parent | —                                    | `success` (cascades to definition rows)                                                 |
+| POST   | `/api/trips/:id/duplicate` | parent | `name`?                              | new `trip_id` (deep copy incl. stops, POIs, choices)                                    |
+
+Nested definition CRUD (all `parent`; reorder = PATCH with new `sort_order`):
+| Method | Path (entity routes) | Auth | Request | Response |
+|--------|----------------------|------|---------|----------|
+| GET | `/api/trips/:id/legs`, `/legs/:legId/stops`, `/legs/:legId/pois` | parent | — | lists in `sort_order` |
+| POST / PATCH / DELETE | `/api/trips/:id/legs` (create),`/api/legs/:legId` (update/delete) | parent |`name`, `sort_order`/ — |`leg_id`/ updated leg /`success` |
+| POST | `/api/legs/:legId/stops` | parent | `name`, `lat`, `lng`, `city?`, `county?`, `state?`, `stop_type?`, `description?`, `sort_order` | `stop_id` |
+| PATCH / DELETE | `/api/stops/:stopId` | parent | fields above / — | updated stop / `success` |
+| POST | `/api/stops/:stopId/choice-groups` | parent | `name`, `prompt_text?`, `is_active` (0\|1), `sort_order` | `choice_group_id` |
+| PATCH / DELETE | `/api/choice-groups/:choiceGroupId` | parent | fields above / — | updated group / `success` |
+| POST | `/api/choice-groups/:choiceGroupId/choices` | parent | `label`, `value?`, `sort_order` | `choice_id` |
+| PATCH / DELETE | `/api/choices/:choiceId` | parent | fields above / — | updated choice / `success` |
+| POST | `/api/trips/:id/pois` | parent | `name`, `lat`, `lng`, `description?`, `category?`, `trivia?`, `unlock_radius_m?`, `leg_id?`, `sort_order` | `poi_id` |
+| PATCH / DELETE | `/api/pois/:poiId` | parent | fields above / — | updated POI / `success` |
+| GET | `/api/time-references` | auth | — | kid-time catalog: `id`, `trip_id` (null = shared), `name`, `minutes`, `icon` |
+| POST | `/api/time-references` | parent | `name`, `minutes`, `icon?`, `trip_id?` (null = shared entry) | `time_reference_id` |
+| PATCH / DELETE | `/api/time-references/:timeReferenceId` | parent | fields above / — | updated ref / `success` |
+
+Per spec-db §10: only stops hold choices — there is no POI choice-group route.
+
+## Images
+
+| Method | Path                    | Auth   | Request                                                                                                   | Response                                                |
+| ------ | ----------------------- | ------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| POST   | `/api/images`           | parent | multipart upload or `ext_url`; `stop_id` / `poi_id` / `choice_id` (exactly one, per images CHECK), `web?` | `image_id`, `width`, `height`, `content_type`           |
+| GET    | `/api/images/:id`       | auth   | —                                                                                                         | full web-resized image bytes                            |
+| GET    | `/api/images/:id/meta`  | auth   | —                                                                                                         | image JSON metadata (incl. `owner`, refs, `created_at`) |
+| GET    | `/api/images/:id/thumb` | auth   | —                                                                                                         | thumbnail bytes (or generated on first request)         |
+| DELETE | `/api/images/:id`       | parent | —                                                                                                         | `success` (owner-only)                                  |
+
+## Runs, State, Choices, Routing
+
+| Method | Path                                           | Auth   | Request                                                                                                                                                                       | Response                                                                                                                                                                                                               |
+| ------ | ---------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/trips/:id/runs`                          | parent | `title`?                                                                                                                                                                      | `run_id` — definition rows copied into `run_*` tables (snapshot); run starts `active`                                                                                                                                  |
+| GET    | `/api/runs/active`                             | auth   | —                                                                                                                                                                             | full hydrated active run: run_legs→run_stops (status, image), run_pois (status only; `trivia`/`description` when revealed+), run_choice_groups→run_choices, run_choice_states, run_discoveries, plus `time_references` |
+| PATCH  | `/api/runs/:id`                                | parent | `status` (active\|paused\|ended), `title`; mid-run edits: add/rename/reorder/skip `run_stops`/`run_legs` via `stops: [...]` (add/update/skip, `def` null = created in travel) | updated run summary                                                                                                                                                                                                    |
+| PATCH  | `/api/runs/:id/state`                          | auth   | `last_lat?`, `last_lng?`, `last_gps_at?`, `progress?`, `cur_leg?`, `cur_stop?`                                                                                                | updated state fields                                                                                                                                                                                                   |
+| POST   | `/api/runs/:id/discoveries`                    | auth   | `run_poi_id`, `discovered_at?`, `note?`, `client_mutation_id`                                                                                                                 | stored `run_discoveries` row (POI set to `discovered`)                                                                                                                                                                 |
+| POST   | `/api/runs/:id/choice-groups/:groupId/select`  | auth   | `run_choice_id`, `client_mutation_id`                                                                                                                                         | stored `run_choice_states` row (`status` → `selected`)                                                                                                                                                                 |
+| POST   | `/api/runs/:id/choice-groups/:groupId/respond` | parent | `response`                                                                                                                                                                    | `run_choice_states` row (`status` → `responded`, `responded_at`)                                                                                                                                                       |
+| POST   | `/api/runs/:id/route`                          | auth   | `lat`, `lng`; `force` (accepted only for `parent`)                                                                                                                            | `route_geom`, `route_dist_m`, `route_dur_s`, `route_ver`, `frozen` (true if run not active OR routing provider fails and previous cached route is preserved)                                                           |
+
+## Conventions & Invariants
+
+- **Ownership**: parent edits/deletes require trips.owner/images.owner; in V2 single-family mode, authenticated child sessions can read the active run, view its images, and submit run state/discoveries/choices, but can never mutate definitions.
+- **History**: all choice/discovery state lives on `run_*` tables; parent edits during a run
+  create new `run_*` rows (`def` FK NULL) and never rewrite already-saved state.
+- **Route cache**: `route_ver` increments per recompute; results served from `route_cache`
+  (`cache_key`, `dist_m`, `dur_s` in meters/seconds); `frozen` is true unless the run is `active`.
+- **Google**: `GOOGLE_ROUTES_API_KEY` and any Google request URLs are used server-side only —
+  never returned by `/api/config` or embedded in client files.
