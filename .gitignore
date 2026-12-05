@@ -145,7 +145,8 @@ vite.config.ts.timestamp-*
 
 .venv/
 repomix-output.xml
-config.js
+/config.js
 real-trip.json
+/src/config.js
 
 .wrangler/

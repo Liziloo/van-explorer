@@ -1,0 +1,65 @@
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+
+const AUTH_MODES = ['local', 'proxy', 'both'];
+
+function envString(name, fallback) {
+  const value = process.env[name];
+  return value === undefined || value === '' ? fallback : value;
+}
+
+function envPort(name, fallback) {
+  const parsed = Number.parseInt(envString(name, String(fallback)), 10);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) return fallback;
+  return parsed;
+}
+
+function parseTrustedProxyIps(raw) {
+  return raw
+    .split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean);
+}
+
+const rawAuthMode = envString('AUTH_MODE', 'local').toLowerCase();
+const authMode = AUTH_MODES.includes(rawAuthMode) ? rawAuthMode : 'local';
+
+/**
+ * Server configuration, loaded from environment variables with the safe
+ * defaults from docs/spec-api.md ("Environment Variables").
+ *
+ * Note: `GOOGLE_ROUTES_API_KEY` is server-side only and must never be
+ * returned to the client (e.g. via /api/config) or embedded in client files.
+ */
+const config = {
+  env: envString('NODE_ENV', 'development'),
+  isProduction: envString('NODE_ENV', 'development') === 'production',
+  port: envPort('PORT', 3000),
+
+  // Resolved relative to the project root so the server behaves the same
+  // no matter where it is launched from.
+  dbPath: path.resolve(rootDir, envString('DB_PATH', './data/app.db')),
+  uploadDir: path.resolve(rootDir, envString('UPLOAD_DIR', './data/uploads')),
+
+  // If SESSION_SECRET is unset, generate a random one for this process.
+  // (Sessions signed before a restart will be invalid — expected behaviour.)
+  sessionSecret:
+    envString('SESSION_SECRET', '') ||
+    crypto.randomBytes(32).toString('hex'),
+
+  authMode,
+  trustedProxyIps: parseTrustedProxyIps(envString('TRUSTED_PROXY_IPS', '127.0.0.1')),
+
+  // Server-side only; never expose via /api/config or any client bundle.
+  googleRoutesApiKey: process.env.GOOGLE_ROUTES_API_KEY || '',
+};
+
+export default config;
+export { config };

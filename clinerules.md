@@ -1,5 +1,0 @@
-- Never put Google API keys or routing URLs in client-side src/ files.
-- Keep client code in framework-free Vanilla ES6+ JS / HTML / CSS / Leaflet.
-- Enforce parent vs child authorization server-side on every mutation endpoint.
-- Do not modify files outside the scope explicitly requested in the prompt.
-- Always run the relevant Jest tests after edits.
