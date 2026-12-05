@@ -3,4 +3,4 @@
 - Never put Google API keys or direct Google routing URLs in client files.
 - Enforce parent vs child authorization server-side.
 - Only modify files explicitly named in the task.
-- Run relevant Jest tests after code edits.
+- Run relevant node --test tests (npm test) after code edits.
