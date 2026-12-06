@@ -39,8 +39,10 @@ export class ApiError extends Error {
 /**
  * Build the Express app (kept separate from index.js so tests can import
  * the app without binding a port).
+ *
+ * @param {{ db?: import('better-sqlite3').Database }} [options]
  */
-export function createApp() {
+export function createApp({ db } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -61,7 +63,15 @@ export function createApp() {
 
   // GET /api/health — public; spec response: { status: "ok", db: "ok" }
   app.get('/api/health', (req, res) => {
-    res.status(200).json({ status: 'ok', db: 'ok' });
+    if (!db) {
+      return res.status(503).json({ status: 'error', db: 'unavailable' });
+    }
+    try {
+      db.prepare('SELECT 1').get();
+      res.status(200).json({ status: 'ok', db: 'ok' });
+    } catch (err) {
+      res.status(503).json({ status: 'error', db: 'unavailable' });
+    }
   });
 
   // 404 for anything unknown — JSON, per spec.

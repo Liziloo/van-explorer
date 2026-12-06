@@ -1,7 +1,12 @@
 import { createApp } from './app.js';
 import { config } from './config.js';
+import { openDb } from './db/connection.js';
+import { migrate } from './db/migrate.js';
 
-const app = createApp();
+const db = openDb();
+migrate(db);
+
+const app = createApp({ db });
 
 const server = app.listen(config.port, () => {
   console.log(
@@ -20,9 +25,15 @@ server.on('error', (err) => {
 
 function shutdown(signal) {
   console.log(`[van-explorer] ${signal} received, shutting down`);
-  server.close(() => process.exit(0));
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
   // Force-exit if connections refuse to drain.
-  setTimeout(() => process.exit(1), 10_000).unref();
+  setTimeout(() => {
+    db.close();
+    process.exit(1);
+  }, 10_000).unref();
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));
