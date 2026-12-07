@@ -11,6 +11,7 @@
     "test": "node --test tests/data_loader.test.js tests/server/*.test.js",
     "test:server": "node --test tests/server/*.test.js",
     "dev:server": "node --watch server/index.js",
+    "create-user": "node server/scripts/create_user.js",
     "start": "node server/index.js"
   },
   "keywords": [],
