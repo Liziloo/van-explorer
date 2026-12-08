@@ -1,7 +1,13 @@
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { createRequire } from 'module';
 import { config } from './config.js';
+import { createAuthMiddleware } from './middleware/auth.js';
+import { createAuthRouter } from './routes/auth_routes.js';
+
+const require_ = createRequire(import.meta.url);
+const appVersion = require_('../package.json').version;
 
 /**
  * Typed API error matching the JSON error shapes from docs/spec-api.md:
@@ -73,6 +79,18 @@ export function createApp({ db } = {}) {
       res.status(503).json({ status: 'error', db: 'unavailable' });
     }
   });
+
+  // GET /api/config — public; returns environment and app version
+  app.get('/api/config', (req, res) => {
+    res.status(200).json({ env: config.env, appVersion });
+  });
+
+  // --------------------------------------------------------- auth (db required)
+  if (db) {
+    const { authenticateRequest } = createAuthMiddleware(db);
+    app.use(authenticateRequest);
+    app.use(createAuthRouter(db));
+  }
 
   // 404 for anything unknown — JSON, per spec.
   app.use((req, res) => {
