@@ -150,3 +150,5 @@ real-trip.json
 /src/config.js
 
 .wrangler/
+
+.devcontainer/
