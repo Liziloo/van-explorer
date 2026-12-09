@@ -7,6 +7,7 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { createAuthRouter } from './routes/auth_routes.js';
 import { createImageRouter } from './routes/image_routes.js';
 import { createImageService } from './services/image_service.js';
+import { createTripRouter } from './routes/trip_routes.js';
 
 const require_ = createRequire(import.meta.url);
 const appVersion = require_('../package.json').version;
@@ -93,6 +94,7 @@ export function createApp({ db, uploadDir } = {}) {
     app.use(authenticateRequest);
     app.use(createAuthRouter(db));
     app.use(createImageRouter(db, { uploadDir }));
+    app.use(createTripRouter(db));
   }
 
   // 404 for anything unknown — JSON, per spec.
