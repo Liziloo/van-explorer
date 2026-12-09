@@ -5,6 +5,8 @@ import { createRequire } from 'module';
 import { config } from './config.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createAuthRouter } from './routes/auth_routes.js';
+import { createImageRouter } from './routes/image_routes.js';
+import { createImageService } from './services/image_service.js';
 
 const require_ = createRequire(import.meta.url);
 const appVersion = require_('../package.json').version;
@@ -46,9 +48,9 @@ export class ApiError extends Error {
  * Build the Express app (kept separate from index.js so tests can import
  * the app without binding a port).
  *
- * @param {{ db?: import('better-sqlite3').Database }} [options]
+ * @param {{ db?: import('better-sqlite3').Database, uploadDir?: string }} [options]
  */
-export function createApp({ db } = {}) {
+export function createApp({ db, uploadDir } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -90,6 +92,7 @@ export function createApp({ db } = {}) {
     const { authenticateRequest } = createAuthMiddleware(db);
     app.use(authenticateRequest);
     app.use(createAuthRouter(db));
+    app.use(createImageRouter(db, { uploadDir }));
   }
 
   // 404 for anything unknown — JSON, per spec.
