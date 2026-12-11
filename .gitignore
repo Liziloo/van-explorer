@@ -152,3 +152,6 @@ real-trip.json
 .wrangler/
 
 .devcontainer/
+
+data/*.db*
+data/uploads/
