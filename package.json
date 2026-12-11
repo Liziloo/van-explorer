@@ -12,6 +12,7 @@
     "test:server": "node --test tests/server/*.test.js",
     "dev:server": "node --watch server/index.js",
     "create-user": "node server/scripts/create_user.js",
+    "import:v1": "node server/scripts/import_v1_trip.js",
     "start": "node server/index.js"
   },
   "keywords": [],
