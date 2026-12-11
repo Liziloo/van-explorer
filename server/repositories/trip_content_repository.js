@@ -191,7 +191,7 @@ export function getHydratedTrip(db, tripId) {
 
   const images = [];
   if (allStopIds.length || allPoiIds.length || allChoiceIds.length) {
-    const params = [...allStopIds, ...allStopIds, ...allStopIds, ...allPoiIds, ...allPoiIds, ...allPoiIds, ...allChoiceIds, ...allChoiceIds, ...allChoiceIds];
+    const params = [...allStopIds, ...allPoiIds, ...allChoiceIds];
     const ph = (n) => Array(n).fill('?').join(',');
     const rows = db.prepare(
       `SELECT id, stop_id, poi_id, choice_id, ext_url, content_type, width, height
