@@ -191,6 +191,9 @@ export function renderRoleBar(container, user, options = {}) {
 
     container.innerHTML = '';
     container.classList.add('role-bar');
+    // Clear any variant modifier left over from a previous render so the bar
+    // doesn't accumulate both parent and child styling after a role switch.
+    container.classList.remove('role-bar--parent', 'role-bar--child');
     if (isParent) {
         container.classList.add('role-bar--parent');
     } else {

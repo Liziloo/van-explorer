@@ -20,6 +20,23 @@
     --pe-font: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
+/* Respect the HTML `hidden` attribute regardless of later `display` rules, so
+   the child map never flashes before auth state is applied. */
+[hidden] {
+    display: none !important;
+}
+
+/* Child View container.  `display:flex` (column) is required for the inner map
+   to size correctly; it only takes effect once the bootstrap removes the
+   `hidden` attribute. */
+#child-app {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+}
+
 /* ================================================================ auth overlay */
 #auth-overlay,
 .auth-overlay {
@@ -224,7 +241,9 @@
 
 /* ================================================================ parent-app workspace */
 .parent-app {
-    min-height: calc(100vh - 44px);
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding: 20px;
     background: var(--pe-bg);
     font-family: var(--pe-font);

@@ -20,9 +20,8 @@
  * rebuilding DOM, so the child app (initialized once, see main.js) and the
  * future parent trip list survive role switches.
  */
-import { fetchJSON } from './services/api_client.js';
-import { renderLoginView, renderRoleBar } from './auth/auth_ui.js';
-import { startChildApp } from './main.js';
+import { apiGet } from './services/api_client.js';
+import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -46,6 +45,7 @@ function byId(id) {
 function setVisible(id, visible) {
     const el = byId(id);
     if (el) {
+        el.hidden = !visible;
         el.style.display = visible ? '' : 'none';
     }
 }
@@ -65,7 +65,10 @@ function hideAppViews() {
  */
 function hideLogin() {
     const overlay = byId('auth-overlay');
-    if (overlay) overlay.style.display = 'none';
+    if (overlay) {
+        overlay.hidden = true;
+        overlay.style.display = 'none';
+    }
 }
 
 /**
@@ -73,7 +76,10 @@ function hideLogin() {
  */
 function showLogin() {
     const overlay = byId('auth-overlay');
-    if (overlay) overlay.style.display = '';
+    if (overlay) {
+        overlay.hidden = false;
+        overlay.style.display = '';
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -81,12 +87,18 @@ function showLogin() {
 // ---------------------------------------------------------------------------
 
 /**
- * Enter the Child View.  startChildApp() is guarded (see main.js) so calling
- * this multiple times is safe — the map and listeners are created only once.
+ * Enter the Child View.  main.js is imported dynamically (see below) so that
+ * Login and Parent Manager never pull in the child map modules at startup —
+ * they only load once the user actually enters the Child View.
+ * startChildApp() is guarded (see main.js) so calling this multiple times is
+ * safe — the map and listeners are created only once.
  */
 async function enterChildView() {
     setVisible('child-app', true);
     setVisible('parent-app', false);
+    // Lazy-load the child app so the child map stack is not a startup
+    // dependency of the login/parent flow.
+    const { startChildApp } = await import('./main.js');
     await startChildApp();
 }
 
@@ -110,25 +122,50 @@ function showLoginScreen() {
  * accordingly.  For a parent, the bar's "Child View" button swaps to the child
  * app; for a child the bar is just a label + logout.
  *
- * @param {'parent'|'child'} role
+ * @param {{ user_id: number, role: 'parent'|'child' }} user
  */
-function showRoleBarFor(role) {
-    const isParent = role === 'parent';
+function showRoleBarFor(user) {
+    const isParent = user && user.role === 'parent';
     const bar = byId('role-bar');
     if (bar) {
-        bar.style.display = '';
-        renderRoleBar(bar, {
-            isParent,
-            onChildViewClick: async () => {
-                // Clean switch: keep the role bar visible (it still shows the
-                // child role bar with Logout afterwards), hide the parent
-                // workspace, and bring up the child app.
-                setVisible('parent-app', false);
-                await enterChildView();
-            }
+        bar.hidden = false;
+
+        // Re-render the bar so the active button highlight tracks the current
+        // mode after a switch.
+        const paintBar = (mode) => renderRoleBar(bar, user, {
+            activeMode: mode,
+            onSwitchMode: (next) => {
+                if (next === 'child') {
+                    setVisible('parent-app', false);
+                    enterChildView();
+                } else {
+                    setVisible('child-app', false);
+                    setVisible('parent-app', true);
+                }
+                paintBar(next);
+            },
+            onLogout: handleLogout,
         });
+
+        paintBar(isParent ? 'parent' : 'child');
     }
     setVisible('parent-app', isParent);
+}
+
+/**
+ * Logout from either role bar: POST /api/auth/logout (best-effort), then
+ * return to the login screen.
+ */
+async function handleLogout() {
+    await requestLogout();
+    hideAppViews();
+    showLogin();
+    const overlay = byId('auth-overlay');
+    if (overlay) {
+        renderLoginView(overlay, async () => {
+            await bootstrap();
+        });
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +181,7 @@ function showRoleBarFor(role) {
 export async function bootstrap() {
     let me;
     try {
-        me = await fetchJSON('/api/auth/me');
+        me = await apiGet('/api/auth/me');
     } catch (e) {
         // 401 (expected when logged out) or any other failure: show the login
         // screen rather than a blank page — the user can retry by reloading.
@@ -157,12 +194,12 @@ export async function bootstrap() {
     hideLogin();
 
     if (me && me.role === 'parent') {
-        showRoleBarFor('parent');
+        showRoleBarFor(me);
         return 'parent';
     }
 
     // Default (and explicit 'child') → Child View.
-    showRoleBarFor('child');
+    showRoleBarFor(me);
     await enterChildView();
     return 'child';
 }
@@ -178,4 +215,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-export { hideLogin, showLogin, showLoginScreen, enterChildView, showRoleBarFor };
+export { hideLogin, showLogin, showLoginScreen, enterChildView, showRoleBarFor, handleLogout };
