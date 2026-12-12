@@ -1,0 +1,78 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { openDb } from '../../server/db/connection.js';
+import { migrate } from '../../server/db/migrate.js';
+import { createApp } from '../../server/app.js';
+
+/**
+ * Static front-end serving: the app should serve the vanilla front end
+ * (index.html, src/, styles/, service-worker.js) and nothing from the
+ * server internals (server/, data/, .env, package.json).
+ *
+ * Each test file gets its own :memory: database, closed at the end.
+ */
+let db;
+let app;
+
+before(() => {
+  db = openDb(':memory:');
+  migrate(db);
+  app = createApp({ db });
+});
+
+after(() => {
+  db.close();
+});
+
+describe('static front end', () => {
+  it('GET / returns 200 with the index.html markup', async () => {
+    const res = await request(app).get('/');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.match(res.text, /<title>Van Explorer<\/title>/);
+    assert.match(res.text, /src="src\/main\.js"/);
+    assert.match(res.text, /href="styles\/main\.css"/);
+  });
+
+  it('GET /styles/main.css returns 200', async () => {
+    const res = await request(app).get('/styles/main.css');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/css/);
+    assert.ok(res.text.length > 0, 'expected a non-empty stylesheet body');
+  });
+
+  it('GET /src/main.js returns 200', async () => {
+    const res = await request(app).get('/src/main.js');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /javascript/);
+  });
+
+  it('GET /service-worker.js returns 200', async () => {
+    const res = await request(app).get('/service-worker.js');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /javascript/);
+  });
+
+  it('GET /server/config.js returns 404 (server internals are not exposed)', async () => {
+    const res = await request(app).get('/server/config.js');
+    assert.equal(res.status, 404);
+    assert.deepEqual(res.body, { error: 'not_found' });
+  });
+
+  it('GET /data/sample-trip.json returns 404 (data directory is not exposed)', async () => {
+    const res = await request(app).get('/data/sample-trip.json');
+    assert.equal(res.status, 404);
+    assert.deepEqual(res.body, { error: 'not_found' });
+  });
+
+  it('GET /.env returns 404 (dotfiles are not exposed)', async () => {
+    const res = await request(app).get('/.env');
+    assert.equal(res.status, 404);
+  });
+
+  it('GET /package.json returns 404 (package.json is not exposed)', async () => {
+    const res = await request(app).get('/package.json');
+    assert.equal(res.status, 404);
+  });
+});

@@ -1,6 +1,8 @@
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'module';
 import { config } from './config.js';
 import { createAuthMiddleware } from './middleware/auth.js';
@@ -64,7 +66,31 @@ export function createApp({ db, uploadDir } = {}) {
   }
 
   // Security + parsing middleware (JSON bodies, urlencoded forms, cookies).
-  app.use(helmet());
+  // CSP is tuned so the vanilla front end works: 'self' scripts plus the CDN
+  // hosts index.html pulls Leaflet and Polyline from, inline + CDN styles,
+  // local/data/blob/external images (map tiles, favicons, POI photos), and
+  // same-origin fetches.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          'default-src': ["'self'"],
+          'script-src': ["'self'", 'https://unpkg.com', 'https://cdn.jsdelivr.net'],
+          'style-src': ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
+          'img-src': [
+            "'self'",
+            'data:',
+            'blob:',
+            'https://*.tile.openstreetmap.org',
+            'https://unpkg.com',
+            'https:',
+          ],
+          'connect-src': ["'self'"],
+        },
+      },
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser(config.sessionSecret));
@@ -98,6 +124,19 @@ export function createApp({ db, uploadDir } = {}) {
     app.use(createTripRouter(db));
     app.use(createTripContentRouter(db));
   }
+
+  // ------------------------------------------------------------- static front end
+  // Mounted before the 404 handler and served explicitly (no express.static at
+  // the project root) so only front-end files are exposed: index.html, src/,
+  // styles/, and service-worker.js. server/, data/, .env, and package.json are
+  // never served.
+  const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  app.get('/', (req, res) => res.sendFile(path.join(projectRoot, 'index.html')));
+  app.use('/src', express.static(path.join(projectRoot, 'src'), { index: false }));
+  app.use('/styles', express.static(path.join(projectRoot, 'styles'), { index: false }));
+  app.get('/service-worker.js', (req, res) =>
+    res.sendFile(path.join(projectRoot, 'service-worker.js')),
+  );
 
   // 404 for anything unknown — JSON, per spec.
   app.use((req, res) => {
