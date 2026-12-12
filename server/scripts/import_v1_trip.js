@@ -271,7 +271,7 @@ function buildChoiceGroupsAndChoices(stops) {
       if (!rawGroup || typeof rawGroup !== 'object') {
         throw new Error(`stops[${stopIndex}].choiceGroups[${groupIndex}] must be an object`);
       }
-      const name = rawGroup?.name ?? rawGroup?.label ?? `Choice Group ${groupIndex + 1}`;
+      const name = rawGroup?.title ?? rawGroup?.name ?? rawGroup?.label ?? `Choice Group ${groupIndex + 1}`;
       if (!isNonEmptyString(name)) {
         throw new Error(`stops[${stopIndex}].choiceGroups[${groupIndex}] must have a non-empty name/label`);
       }
@@ -283,6 +283,7 @@ function buildChoiceGroupsAndChoices(stops) {
       };
       if (rawGroup.prompt_text != null) group.prompt_text = rawGroup.prompt_text;
 
+      const globalGroupIndex = groups.length;
       groups.push({
         stopIndex,
         ...validateChoiceGroupInput(group),
@@ -303,7 +304,7 @@ function buildChoiceGroupsAndChoices(stops) {
         }
         choices.push({
           stopIndex,
-          groupIndex,
+          groupIndex: globalGroupIndex,
           ...validateChoiceInput({
             label: label.trim(),
             value: (rawChoice.value ?? '').toString(),
@@ -349,10 +350,27 @@ function buildTimeReferences(tripData, timeMetrics) {
 
   // 2) Optional time-metrics. Supports either:
   //    - a map of key → minutes (from the --time-metrics CLI flag), or
-  //    - an array of { label, durationInMinutes } entries.
+  //    - an array of { label, durationInMinutes } entries, or
+  //    - an object with a `metrics` array of { label, durationInMinutes } entries.
   //    Skip names that were already produced above so tripData definitions
   //    take precedence.
-  if (Array.isArray(timeMetrics)) {
+  if (Array.isArray(timeMetrics?.metrics)) {
+    for (const entry of timeMetrics.metrics) {
+      if (!entry || typeof entry !== 'object') continue;
+      const minutes = Number(entry.durationInMinutes);
+      if (!Number.isFinite(minutes) || minutes <= 0) continue;
+      const label = (entry.label ?? '').trim();
+      if (!isNonEmptyString(label)) continue;
+      if (references.some((ref) => ref.name === label)) continue;
+      references.push(
+        validateTimeRefInput({
+          name: label,
+          minutes: Math.max(1, Math.round(minutes)),
+          icon: 'clock',
+        })
+      );
+    }
+  } else if (Array.isArray(timeMetrics)) {
     for (const entry of timeMetrics) {
       if (!entry || typeof entry !== 'object') continue;
       const minutes = Number(entry.durationInMinutes);
