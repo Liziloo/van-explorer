@@ -27,6 +27,8 @@
  */
 
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { openDb } from '../db/connection.js';
 import { migrate } from '../db/migrate.js';
 import { findUserByUsername } from '../repositories/user_repository.js';
@@ -94,6 +96,7 @@ function parseTimeMetrics(raw) {
 function buildTripName(tripData) {
   const name =
     tripData?.name ??
+    tripData?.trip?.name ??
     tripData?.title ??
     tripData?.label ??
     'Imported Trip';
@@ -108,7 +111,11 @@ function buildDescription(tripData) {
 }
 
 function buildLegs(tripData) {
-  const rawLegs = Array.isArray(tripData?.legs) ? tripData.legs : [];
+  const rawLegs = Array.isArray(tripData?.legs)
+    ? tripData.legs
+    : Array.isArray(tripData?.trip?.legs)
+      ? tripData.trip.legs
+      : [];
   if (rawLegs.length === 0) {
     throw new Error('tripData.legs must be a non-empty array');
   }
@@ -118,20 +125,28 @@ function buildLegs(tripData) {
     if (!isNonEmptyString(name)) {
       throw new Error(`legs[${index}] must have a non-empty name/label`);
     }
-    return validateLegInput({
+    const validated = validateLegInput({
       name: name.trim(),
       sort_order: index,
     });
+    if (rawLeg?.endStopId != null) validated.endStopId = rawLeg.endStopId;
+    if (Array.isArray(rawLeg?.poiIds)) validated.poiIds = rawLeg.poiIds.slice();
+    return validated;
   });
 }
 
 function buildStops(tripData) {
-  const rawStops = Array.isArray(tripData?.stops) ? tripData.stops : [];
+  const rawStops = Array.isArray(tripData?.stops)
+    ? tripData.stops
+    : Array.isArray(tripData?.trip?.stops)
+      ? tripData.trip.stops
+      : [];
   if (rawStops.length === 0) {
     throw new Error('tripData.stops must be a non-empty array');
   }
 
   const stops = [];
+  const rawStopIds = rawStops.map((rawStop) => rawStop?.id ?? null);
   rawStops.forEach((rawStop, index) => {
     if (!rawStop || typeof rawStop !== 'object') {
       throw new Error(`stops[${index}] must be an object`);
@@ -141,8 +156,8 @@ function buildStops(tripData) {
       throw new Error(`stops[${index}] must have a non-empty name/label`);
     }
 
-    const lat = Number(rawStop?.lat ?? rawStop?.latitude);
-    const lng = Number(rawStop?.lng ?? rawStop?.longitude);
+    const lat = Number(rawStop?.lat ?? rawStop?.latitude ?? rawStop?.location?.latitude);
+    const lng = Number(rawStop?.lng ?? rawStop?.longitude ?? rawStop?.location?.longitude);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
       throw new Error(`stops[${index}] must have a valid lat/latitude in [-90, 90]`);
     }
@@ -164,7 +179,10 @@ function buildStops(tripData) {
       stop.stop_type = rawStop.stop_type ?? rawStop.type;
     }
 
-    stops.push(validateStopInput(stop));
+    const validated = validateStopInput(stop);
+    if (rawStopIds[index] != null) validated.endStopId = rawStopIds[index];
+    if (Array.isArray(rawStop?.choiceGroups)) validated.choiceGroups = rawStop.choiceGroups;
+    stops.push(validated);
   });
 
   return stops;
@@ -183,8 +201,8 @@ function buildPois(tripData, legs) {
       throw new Error(`pois[${index}] must have a non-empty name/label`);
     }
 
-    const lat = Number(rawPoi?.lat ?? rawPoi?.latitude);
-    const lng = Number(rawPoi?.lng ?? rawPoi?.longitude);
+    const lat = Number(rawPoi?.lat ?? rawPoi?.latitude ?? rawPoi?.location?.latitude);
+    const lng = Number(rawPoi?.lng ?? rawPoi?.longitude ?? rawPoi?.location?.longitude);
     if (!Number.isFinite(lat)) {
       throw new Error(`pois[${index}] must have a valid lat/latitude`);
     }
@@ -204,6 +222,22 @@ function buildPois(tripData, legs) {
         throw new Error(`pois[${index}].legId=${rawPoi.legId} does not match a leg index`);
       }
       legIndex = legIndexFromId;
+    } else if (rawPoi.id != null) {
+      // v1 shape: each leg carries a poiIds membership list (e.g.
+      // trip.legs[0].poiIds = ["poi-001", ...]) — link to the first leg
+      // whose poiIds contains this POI's id.
+      const rawLegs = Array.isArray(tripData?.legs)
+        ? tripData.legs
+        : Array.isArray(tripData?.trip?.legs)
+          ? tripData.trip.legs
+          : [];
+      const membershipIndex = rawLegs.findIndex(
+        (rawLeg) =>
+          rawLeg &&
+          Array.isArray(rawLeg.poiIds) &&
+          rawLeg.poiIds.includes(rawPoi.id)
+      );
+      if (membershipIndex !== -1) legIndex = membershipIndex;
     } else if (typeof rawPoi.leg === 'string' || typeof rawPoi.leg === 'number') {
       const matchedLegIndex = legs.findIndex((leg) => leg.name === rawPoi.leg);
       if (matchedLegIndex !== -1) legIndex = matchedLegIndex;
@@ -283,19 +317,69 @@ function buildChoiceGroupsAndChoices(stops) {
   return { groups, choices };
 }
 
-function buildTimeReferences(timeMetrics) {
+function buildTimeReferences(tripData, timeMetrics) {
   const references = [];
-  if (!timeMetrics || typeof timeMetrics !== 'object') return references;
 
-  for (const [key, minutes] of Object.entries(timeMetrics)) {
-    const name = key.replace(/_/g, ' ');
+  // 1) Time references defined directly on the trip payload: each entry is
+  //    { id?, name, durationSeconds } → minutes via
+  //    Math.max(1, Math.round(durationSeconds / 60)).
+  const rawRefs = Array.isArray(tripData?.timeReferences)
+    ? tripData.timeReferences
+    : [];
+  for (const rawRef of rawRefs) {
+    if (!rawRef || typeof rawRef !== 'object') {
+      throw new Error('tripData.timeReferences entries must be objects');
+    }
+    const durationSeconds = Number(rawRef.durationSeconds);
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+      throw new Error('tripData.timeReferences entries must have a positive durationSeconds');
+    }
+    const name = (rawRef.name ?? rawRef.id ?? '').trim();
+    if (!isNonEmptyString(name)) {
+      throw new Error('tripData.timeReferences entries must have a non-empty name');
+    }
     references.push(
       validateTimeRefInput({
-        name: isNonEmptyString(name) ? name.trim() : 'time reference',
-        minutes,
+        name,
+        minutes: Math.max(1, Math.round(durationSeconds / 60)),
         icon: 'clock',
       })
     );
+  }
+
+  // 2) Optional time-metrics. Supports either:
+  //    - a map of key → minutes (from the --time-metrics CLI flag), or
+  //    - an array of { label, durationInMinutes } entries.
+  //    Skip names that were already produced above so tripData definitions
+  //    take precedence.
+  if (Array.isArray(timeMetrics)) {
+    for (const entry of timeMetrics) {
+      if (!entry || typeof entry !== 'object') continue;
+      const minutes = Number(entry.durationInMinutes);
+      if (!Number.isFinite(minutes) || minutes <= 0) continue;
+      const label = (entry.label ?? '').trim();
+      if (!isNonEmptyString(label)) continue;
+      if (references.some((ref) => ref.name === label)) continue;
+      references.push(
+        validateTimeRefInput({
+          name: label,
+          minutes: Math.max(1, Math.round(minutes)),
+          icon: 'clock',
+        })
+      );
+    }
+  } else if (timeMetrics && typeof timeMetrics === 'object') {
+    for (const [key, minutes] of Object.entries(timeMetrics)) {
+      if (references.some((ref) => ref.name === key)) continue;
+      const name = key.replace(/_/g, ' ');
+      references.push(
+        validateTimeRefInput({
+          name: isNonEmptyString(name) ? name.trim() : 'time reference',
+          minutes,
+          icon: 'clock',
+        })
+      );
+    }
   }
 
   return references;
@@ -327,7 +411,7 @@ export function importV1Trip(db, { tripData, timeMetrics = undefined, ownerId })
   const stops = buildStops(tripData);
   const pois = buildPois(tripData, legs);
   const { groups, choices } = buildChoiceGroupsAndChoices(stops);
-  const timeReferences = buildTimeReferences(timeMetrics);
+  const timeReferences = buildTimeReferences(tripData, timeMetrics);
 
   const now = new Date().toISOString();
 
@@ -345,10 +429,19 @@ export function importV1Trip(db, { tripData, timeMetrics = undefined, ownerId })
         .run(tripId, leg.name, leg.sort_order).lastInsertRowid
     );
 
-    // `start` stop is always placed on leg 0 with sort_order 0.
+    // `start` stop is always placed on leg 0 with sort_order 0. Each
+    // subsequent stop i is placed on the last leg whose endStopId it
+    // matches (when the raw leg data carries endStopId), otherwise on leg
+    // i-1 clamped to the last leg so legId is never undefined even when
+    // there are more stops than legs.
     const stopIds = stops.map((stop, index) => {
-      const legId = legIds[index === 0 ? 0 : index];
-      const sortOrder = index === 0 ? 0 : index;
+      let legIndex = index === 0 ? 0 : Math.min(index - 1, legIds.length - 1);
+      if (index !== 0 && stop.endStopId != null) {
+        const matched = legs.findIndex((leg) => leg.endStopId === stop.endStopId);
+        if (matched !== -1) legIndex = matched;
+      }
+      const legId = legIds[legIndex];
+      const sortOrder = index;
       return db
         .prepare(
           `INSERT INTO stops (leg_id, name, lat, lng, city, county, state, stop_type, description, sort_order)
@@ -368,15 +461,28 @@ export function importV1Trip(db, { tripData, timeMetrics = undefined, ownerId })
         ).lastInsertRowid;
     });
 
-    const poiIds = pois.map((poi) =>
-      db
+    const poiIds = pois.map((poi) => {
+      let legId = null;
+      if (poi.leg_id != null) {
+        legId = legIds[poi.leg_id] ?? null;
+      } else {
+        const rawPoi = Array.isArray(tripData?.pois) ? tripData.pois[poi.sort_order] : undefined;
+        const poiId = rawPoi?.id ?? rawPoi?.poiId;
+        if (isNonEmptyString(poiId)) {
+          const owningLegIndex = legs.findIndex((leg) =>
+            Array.isArray(leg.poiIds) ? leg.poiIds.includes(poiId) : false
+          );
+          if (owningLegIndex !== -1) legId = legIds[owningLegIndex];
+        }
+      }
+      return db
         .prepare(
           `INSERT INTO pois (trip_id, leg_id, name, lat, lng, description, category, trivia, unlock_radius_m, sort_order)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           tripId,
-          poi.leg_id != null ? legIds[poi.leg_id] : null,
+          legId,
           poi.name,
           poi.lat,
           poi.lng,
@@ -385,8 +491,8 @@ export function importV1Trip(db, { tripData, timeMetrics = undefined, ownerId })
           poi.trivia ?? null,
           poi.unlock_radius_m,
           poi.sort_order
-        ).lastInsertRowid
-    );
+        ).lastInsertRowid;
+    });
 
     const groupIds = groups.map((group) =>
       db
@@ -522,5 +628,13 @@ function main() {
   }
 }
 
-main();
+/** True when this file is the entry point (node server/scripts/import_v1_trip.js). */
+function isCliMain() {
+  const entry = process.argv[1];
+  return Boolean(entry) && fileURLToPath(import.meta.url) === path.resolve(entry);
+}
+
+if (isCliMain()) {
+  main();
+}
 
