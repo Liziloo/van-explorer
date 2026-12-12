@@ -52,41 +52,41 @@
 
 # Phase 1 — Server and Database Foundation
 
-- [ ] Create server application
-- [ ] Establish server development command
-- [ ] Establish database connection
-- [ ] Establish database migrations/schema management
-- [ ] Establish configuration/environment handling
-- [ ] Establish health endpoint
-- [ ] Establish API error handling
-- [ ] Establish basic request validation
-- [ ] Establish persistent storage location
-- [ ] Verify server starts locally
-- [ ] Verify database operations
-- [ ] Write initial server tests
+- [x] Create server application
+- [x] Establish server development command
+- [x] Establish database connection
+- [x] Establish database migrations/schema management
+- [x] Establish configuration/environment handling
+- [x] Establish health endpoint
+- [x] Establish API error handling
+- [x] Establish basic request validation
+- [x] Establish persistent storage location
+- [x] Verify server starts locally
+- [x] Verify database operations
+- [x] Write initial server tests
 
 ## Milestone 1
 
-- [ ] Van Explorer has a working server/database foundation
+- [x] Van Explorer has a working server/database foundation
 
 ---
 
 # Phase 2 — Authentication and Permissions
 
-- [ ] Establish authentication mechanism
-- [ ] Establish parent role
-- [ ] Establish child role
-- [ ] Establish authenticated session handling
-- [ ] Enforce parent-only mutations server-side
-- [ ] Enforce child permissions server-side
-- [ ] Establish trip ownership/access
-- [ ] Test parent access
-- [ ] Test child access
-- [ ] Test unauthorized mutations
+- [x] Establish authentication mechanism
+- [x] Establish parent role
+- [x] Establish child role
+- [x] Establish authenticated session handling
+- [x] Enforce parent-only mutations server-side
+- [x] Enforce child permissions server-side
+- [x] Establish trip ownership/access
+- [x] Test parent access
+- [x] Test child access
+- [x] Test unauthorized mutations
 
 ## Milestone 2
 
-- [ ] Parent and child accounts can securely use the application
+- [x] Parent and child accounts can securely use the application
 
 ---
 
@@ -94,36 +94,36 @@
 
 ## Trip definition
 
-- [ ] Implement Trip persistence
-- [ ] Implement Leg persistence
-- [ ] Implement Stop persistence
-- [ ] Implement POI persistence
-- [ ] Implement ChoiceGroup persistence
-- [ ] Implement Choice persistence
-- [ ] Implement TimeReference persistence
-- [ ] Implement imagery references
-- [ ] Implement trip ownership
+- [x] Implement Trip persistence
+- [x] Implement Leg persistence
+- [x] Implement Stop persistence
+- [x] Implement POI persistence
+- [x] Implement ChoiceGroup persistence
+- [x] Implement Choice persistence
+- [x] Implement TimeReference persistence
+- [x] Implement imagery references
+- [x] Implement trip ownership
 
 ## Data validation
 
-- [ ] Validate required fields
-- [ ] Validate relationships
-- [ ] Validate coordinates
-- [ ] Validate ordered legs
-- [ ] Validate stop references
-- [ ] Validate POI references
-- [ ] Validate choice groups
-- [ ] Handle missing optional content
+- [x] Validate required fields
+- [x] Validate relationships
+- [x] Validate coordinates
+- [x] Validate ordered legs
+- [x] Validate stop references
+- [x] Validate POI references
+- [x] Validate choice groups
+- [x] Handle missing optional content
 
 ## Compatibility
 
-- [ ] Define migration path from current JSON trip data
-- [ ] Import existing real-trip data
-- [ ] Verify imported trip against v1 data
+- [x] Define migration path from current JSON trip data
+- [x] Import existing real-trip data
+- [x] Verify imported trip against v1 data
 
 ## Milestone 3
 
-- [ ] A complete trip can be stored and retrieved from the database
+- [x] A complete trip can be stored and retrieved from the database
 
 ---
 
