@@ -31,7 +31,7 @@ describe('static front end', () => {
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /text\/html/);
     assert.match(res.text, /<title>Van Explorer<\/title>/);
-    assert.match(res.text, /src="src\/main\.js"/);
+    assert.match(res.text, /src="src\/app_bootstrap\.js"/);
     assert.match(res.text, /href="styles\/main\.css"/);
   });
 

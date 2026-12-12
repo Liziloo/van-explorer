@@ -7,6 +7,15 @@ import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 
+/**
+ * The app no longer self-starts on `DOMContentLoaded`. Instead it exposes a
+ * single async entry point, `startChildApp()`, that the bootstrap script
+ * (`src/app_bootstrap.js`) calls once the session has been confirmed as
+ * `child`. This lets the parent flow render the role bar + parent workspace
+ * first and switch to the child view on demand, while the child flow
+ * (straight-into-the-map) is preserved via the same function.
+ */
+
 let USE_REAL_GPS = true;
 const saved = localStorage.getItem('van_explorer_discoveries');
 const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
@@ -107,7 +116,7 @@ function renderRibbonMilestones(data, legFractions) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
+async function runChildApp() {
     let map;
     let lastCoords = null;
     let routeMetadata = null;
@@ -529,4 +538,32 @@ if (USE_REAL_GPS) {
     } catch (e) {
         console.error('Init failed:', e);
     }
-});
+}
+
+// ---------------------------------------------------------------------------
+// One-shot guard: ensure the child app is initialized at most once.
+// The bootstrap script (src/app_bootstrap.js) calls this for both the
+// direct-child flow and the parent→child view switch, so a double invocation
+// (e.g. a parent re-clicks "Child View" after already having entered it) must
+// be a no-op rather than re-initializing the map / listeners.
+// ---------------------------------------------------------------------------
+let childAppStarted = false;
+let childAppPromise = null;
+
+/**
+ * Start the child-facing trip map.  Idempotent — subsequent calls return the
+ * same in-flight (or already-resolved) promise instead of re-running init.
+ *
+ * @returns {Promise<void>}
+ */
+export function startChildApp() {
+    if (childAppStarted) return childAppPromise;
+    childAppStarted = true;
+    childAppPromise = runChildApp().catch((e) => {
+        // Reset the guard so a later retry works after the error clears.
+        childAppStarted = false;
+        childAppPromise = null;
+        throw e;
+    });
+    return childAppPromise;
+}

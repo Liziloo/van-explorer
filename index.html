@@ -7,38 +7,53 @@
     <link rel="icon" href="data:;base64,iVBORw0KGgo=">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/parent.css">
 </head>
 <body>
-    <div id="progress-ribbon">
-        <div class="ribbon-track">
-            <div id="van-icon" class="van-icon" style="left:0%;">🚐</div>
+    <!-- Auth overlay (login card) — rendered by auth_ui.js -->
+    <div id="auth-overlay" hidden></div>
+
+    <!-- Role bar (parent / child) — rendered by auth_ui.js -->
+    <div id="role-bar" hidden></div>
+
+    <!-- Parent workspace: trip list / management (populated by trip_list.js) -->
+    <div id="parent-app" class="parent-app" hidden>
+        <div class="parent-app__panel">
+            <h2>Trip Management</h2>
+            <p class="parent-app__placeholder">Trip list will appear here once you sign in.</p>
         </div>
     </div>
-    <div class="controls-container">
-      <button id="find-me" class="control-button">Find Van</button>
-      <button id="show-journey" class="control-button">Show Journey</button>
-      <button id="reset-discoveries" class="control-button">Reset Trip</button>
-    </div>
-    <div id="map"></div>
-    <div id="dashboard" class="dashboard-overlay"></div>
-    <div id="location-card" class="location-card"></div>
+
+    <!-- Child-facing trip map -->
+    <div id="child-app">
+        <div id="progress-ribbon">
+            <div class="ribbon-track">
+                <div id="van-icon" class="van-icon" style="left:0%;">🚐</div>
+            </div>
+        </div>
+        <div class="controls-container">
+            <button id="find-me" class="control-button">Find Van</button>
+            <button id="show-journey" class="control-button">Show Journey</button>
+            <button id="reset-discoveries" class="control-button">Reset Trip</button>
+        </div>
+        <div id="map"></div>
+        <div id="dashboard" class="dashboard-overlay"></div>
+        <div id="location-card" class="location-card"></div>
+
+        <div id="gps-error-overlay" class="error-overlay" style="display:none;">
+            <div>
+                <p>OH NO! THE VAN LOST ITS MAP! 🛰️</p>
+                <p>Check your settings or use Demo Mode to keep exploring.</p>
+            </div>
+            <div>
+                <button id="gps-retry" class="control-button">Try Again</button>
+                <button id="gps-demo" class="control-button">Use Demo Mode</button>
+            </div>
+        </div>
+    </div><!-- /child-app -->
+
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/polyline-encoded@0.0.9/Polyline.encoded.js"></script>
-    <script type="module" src="src/main.js"></script>
-    <!-- <script>
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./service-worker.js');
-      }
-    </script> -->
-<div id="gps-error-overlay" class="error-overlay" style="display:none;">
-    <div>
-        <p>OH NO! THE VAN LOST ITS MAP! 🛰️</p>
-        <p>Check your settings or use Demo Mode to keep exploring.</p>
-    </div>
-    <div>
-        <button id="gps-retry" class="control-button">Try Again</button>
-        <button id="gps-demo" class="control-button">Use Demo Mode</button>
-    </div>
-</div>
+    <script type="module" src="src/app_bootstrap.js"></script>
 </body>
 </html>
