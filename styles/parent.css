@@ -370,7 +370,6 @@
     flex-direction: column;
     gap: 10px;
 }
-
 .pe-list__item {
     display: flex;
     align-items: center;

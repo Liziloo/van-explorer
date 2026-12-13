@@ -22,6 +22,7 @@
  */
 import { apiGet } from './services/api_client.js';
 import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
+import { renderTripList } from './parent/trip_list.js';
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -118,6 +119,28 @@ function showLoginScreen() {
 }
 
 /**
+ * Enter the Parent Manager workspace: render the trip list into #parent-app.
+ * renderTripList() rebuilds the container on every call, so re-entering the
+ * parent mode always shows the latest saved trips.
+ *
+ * The full trip editor is wired in Step 4.2b — until then onEditTrip shows a
+ * temporary notice (alert + console) so the parent knows what they clicked.
+ */
+function enterParentView() {
+    setVisible('child-app', false);
+    setVisible('parent-app', true);
+    const parentApp = byId('parent-app');
+    if (parentApp) {
+        renderTripList(parentApp, {
+            onEditTrip: (tripId) => {
+                console.info(`[bootstrap] Trip #${tripId} Edit clicked — editor coming in 4.2b`);
+                alert('Trip editor coming in 4.2b — trip list is live for now.');
+            },
+        });
+    }
+}
+
+/**
  * Render the role bar for the given role and show/hide the parent workspace
  * accordingly.  For a parent, the bar's "Child View" button swaps to the child
  * app; for a child the bar is just a label + logout.
@@ -136,11 +159,9 @@ function showRoleBarFor(user) {
             activeMode: mode,
             onSwitchMode: (next) => {
                 if (next === 'child') {
-                    setVisible('parent-app', false);
                     enterChildView();
                 } else {
-                    setVisible('child-app', false);
-                    setVisible('parent-app', true);
+                    enterParentView();
                 }
                 paintBar(next);
             },
@@ -150,6 +171,11 @@ function showRoleBarFor(user) {
         paintBar(isParent ? 'parent' : 'child');
     }
     setVisible('parent-app', isParent);
+    if (isParent) {
+        // Initial parent-mode entry: render the trip list now so it is ready
+        // before the user's first click.
+        enterParentView();
+    }
 }
 
 /**
@@ -215,4 +241,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-export { hideLogin, showLogin, showLoginScreen, enterChildView, showRoleBarFor, handleLogout };
+export { hideLogin, showLogin, showLoginScreen, enterChildView, enterParentView, showRoleBarFor, handleLogout };
