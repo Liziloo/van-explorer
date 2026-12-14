@@ -91,3 +91,119 @@ export function updateRunLifecycle(db, runId, callerId, payload = {}) {
     return db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(runId);
   })();
 }
+
+/**
+ * Update a run's live state fields: last_lat / last_lng (both finite numbers),
+ * progress (0..1), and optionally last_gps_at (ISO string), cur_leg, cur_stop.
+ * If trip_runs.last_gps_at already exists and is >= the incoming last_gps_at,
+ * the coordinate/GPS update is treated as stale and ignored (newer GPS data is
+ * never overwritten by older data). Returns the updated state fields.
+ */
+export function updateRunState(db, runId, payload = {}) {
+  const run = db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(runId);
+  if (!run) throw ApiError.notFound();
+
+  const p = payload && typeof payload === 'object' ? payload : {};
+
+  if (p.last_lat !== undefined && !Number.isFinite(p.last_lat)) {
+    throw ApiError.badRequest('last_lat', 'last_lat must be a finite number');
+  }
+  if (p.last_lng !== undefined && !Number.isFinite(p.last_lng)) {
+    throw ApiError.badRequest('last_lng', 'last_lng must be a finite number');
+  }
+  if (p.progress !== undefined && (!Number.isFinite(p.progress) || p.progress < 0 || p.progress > 1)) {
+    throw ApiError.badRequest('progress', 'progress must be a number in [0, 1]');
+  }
+  if (p.last_gps_at !== undefined && (typeof p.last_gps_at !== 'string' || p.last_gps_at.trim().length === 0)) {
+    throw ApiError.badRequest('last_gps_at', 'last_gps_at must be a non-empty string');
+  }
+
+  const sets = [];
+  const params = [];
+  if (p.progress !== undefined) { sets.push('progress = ?'); params.push(p.progress); }
+  if (Object.prototype.hasOwnProperty.call(p, 'cur_leg')) { sets.push('cur_leg_id = ?'); params.push(p.cur_leg ?? null); }
+  if (Object.prototype.hasOwnProperty.call(p, 'cur_stop')) { sets.push('cur_stop_id = ?'); params.push(p.cur_stop ?? null); }
+
+  // Coordinate/GPS update, guarded against stale data: if the run already has a
+  // last_gps_at that is >= the incoming one, ignore this (stale) update.
+  const hasCoords = p.last_lat !== undefined || p.last_lng !== undefined;
+  const hasGps = p.last_gps_at !== undefined;
+  let gpsIgnored = false;
+  if (hasCoords || hasGps) {
+    if (run.last_gps_at !== null && p.last_gps_at !== undefined && run.last_gps_at >= p.last_gps_at) {
+      gpsIgnored = true;
+    } else {
+      if (hasCoords) {
+        sets.push('last_lat = ?');
+        params.push(p.last_lat !== undefined ? p.last_lat : run.last_lat);
+        sets.push('last_lng = ?');
+        params.push(p.last_lng !== undefined ? p.last_lng : run.last_lng);
+      }
+      if (hasGps) { sets.push('last_gps_at = ?'); params.push(p.last_gps_at); }
+    }
+  }
+
+  if (sets.length > 0) {
+    params.push(runId);
+    db.prepare(`UPDATE trip_runs SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+  }
+
+  const fresh = db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(runId);
+  return {
+    last_lat: fresh.last_lat,
+    last_lng: fresh.last_lng,
+    last_gps_at: fresh.last_gps_at,
+    progress: fresh.progress,
+    cur_leg: fresh.cur_leg_id,
+    cur_stop: fresh.cur_stop_id,
+    gps_ignored: gpsIgnored,
+  };
+}
+
+/**
+ * Record a POI discovery idempotently:
+ *   - client_mutation_id is required (non-empty).
+ *   - If the same client_mutation_id, or the same (run_id, poi_id), already
+ *     exists in run_discoveries, the existing row is returned as-is.
+ *   - Otherwise a new row is inserted and run_pois.status is set to
+ *     'discovered', all inside one transaction.
+ * Returns { id, ... } of the run_discoveries row.
+ */
+export function recordDiscovery(db, runId, userId, payload = {}) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+
+  const run = db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(runId);
+  if (!run) throw ApiError.notFound();
+
+  if (!p.client_mutation_id || typeof p.client_mutation_id !== 'string') {
+    throw ApiError.badRequest('client_mutation_id', 'client_mutation_id is required and must be a non-empty string');
+  }
+  if (!Number.isInteger(p.run_poi_id) || p.run_poi_id <= 0) {
+    throw ApiError.badRequest('run_poi_id', 'run_poi_id is required');
+  }
+  const poi = db.prepare('SELECT * FROM run_pois WHERE id = ? AND run_id = ?').get(p.run_poi_id, runId);
+  if (!poi) throw ApiError.notFound();
+
+  if (p.discovered_at !== undefined && (typeof p.discovered_at !== 'string' || p.discovered_at.trim().length === 0)) {
+    throw ApiError.badRequest('discovered_at', 'discovered_at must be a non-empty string');
+  }
+  if (p.note !== undefined && p.note !== null && typeof p.note !== 'string') {
+    throw ApiError.badRequest('note', 'note must be a string');
+  }
+
+  // Idempotency: same client_mutation_id or same (run_id, poi_id).
+  const existing = db.prepare(
+    'SELECT * FROM run_discoveries WHERE (client_mutation_id IS ? OR (run_id = ? AND poi_id = ?)) LIMIT 1'
+  ).get(p.client_mutation_id, runId, p.run_poi_id);
+  if (existing) return existing;
+
+  return db.transaction(() => {
+    db.prepare(
+      'INSERT INTO run_discoveries (run_id, poi_id, user_id, discovered_at, note, client_mutation_id) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(runId, p.run_poi_id, userId, p.discovered_at ?? now(), p.note ?? null, p.client_mutation_id);
+    db.prepare("UPDATE run_pois SET status = 'discovered' WHERE id = ? AND run_id = ?").run(p.run_poi_id, runId);
+    return db.prepare('SELECT * FROM run_discoveries WHERE id = ?').get(
+      db.prepare('SELECT last_insert_rowid() AS id').get().id
+    );
+  })();
+}
