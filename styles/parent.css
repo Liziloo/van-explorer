@@ -713,3 +713,658 @@
     }
 }
 
+/* ================================================================= map picker */
+/* Coordinate picker overlay (map_picker.js builds an inline-styled modal;
+   these classes provide a clean, themeable version of the same structure). */
+.pe-map-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(9, 30, 36, 0.55);
+}
+
+.pe-map-modal__box {
+    width: min(520px, 92vw);
+    max-height: 92vh;
+    overflow: auto;
+    background: var(--pe-card);
+    border-radius: var(--pe-radius);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    padding: 18px;
+}
+
+.pe-map-modal__title {
+    margin: 0 0 12px;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.pe-map-modal__map {
+    width: 100%;
+    height: 340px;
+    border-radius: 8px;
+    border: 1px solid var(--pe-border);
+}
+
+.pe-map-modal__readout {
+    margin: 12px 0;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    color: var(--pe-text);
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+}
+
+.pe-map-modal__actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.pe-map-modal__actions .pe-btn {
+    padding: 8px 14px;
+    font-size: 0.85rem;
+}
+
+/* ============================================================ form grids */
+/* Shared field layout for stop / POI / choice add-edit forms, whose labels
+   are plain <label> wrappers around their inputs. */
+.pe-form__inner label,
+.ce-form__inner label {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.pe-form__inner .pe-input,
+.pe-form__inner input,
+.pe-form__inner select,
+.pe-form__inner textarea,
+.ce-form__inner input,
+.ce-form__inner select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    font-size: 0.92rem;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    background: #fff;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.pe-form__inner textarea,
+.ce-form__inner textarea {
+    resize: vertical;
+    min-height: 56px;
+}
+
+.pe-form__inner input:focus,
+.pe-form__inner select:focus,
+.pe-form__inner textarea:focus,
+.ce-form__inner input:focus,
+.ce-form__inner select:focus {
+    outline: none;
+    border-color: var(--pe-primary);
+    box-shadow: 0 0 0 3px rgba(14, 124, 102, 0.18);
+}
+
+.pe-form__inner [data-pick],
+.ce-form__inner [data-pick] {
+    margin-top: 4px;
+    padding: 7px 13px;
+    font-size: 0.82rem;
+}
+
+.pe-form__error,
+.ce-form__error {
+    padding: 9px 12px;
+}
+
+.ce-form__active {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+.ce-form__active input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--pe-primary);
+}
+
+/* Two-column grid for short field pairs; textareas/errors/actions span full width. */
+@media (min-width: 640px) {
+    .pe-form__inner,
+    .ce-form__inner {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 14px;
+    }
+
+    .pe-form__inner label,
+    .ce-form__inner label {
+        margin-bottom: 10px;
+    }
+
+    .pe-form__inner textarea,
+    .ce-form__inner textarea,
+    .pe-form__inner [data-pick],
+    .ce-form__inner [data-pick],
+    .pe-form__inner .pe-form__error,
+    .pe-form__inner .pe-form__actions,
+    .ce-form__inner .ce-form__error,
+    .ce-form__inner .ce-form__actions {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ======================================================== stop editor */
+.pe-stop-editor ol {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    counter-reset: pe-stop;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.pe-leg {
+    margin: 0 0 18px;
+}
+
+.pe-leg h3 {
+    margin: 0 0 8px;
+    padding: 0 2px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--pe-text);
+    border-bottom: 2px solid rgba(14, 124, 102, 0.25);
+    padding-bottom: 6px;
+}
+
+.pe-leg ol {
+    margin: 0;
+    padding: 0;
+    gap: 8px;
+}
+
+/* Stop card: name + type line, action row, then embedded slots. */
+.pe-stop-editor li[data-stop] {
+    display: block;
+    padding: 12px 14px;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 8px;
+    counter-increment: pe-stop;
+}
+
+.pe-stop-editor li[data-stop]::before {
+    content: counter(pe-stop);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--pe-primary-dark);
+    background: #e8f1ee;
+    border: 1px solid rgba(14, 124, 102, 0.25);
+    border-radius: 999px;
+    vertical-align: middle;
+}
+
+.pe-stop-editor li[data-stop] em {
+    margin-left: 6px;
+    font-size: 0.8rem;
+    color: var(--pe-text-dim);
+    font-style: normal;
+}
+
+.pe-stop-editor li[data-stop] > span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.pe-stop-editor li[data-stop] > span .pe-btn {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+}
+
+.pe-leg__empty,
+.pe-poi-list__empty,
+.ce-groups__empty {
+    margin: 0;
+    padding: 14px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--pe-text-dim);
+    background: transparent;
+    border: 1px dashed var(--pe-border);
+    border-radius: 8px;
+}
+
+/* Embedded choice / image slots under a stop card. */
+.pe-stop-choices-slot,
+.pe-stop-images-slot {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--pe-border);
+}
+
+/* ========================================================== POI editor */
+.pe-poi-editor ol {
+    margin: 0 0 16px;
+    padding: 0;
+}
+
+.pe-poi-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* POI card: name + category, leg / radius badges, actions, image slot. */
+.pe-poi-list li[data-poi] {
+    display: block;
+    padding: 12px 14px;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 8px;
+}
+
+.pe-poi-list li[data-poi] em {
+    margin-left: 6px;
+    font-size: 0.8rem;
+    color: var(--pe-text-dim);
+    font-style: normal;
+}
+
+.pe-poi__leg,
+.pe-poi__radius {
+    display: inline-block;
+    margin: 6px 6px 0 0;
+    padding: 2px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    background: #eef2f5;
+    color: var(--pe-text-dim);
+    border: 1px solid var(--pe-border);
+}
+
+.pe-poi__radius {
+    background: #fff4e6;
+    color: #8a5a00;
+    border-color: rgba(176, 124, 0, 0.3);
+}
+
+.pe-poi-list li[data-poi] > span:has(> .pe-btn) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.pe-poi-list li[data-poi] > span:has(> .pe-btn) .pe-btn {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+}
+
+.pe-poi-images-slot {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--pe-border);
+}
+
+/* ======================================================== image picker */
+.ip-status {
+    margin: 0 0 10px;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: #922b21;
+    background: var(--pe-danger-light);
+    border: 1px solid #f2c4c0;
+    border-radius: 8px;
+    padding: 9px 12px;
+}
+
+/* Thumbnail strip: square cards in a wrapping grid. */
+.ip-thumbs {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 10px;
+}
+
+.ip-thumbs__empty {
+    grid-column: 1 / -1;
+    padding: 14px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--pe-text-dim);
+    border: 1px dashed var(--pe-border);
+    border-radius: 8px;
+}
+
+.ip-thumb-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 8px;
+}
+
+.ip-thumb-card img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #e8edf1;
+}
+
+/* Image picker buttons share the parent button language. */
+.ip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    background: #eef2f5;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.ip-btn:hover {
+    background: #dfe7ec;
+}
+
+.ip-btn--danger {
+    color: var(--pe-danger);
+    background: #fff;
+    border-color: rgba(192, 57, 43, 0.35);
+}
+
+.ip-btn--danger:hover {
+    background: var(--pe-danger-light);
+}
+
+.ip-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.ip-upload .ip-btn {
+    position: relative;
+    overflow: hidden;
+}
+
+.ip-file-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.ip-url-form {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 240px;
+}
+
+.ip-url-form input[type="url"] {
+    flex: 1;
+    min-width: 180px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    background: #fff;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ip-url-form input[type="url"]:focus {
+    outline: none;
+    border-color: var(--pe-primary);
+    box-shadow: 0 0 0 3px rgba(14, 124, 102, 0.18);
+}
+
+/* ======================================================= choice editor */
+.ce-editor ol {
+    margin: 0 0 16px;
+    padding: 0;
+}
+
+.ce-groups {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Choice group card. */
+.ce-group {
+    padding: 14px;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 8px;
+}
+
+.ce-group__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.ce-group__head > strong {
+    font-size: 0.98rem;
+}
+
+.ce-group__prompt {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    font-size: 0.85rem;
+    color: var(--pe-text-dim);
+    line-height: 1.4;
+}
+
+.ce-group__active {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ce-group__active input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--pe-primary);
+}
+
+.ce-group__head .ce-btn {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+}
+
+.ce-group__choices {
+    list-style: none;
+    margin: 10px 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Choice row. */
+.ce-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: #fff;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+}
+
+.ce-choice code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    color: var(--pe-text-dim);
+}
+
+.ce-choice .ce-btn {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+}
+
+.ce-choice-images {
+    flex-basis: 100%;
+}
+
+/* Inline add-choice form. */
+.ce-add-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.ce-add-choice input {
+    flex: 1;
+    min-width: 120px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    background: #fff;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ce-add-choice input:focus {
+    outline: none;
+    border-color: var(--pe-primary);
+    box-shadow: 0 0 0 3px rgba(14, 124, 102, 0.18);
+}
+
+.ce-add-choice .ce-btn {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+}
+
+.ce-choice-error {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: #922b21;
+    background: var(--pe-danger-light);
+    border: 1px solid #f2c4c0;
+    border-radius: 6px;
+}
+
+/* Choice editor buttons (ce-*) mirror the pe-btn language. */
+.ce-btn {
+    padding: 9px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    background: #eef2f5;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.ce-btn:hover:not(:disabled) {
+    background: #dfe7ec;
+}
+
+.ce-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.ce-btn--primary {
+    color: #fff;
+    background: var(--pe-primary);
+    border-color: var(--pe-primary);
+}
+
+.ce-btn--primary:hover:not(:disabled) {
+    background: var(--pe-primary-dark);
+}
+
+.ce-btn--danger {
+    color: var(--pe-danger);
+    background: #fff;
+    border-color: rgba(192, 57, 43, 0.35);
+}
+
+.ce-btn--danger:hover:not(:disabled) {
+    background: var(--pe-danger-light);
+}
+
+.ce-add {
+    margin-top: 14px;
+    padding: 14px;
+    background: #f8fafb;
+    border: 1px dashed var(--pe-border);
+    border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+    .ip-thumbs {
+        grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    }
+
+    .ce-group__active {
+        margin-left: 0;
+    }
+}
