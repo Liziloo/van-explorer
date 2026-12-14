@@ -11,6 +11,7 @@ import { createImageRouter } from './routes/image_routes.js';
 import { createImageService } from './services/image_service.js';
 import { createTripRouter } from './routes/trip_routes.js';
 import { createTripContentRouter } from './routes/trip_content_routes.js';
+import { createRunRouter } from './routes/run_routes.js';
 
 const require_ = createRequire(import.meta.url);
 const appVersion = require_('../package.json').version;
@@ -123,6 +124,7 @@ export function createApp({ db, uploadDir } = {}) {
     app.use(createImageRouter(db, { uploadDir }));
     app.use(createTripRouter(db));
     app.use(createTripContentRouter(db));
+    app.use(createRunRouter(db));
   }
 
   // ------------------------------------------------------------- static front end
