@@ -16,6 +16,7 @@
 
 import { apiGet, apiPatch } from '../services/api_client.js';
 import { errorText } from '../auth/auth_ui.js';
+import { renderLegEditor } from './leg_editor.js';
 import { renderTimeRefEditor } from './time_ref_editor.js';
 
 /**
@@ -179,7 +180,27 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
             const trip = await apiGet(`/api/trips/${tripId}`);
             statusEl.hidden = true;
             applyTrip(trip);
+            const legsSlot = container.querySelector('#legs-editor-slot');
             const timeRefSlot = container.querySelector('#time-ref-editor-slot');
+            const reload = () => {
+                (async () => {
+                    try {
+                        const fresh = await apiGet(`/api/trips/${tripId}`);
+                        applyTrip(fresh);
+                        if (legsSlot) {
+                            renderLegEditor(legsSlot, fresh, { onChanged: () => reload() });
+                        }
+                        if (timeRefSlot) {
+                            renderTimeRefEditor(timeRefSlot, tripId);
+                        }
+                    } catch (err) {
+                        showError(loadErrorEl, errorText(err));
+                    }
+                })();
+            };
+            if (legsSlot) {
+                renderLegEditor(legsSlot, trip, { onChanged: () => reload() });
+            }
             if (timeRefSlot) {
                 renderTimeRefEditor(timeRefSlot, tripId);
             }

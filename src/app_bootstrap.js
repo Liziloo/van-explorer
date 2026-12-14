@@ -23,6 +23,7 @@
 import { apiGet } from './services/api_client.js';
 import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 import { renderTripList } from './parent/trip_list.js';
+import { renderTripEditor } from './parent/trip_editor.js';
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -133,8 +134,16 @@ function enterParentView() {
     if (parentApp) {
         renderTripList(parentApp, {
             onEditTrip: (tripId) => {
-                console.info(`[bootstrap] Trip #${tripId} Edit clicked — editor coming in 4.2b`);
-                alert('Trip editor coming in 4.2b — trip list is live for now.');
+                const onBack = () => {
+                    if (parentApp) {
+                        renderTripList(parentApp, {
+                            onEditTrip: (nextTripId) => {
+                                renderTripEditor(parentApp, nextTripId, { onBack });
+                            },
+                        });
+                    }
+                };
+                renderTripEditor(parentApp, tripId, { onBack });
             },
         });
     }
