@@ -19,6 +19,7 @@ import {
   updateRunState,
   recordDiscovery,
 } from '../repositories/run_state_repository.js';
+import { selectChoice, respondToChoice } from '../services/choice_service.js';
 
 /**
  * Parse a numeric route parameter as a positive integer.
@@ -103,6 +104,37 @@ export function createRunRouter(db) {
       ).get(req.body?.client_mutation_id);
       const row = recordDiscovery(db, id, req.user.user_id, req.body ?? {});
       res.status(existing ? 200 : 201).json(row);
+    } catch (err) { next(err); }
+  });
+
+  // ------------------------------------ POST /api/runs/:id/choice-groups/:groupId/select
+  router.post('/api/runs/:id/choice-groups/:groupId/select', requireAuth, (req, res, next) => {
+    let id;
+    let groupId;
+    try {
+      id = parseIdParam(req.params.id, 'id');
+      groupId = parseIdParam(req.params.groupId, 'groupId');
+    } catch (err) { return next(err); }
+    try {
+      const existing = db.prepare(
+        'SELECT id FROM run_choice_states WHERE client_mutation_id = ? LIMIT 1'
+      ).get(req.body?.client_mutation_id);
+      const row = selectChoice(db, id, groupId, req.user.user_id, req.body ?? {});
+      res.status(existing ? 200 : 201).json(row);
+    } catch (err) { next(err); }
+  });
+
+  // ------------------------------------ POST /api/runs/:id/choice-groups/:groupId/respond
+  router.post('/api/runs/:id/choice-groups/:groupId/respond', requireParent, (req, res, next) => {
+    let id;
+    let groupId;
+    try {
+      id = parseIdParam(req.params.id, 'id');
+      groupId = parseIdParam(req.params.groupId, 'groupId');
+    } catch (err) { return next(err); }
+    try {
+      const row = respondToChoice(db, id, groupId, req.user.user_id, req.body ?? {});
+      res.json(row);
     } catch (err) { next(err); }
   });
 
