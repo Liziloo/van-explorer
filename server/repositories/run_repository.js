@@ -90,3 +90,53 @@ export function createRunFromTrip(db, tripId, callerId, title) {
     return runId;
   })();
 }
+
+/**
+ * Fetch the caller's latest active or paused run and hydrate the full
+ * journey graph for the mobile app:
+ *   run_legs -> run_stops -> run_choice_groups -> run_choices
+ *   run_pois (description/trivia omitted on status === 'hidden')
+ *   run_choice_states, run_discoveries
+ *   time_references (trip_id IS NULL OR trip_id = run.trip_id)
+ * Returns null when there is no live run for the trip.
+ */
+export function getActiveRunHydrated(db) {
+  const run = db.prepare(
+    "SELECT * FROM trip_runs WHERE status IN ('active', 'paused') ORDER BY id DESC LIMIT 1"
+  ).get();
+  if (!run) return null;
+
+  const runId = run.id;
+
+  // Legs -> stops -> choice groups -> choices.
+  const legs = db.prepare('SELECT * FROM run_legs WHERE run_id = ? ORDER BY sort_order, id').all(runId);
+  for (const leg of legs) {
+    leg.run_stops = db.prepare('SELECT * FROM run_stops WHERE leg_id = ? ORDER BY sort_order, id').all(leg.id);
+    for (const stop of leg.run_stops) {
+      stop.run_choice_groups = db.prepare('SELECT * FROM run_choice_groups WHERE stop_id = ? ORDER BY id').all(stop.id);
+      for (const group of stop.run_choice_groups) {
+        group.run_choices = db.prepare('SELECT * FROM run_choices WHERE group_id = ? ORDER BY id').all(group.id);
+      }
+    }
+  }
+
+  // POIs — hide description/trivia while status === 'hidden'.
+  const pois = db.prepare('SELECT * FROM run_pois WHERE run_id = ? ORDER BY sort_order, id').all(runId);
+  for (const poi of pois) {
+    if (poi.status === 'hidden') {
+      delete poi.description;
+      delete poi.trivia;
+    }
+  }
+
+  // Per-group choice state and discovery events.
+  const choice_states = db.prepare('SELECT * FROM run_choice_states WHERE run_id = ? ORDER BY id').all(runId);
+  const discoveries = db.prepare('SELECT * FROM run_discoveries WHERE run_id = ? ORDER BY id').all(runId);
+
+  // Shared kid-time catalog plus any trip-specific entries.
+  const time_references = db.prepare(
+    'SELECT * FROM time_references WHERE trip_id IS NULL OR trip_id = ? ORDER BY id'
+  ).all(run.trip_id);
+
+  return { ...run, legs, pois, choice_states, discoveries, time_references };
+}
