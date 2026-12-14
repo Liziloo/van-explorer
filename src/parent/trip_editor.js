@@ -8,8 +8,15 @@
  *     metadata form has unsaved edits), a trip metadata form
  *     (name, description, sort_order) with Save (PATCH /api/trips/:id)
  *     and Cancel (reset fields), and three empty editor slots
- *     (#legs-editor-slot, #stop-poi-editor-slot, #time-ref-editor-slot —
- *     the last one mounting renderTimeRefEditor).
+ *     (#legs-editor-slot, #stop-poi-editor-slot, #time-ref-editor-slot).
+ *   - #legs-editor-slot mounts renderLegEditor; #time-ref-editor-slot
+ *     mounts renderTimeRefEditor.
+ *   - #stop-poi-editor-slot renders renderStopEditor then renderPoiEditor
+ *     (both with { onChanged: () => reload() }) and, for every stop,
+ *     mounts renderChoiceEditor into its .pe-stop-choices-slot and
+ *     renderImagePicker('stop_id') into its .pe-stop-images-slot; for
+ *     every POI it mounts renderImagePicker('poi_id') into its
+ *     .pe-poi-images-slot.
  *
  * Markup is scoped under .pe-trip-editor… classes and styled in styles/parent.css.
  */
@@ -18,6 +25,10 @@ import { apiGet, apiPatch } from '../services/api_client.js';
 import { errorText } from '../auth/auth_ui.js';
 import { renderLegEditor } from './leg_editor.js';
 import { renderTimeRefEditor } from './time_ref_editor.js';
+import { renderStopEditor } from './stop_editor.js';
+import { renderPoiEditor } from './poi_editor.js';
+import { renderChoiceEditor } from './choice_editor.js';
+import { renderImagePicker } from './image_picker.js';
 
 /**
  * Render the full trip editor into `container`.
@@ -182,6 +193,42 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
             applyTrip(trip);
             const legsSlot = container.querySelector('#legs-editor-slot');
             const timeRefSlot = container.querySelector('#time-ref-editor-slot');
+            const stopPoiSlot = container.querySelector('#stop-poi-editor-slot');
+
+            function mountStopPoiEditors(t) {
+                if (!stopPoiSlot) return;
+                renderStopEditor(stopPoiSlot, t, { onChanged: () => reload() });
+                renderPoiEditor(stopPoiSlot, t, { onChanged: () => reload() });
+                for (const leg of (t.legs || [])) {
+                    for (const stop of (leg.stops || [])) {
+                        const choicesSlot = stopPoiSlot.querySelector(`.pe-stop-choices-slot[data-stop-id="${stop.id}"]`);
+                        if (choicesSlot) {
+                            renderChoiceEditor(choicesSlot, stop, t.images || [], { onChanged: () => reload() });
+                        }
+                        const stopImagesSlot = stopPoiSlot.querySelector(`.pe-stop-images-slot[data-stop-id="${stop.id}"]`);
+                        if (stopImagesSlot) {
+                            renderImagePicker(stopImagesSlot, {
+                                targetType: 'stop_id',
+                                targetId: stop.id,
+                                images: t.images || [],
+                                onChanged: () => reload(),
+                            });
+                        }
+                    }
+                }
+                for (const poi of (t.pois || [])) {
+                    const poiImagesSlot = stopPoiSlot.querySelector(`.pe-poi-images-slot[data-poi-id="${poi.id}"]`);
+                    if (poiImagesSlot) {
+                        renderImagePicker(poiImagesSlot, {
+                            targetType: 'poi_id',
+                            targetId: poi.id,
+                            images: t.images || [],
+                            onChanged: () => reload(),
+                        });
+                    }
+                }
+            }
+
             const reload = () => {
                 (async () => {
                     try {
@@ -190,6 +237,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
                         if (legsSlot) {
                             renderLegEditor(legsSlot, fresh, { onChanged: () => reload() });
                         }
+                        mountStopPoiEditors(fresh);
                         if (timeRefSlot) {
                             renderTimeRefEditor(timeRefSlot, tripId);
                         }
@@ -201,6 +249,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
             if (legsSlot) {
                 renderLegEditor(legsSlot, trip, { onChanged: () => reload() });
             }
+            mountStopPoiEditors(trip);
             if (timeRefSlot) {
                 renderTimeRefEditor(timeRefSlot, tripId);
             }
