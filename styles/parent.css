@@ -398,12 +398,318 @@
     font-size: 0.82rem;
 }
 
+/* ================================================================= editors */
+/* Trip editor shell (trip_editor.js) */
+.pe-trip-editor {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--pe-card);
+    border-radius: var(--pe-radius);
+    box-shadow: var(--pe-shadow);
+    padding: 22px 24px 26px;
+}
+
+.pe-trip-editor__header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.pe-trip-editor__back {
+    flex-shrink: 0;
+    padding: 7px 13px;
+    font-size: 0.82rem;
+}
+
+.pe-trip-editor__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pe-trip-editor__status {
+    margin: 0 0 12px;
+    font-size: 0.88rem;
+    color: var(--pe-text-dim);
+}
+
+.pe-trip-editor__error {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: #922b21;
+    background: var(--pe-danger-light);
+    border: 1px solid #f2c4c0;
+    border-radius: 8px;
+}
+
+.pe-trip-editor__slots {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 26px;
+}
+
+.pe-trip-editor__slot {
+    border-top: 1px solid var(--pe-border);
+    padding-top: 18px;
+    min-height: 40px;
+}
+
+/* Label optional hint (trip metadata form) */
+.pe-label__optional {
+    font-weight: 400;
+    font-size: 0.78rem;
+    color: var(--pe-text-dim);
+}
+
+/* Error banner — shared by trip form, leg rows, and time-ref forms */
+.pe-form-error,
+.pe-form__error {
+    margin: 8px 0 0;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: #922b21;
+    background: var(--pe-danger-light);
+    border: 1px solid #f2c4c0;
+    border-radius: 8px;
+    padding: 9px 12px;
+}
+
+/* Leg editor (leg_editor.js) */
+.pe-leg-editor__list {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.pe-leg-editor__add {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 14px;
+    background: #f8fafb;
+    border: 1px dashed var(--pe-border);
+    border-radius: 8px;
+}
+
+.pe-leg-editor__add .pe-field {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.pe-leg-editor__add .pe-field > span {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.pe-leg-editor__add .pe-form__error {
+    flex-basis: 100%;
+    order: 3;
+    margin-top: 4px;
+}
+
+/* Leg row: inline rename + controls */
+.pe-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 8px;
+}
+
+.pe-leg__rename {
+    flex: 1;
+    min-width: 140px;
+    width: auto;
+    padding: 7px 10px;
+    font-size: 0.9rem;
+}
+
+.pe-leg__save,
+.pe-leg__up,
+.pe-leg__down,
+.pe-leg__delete {
+    flex-shrink: 0;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+}
+
+/* Time-reference editor (time_ref_editor.js) */
+.pe-editor__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.pe-editor__title {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.pe-status {
+    margin: 0 0 10px;
+    font-size: 0.86rem;
+    color: var(--pe-text-dim);
+}
+
+.pe-add {
+    margin-top: 14px;
+    padding: 14px;
+    background: #f8fafb;
+    border: 1px dashed var(--pe-border);
+    border-radius: 8px;
+}
+
+/* Time-ref rows: icon, name, minutes, scope badge, actions */
+.pe-row__icon {
+    flex-shrink: 0;
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.pe-row__name {
+    flex: 1;
+    min-width: 80px;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.pe-row__minutes {
+    flex-shrink: 0;
+    font-size: 0.85rem;
+    color: var(--pe-text-dim);
+}
+
+.pe-row__badge {
+    flex-shrink: 0;
+    padding: 2px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    background: #e8f1ee;
+    color: var(--pe-primary-dark);
+    border: 1px solid rgba(14, 124, 102, 0.25);
+}
+
+.pe-row__badge--shared {
+    background: #fff4e6;
+    color: #8a5a00;
+    border-color: rgba(176, 124, 0, 0.3);
+}
+
+.pe-row__btn {
+    flex-shrink: 0;
+    padding: 6px 11px;
+    font-size: 0.82rem;
+}
+
+/* Inline edit form (replaces a time-ref row) */
+.pe-form--edit {
+    list-style: none;
+    display: block;
+    padding: 14px;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 8px;
+}
+
+.pe-form__inner {
+    display: block;
+}
+
+.pe-form__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+/* Checkbox field (shared scope toggle) */
+.pe-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 0.88rem;
+    color: var(--pe-text);
+    cursor: pointer;
+}
+
+.pe-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--pe-primary);
+}
+
+/* Primary / toggle button variants */
+.pe-btn--primary {
+    background: var(--pe-primary);
+    color: #fff;
+}
+
+.pe-btn--primary:hover:not(:disabled) {
+    background: var(--pe-primary-dark);
+}
+
+.pe-btn--toggle {
+    background: #eef2f5;
+    color: var(--pe-text);
+    padding: 7px 13px;
+    font-size: 0.82rem;
+}
+
+.pe-btn--toggle:hover:not(:disabled) {
+    background: #dfe7ec;
+}
+
 @media (max-width: 600px) {
     .parent-app {
         padding: 12px;
     }
     .parent-app__panel {
         padding: 18px;
+    }
+    .pe-trip-editor {
+        padding: 16px 14px 20px;
+    }
+    .pe-trip-editor__header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    .pe-trip-editor__back {
+        align-self: flex-start;
+    }
+    .pe-trip-editor__title {
+        white-space: normal;
+    }
+    .pe-row {
+        align-items: stretch;
+    }
+    .pe-row__name {
+        flex-basis: 100%;
     }
 }
 
