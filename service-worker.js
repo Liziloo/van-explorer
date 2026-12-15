@@ -1,54 +1,140 @@
-const CACHE_NAME = 'van-explorer-v1';
+// service-worker.js — production caching for Van Explorer.
+//
+// Strategy:
+//   - Precache only the core app shell: index.html, styles/, and every
+//     served src/ module (entry: src/app_bootstrap.js -> src/main.js).
+//     No static trip JSON: trip/run data comes from /api/* at runtime.
+//   - Cache-first for static assets (same-origin shell files, CDN
+//     Leaflet/Polyline scripts & styles) and for GET /api/images/*
+//     binary responses, so visited images work offline.
+//   - Network-only for all other /api/* JSON (including
+//     /api/images/:id/meta): never served from cache, so auth,
+//     parent/child authorization and run state stay current.
+//   - On activate, delete every cache that is not the current one.
+//
+// CACHE_NAME is stamped at build time by `npm run build`
+// (server/scripts/stamp_sw.js) with the package.json version +
+// timestamp + source hash, so each deploy gets a fresh cache.
+const CACHE_NAME = 'van-explorer-v1.0.0-1797346622975-828224d5';
 
-const FILES_TO_CACHE = [
+const APP_SHELL = [
   './',
   './index.html',
   './styles/main.css',
+  './styles/parent.css',
+  './src/app_bootstrap.js',
   './src/main.js',
   './src/data_loader.js',
-  './src/config.js',
-  './src/services/map_service.js',
-  './src/services/location_service.js',
-  './src/services/route_service.js',
-  './src/services/time_engine.js',
+  './src/auth/auth_ui.js',
+  './src/model/Constants.js',
+  './src/model/Location.js',
+  './src/model/Trip.js',
+  './src/model/TripSchema.js',
+  './src/parent/choice_editor.js',
+  './src/parent/image_picker.js',
+  './src/parent/leg_editor.js',
+  './src/parent/live_run_panel.js',
+  './src/parent/map_picker.js',
+  './src/parent/poi_editor.js',
+  './src/parent/stop_editor.js',
+  './src/parent/time_ref_editor.js',
+  './src/parent/trip_editor.js',
+  './src/parent/trip_list.js',
+  './src/services/api_client.js',
+  './src/services/deviation_detector.js',
   './src/services/discovery_service.js',
   './src/services/geographic_service.js',
+  './src/services/location_service.js',
+  './src/services/map_service.js',
+  './src/services/offline_store.js',
+  './src/services/route_service.js',
+  './src/services/run_adapter.js',
+  './src/services/run_sync.js',
+  './src/services/sync_service.js',
+  './src/services/time_engine.js',
   './src/ui/location_card.js',
-  './data/real-trip.json',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://cdn.jsdelivr.net/npm/polyline-encoded@0.0.9/Polyline.encoded.js'
 ];
+
+// CDN libraries used by index.html. Runtime-cached on first successful
+// fetch rather than precached, so a CDN outage cannot abort install.
+const CDN_HOSTS = new Set(['unpkg.com', 'cdn.jsdelivr.net']);
+const STATIC_EXTENSIONS = new Set([
+  'js', 'css', 'html', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'woff', 'woff2',
+]);
+
+function isImageRequest(url) {
+  return url.pathname.startsWith('/api/images/') && !url.pathname.endsWith('/meta');
+}
+
+function isCacheFirstRequest(url, request) {
+  if (isImageRequest(url)) return true;
+  if (url.origin !== self.location.origin) {
+    return CDN_HOSTS.has(url.hostname) &&
+      (request.destination === 'script' || request.destination === 'style');
+  }
+  if (url.pathname.startsWith('/api/')) return false;
+  if (request.destination === 'document' || request.mode === 'navigate') return true;
+  if (url.pathname === '/' || url.pathname === '/index.html' ||
+      url.pathname.startsWith('/styles/') || url.pathname.startsWith('/src/')) {
+    return true;
+  }
+  const ext = url.pathname.split('.').pop().toLowerCase();
+  return STATIC_EXTENSIONS.has(ext);
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  // Only cache successful (or opaque cross-origin) responses.
+  if (response && (response.ok || response.type === 'opaque')) {
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES_TO_CACHE))
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(APP_SHELL);
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const { request } = event;
+  if (request.method !== 'GET') return;
 
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        // Check if we received a valid response
-        // Note: Map tiles (cross-origin) often return type 'opaque' (status 0)
-        // We cache them anyway so they are available offline.
-        if (!networkResponse || (networkResponse.status !== 200 && networkResponse.type !== 'opaque')) {
-          return networkResponse;
-        }
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
 
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
+  // /api/* JSON is network-only: do not intercept, cache, or serve stale.
+  // (GET /api/images/* binaries are the sole, cache-first exception above.)
+  if (url.origin === self.location.origin &&
+      url.pathname.startsWith('/api/') && !isImageRequest(url)) {
+    return;
+  }
 
-        return networkResponse;
-      })
-      .catch(() => {
-        // Network failed, try the cache
-        return caches.match(event.request);
-      })
-  );
+  if (!isCacheFirstRequest(url, request)) return;
+
+  event.respondWith(cacheFirst(request));
 });
