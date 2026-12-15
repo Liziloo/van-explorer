@@ -19,6 +19,16 @@
  * View toggling is done by hiding/showing existing containers rather than
  * rebuilding DOM, so the child app (initialized once, see main.js) and the
  * future parent trip list survive role switches.
+ *
+ * While authenticated, view navigation is driven by window.location.hash:
+ *   #/parent            Trip List
+ *   #/parent/trips/:id  Trip Editor (integer :id)
+ *   #/parent/run        Live Run Panel
+ *   #/parent/theme      Theme Editor
+ *   #/child             Child View
+ * navigate(hash) updates the hash (or renders directly when already there);
+ * a hashchange listener re-renders the matching view so browser Back /
+ * Forward update the view, the role-bar highlight, and container visibility.
  */
 import { apiGet } from './services/api_client.js';
 import { loadAndApplyTheme } from './services/theme_client.js';
@@ -83,6 +93,106 @@ function showLogin() {
 // View routing
 // ---------------------------------------------------------------------------
 
+/** Session for hash routing; hashchange is ignored while unauthenticated. */
+let currentUser = null;
+let authenticated = false;
+let hashListenerRegistered = false;
+/** Latest paintBar closure from showRoleBarFor(), so routes can repaint. */
+let paintRoleBar = null;
+
+/**
+ * Parse window.location.hash into a route.
+ * @param {string} hash
+ * @returns {{name:string, tripId?:number}|null}
+ */
+function parseHash(hash) {
+    if (hash === '#/child') return { name: 'child' };
+    if (hash === '#/parent') return { name: 'tripList' };
+    if (hash === '#/parent/run') return { name: 'liveRun' };
+    if (hash === '#/parent/theme') return { name: 'themeEditor' };
+    const m = /^#\/parent\/trips\/(\d+)$/.exec(hash || '');
+    if (m) return { name: 'tripEditor', tripId: Number(m[1]) };
+    return null;
+}
+
+/**
+ * Navigate to a hash route. If already at that hash no hashchange will
+ * fire, so render directly; otherwise setting location.hash renders via
+ * the hashchange listener.
+ * @param {string} hash e.g. '#/parent/trips/3'
+ */
+function navigate(hash) {
+    const target = hash && hash.startsWith('#') ? hash : `#${hash || ''}`;
+    if (window.location.hash !== target) {
+        window.location.hash = target;
+    } else {
+        renderRoute().catch((e) => console.error('renderRoute failed:', e));
+    }
+}
+
+/** Register (once) the hashchange listener; guarded by `authenticated`. */
+function ensureHashListener() {
+    if (hashListenerRegistered) return;
+    hashListenerRegistered = true;
+    window.addEventListener('hashchange', () => {
+        if (!authenticated || !currentUser) return;
+        renderRoute().catch((e) => console.error('renderRoute failed:', e));
+    });
+}
+
+/** Repaint the role bar highlight, if it has been rendered. */
+function repaintRoleBar(mode) {
+    if (typeof paintRoleBar === 'function') paintRoleBar(mode);
+}
+
+/**
+ * Render the view matching the current hash (role guards enforced here).
+ * Parent: empty/unknown → #/parent via replaceState. Child: any
+ * non-#/child hash (incl. #/parent…) → #/child via replaceState.
+ */
+async function renderRoute() {
+    if (!authenticated || !currentUser) return;
+    const parentApp = byId('parent-app');
+    const hash = window.location.hash || '';
+    const route = parseHash(hash);
+
+    if (currentUser.role === 'child') {
+        if (hash !== '#/child') {
+            window.history.replaceState(null, '', '#/child');
+        }
+        repaintRoleBar('child');
+        await enterChildView();
+        return;
+    }
+
+    // Parent role.
+    if (!route) {
+        window.history.replaceState(null, '', '#/parent');
+    }
+    if (route && route.name === 'child') {
+        repaintRoleBar('child');
+        await enterChildView();
+        return;
+    }
+    setVisible('child-app', false);
+    setVisible('parent-app', true);
+    repaintRoleBar('parent');
+    if (!parentApp) return;
+    switch (route ? route.name : 'tripList') {
+        case 'tripEditor':
+            renderTripEditor(parentApp, route.tripId, { onBack: () => navigate('#/parent') });
+            break;
+        case 'liveRun':
+            onStartRunView(parentApp);
+            break;
+        case 'themeEditor':
+            renderThemeEditor(parentApp, { onBack: () => navigate('#/parent') });
+            break;
+        default:
+            renderParentTripList();
+    }
+}
+
 /**
  * Enter the Child View.  main.js is imported dynamically (see below) so that
  * Login and Parent Manager never pull in the child map modules at startup —
@@ -125,13 +235,9 @@ function renderParentTripList() {
         return;
     }
     renderTripList(parentApp, {
-        onEditTrip: (tripId) => {
-            renderTripEditor(parentApp, tripId, { onBack: renderParentTripList });
-        },
-        onStartRun,
-        onOpenThemeColors: () => {
-            renderThemeEditor(parentApp, { onBack: renderParentTripList });
-        },
+        onEditTrip: (tripId) => navigate(`#/parent/trips/${tripId}`),
+        onStartRun: () => navigate('#/parent/run'),
+        onOpenThemeColors: () => navigate('#/parent/theme'),
     });
 }
 
@@ -144,24 +250,42 @@ function renderParentTripList() {
  * temporary notice (alert + console) so the parent knows what they clicked.
  */
 function enterParentView() {
-    setVisible('child-app', false);
-    setVisible('parent-app', true);
-    renderParentTripList();
+    // Route through the hash so Back/Forward and the role-bar highlight
+    // stay in sync. When already at a parent hash, navigate() renders.
+    const hash = window.location.hash || '';
+    const route = parseHash(hash);
+    if (!route) {
+        // Parent with empty/unknown hash: default to #/parent in place.
+        if (authenticated && currentUser && currentUser.role === 'parent') {
+            window.history.replaceState(null, '', '#/parent');
+            renderRoute().catch((e) => console.error('renderRoute failed:', e));
+            return;
+        }
+        navigate('#/parent');
+    } else if (route.name === 'child') {
+        navigate('#/parent');
+    } else {
+        navigate(hash);
+    }
 }
 
 /**
- * Navigate to the live run panel.  renderLiveRunPanel() re-renders itself
- * after every action (respond / skip / add stop), so onDone just needs to
- * return to the trip list once the parent clicks "Back to Trips".
+ * Render the live run panel into #parent-app. renderLiveRunPanel()
+ * re-renders itself after every action, so onDone just returns to the
+ * trip list once the parent clicks "Back to Trips".
  */
-function onStartRun() {
-    const parentApp = byId('parent-app');
+function onStartRunView(parentApp = byId('parent-app')) {
     if (!parentApp) {
         return;
     }
     renderLiveRunPanel(parentApp, {
-        onDone: renderParentTripList,
+        onDone: () => navigate('#/parent'),
     });
+}
+
+/** Trip-list onStartRun callback: drives navigation via the hash. */
+function onStartRun() {
+    navigate('#/parent/run');
 }
 
 /**
@@ -178,26 +302,26 @@ function showRoleBarFor(user) {
     if (bar) {
 
         // Re-render the bar so the active button highlight tracks the current
-        // mode after a switch.
+        // mode after a switch. Exposed via paintRoleBar so hash-driven
+        // rendering (Back/Forward) can repaint the highlight too.
         const paintBar = (mode) => renderRoleBar(bar, user, {
             activeMode: mode,
             onSwitchMode: (next) => {
-                if (next === 'child') {
-                    enterChildView();
-                } else {
-                    enterParentView();
-                }
+                // Drive navigation through the hash; renderRoute() (via
+                // hashchange, or directly when already there) repaints.
+                navigate(next === 'child' ? '#/child' : '#/parent');
                 paintBar(next);
             },
             onLogout: handleLogout,
         });
+        paintRoleBar = paintBar;
 
-        paintBar(isParent ? 'parent' : 'child');
+        const route = parseHash(window.location.hash || '');
+        paintBar(route && route.name === 'child' ? 'child' : (isParent ? 'parent' : 'child'));
     }
     setVisible('parent-app', isParent);
     if (isParent) {
-        // Initial parent-mode entry: render the trip list now so it is ready
-        // before the user's first click.
+        // Initial parent-mode entry via the hash (defaults to #/parent).
         enterParentView();
     }
 }
@@ -208,6 +332,10 @@ function showRoleBarFor(user) {
  */
 async function handleLogout() {
     await requestLogout();
+    authenticated = false;
+    currentUser = null;
+    paintRoleBar = null;
+    window.history.replaceState(null, '', '#');
     hideAppViews();
     showLogin();
     const overlay = byId('auth-overlay');
@@ -289,20 +417,28 @@ export async function bootstrap() {
         // 401 (expected when logged out) or any other failure: show the login
         // screen rather than a blank page — the user can retry by reloading.
         console.warn('Auth check failed (status %s):', (e && e.status) || 'unknown', e);
+        authenticated = false;
+        currentUser = null;
         hideLogin();
         showLoginScreen();
         return 'login';
     }
 
     hideLogin();
+    currentUser = me;
+    authenticated = true;
+    ensureHashListener();
 
     if (me && me.role === 'parent') {
         showRoleBarFor(me);
         return 'parent';
     }
 
-    // Default (and explicit 'child') → Child View.
+    // Default (and explicit 'child') → Child View, forced to #/child.
     showRoleBarFor(me);
+    if ((window.location.hash || '') !== '#/child') {
+        window.history.replaceState(null, '', '#/child');
+    }
     await enterChildView();
     return 'child';
 }
@@ -323,4 +459,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-export { hideLogin, showLogin, showLoginScreen, enterChildView, enterParentView, showRoleBarFor, handleLogout };
+export { hideLogin, showLogin, showLoginScreen, enterChildView, enterParentView, showRoleBarFor, handleLogout, navigate, parseHash, renderRoute, onStartRun };
