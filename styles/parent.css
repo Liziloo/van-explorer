@@ -13,6 +13,8 @@
     --pe-border: #d9e2ea;
     --pe-primary: var(--ve-bg-dark, #3d348b);
     --pe-primary-dark: var(--ve-secondary, #7678ed);
+    --pe-accent: var(--ve-accent, #f7b801);
+    --pe-accent-warm: var(--ve-accent-warm, #f18701);
     --pe-danger: var(--ve-danger, #f35b04);
     --pe-danger-light: #fff0e5;
     --pe-radius: 10px;

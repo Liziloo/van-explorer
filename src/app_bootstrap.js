@@ -21,6 +21,7 @@
  * future parent trip list survive role switches.
  */
 import { apiGet } from './services/api_client.js';
+import { loadAndApplyTheme } from './services/theme_client.js';
 import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 import { renderTripList } from './parent/trip_list.js';
 import { renderTripEditor } from './parent/trip_editor.js';
@@ -324,6 +325,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // a flash of the parent workspace for a logged-out user.
     hideAppViews();
     showLogin();
+    // Apply the cached theme immediately, then refresh from GET /api/theme.
+    // Fire-and-forget: loadAndApplyTheme swallows offline errors internally,
+    // so it must never block the auth bootstrap below.
+    loadAndApplyTheme().catch((e) => console.warn('loadAndApplyTheme failed:', e));
     setupServiceWorker();
     bootstrap().catch((e) => {
         console.error('Bootstrap failed:', e);
