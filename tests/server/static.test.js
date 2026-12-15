@@ -33,6 +33,7 @@ describe('static front end', () => {
     assert.match(res.text, /<title>Van Explorer<\/title>/);
     assert.match(res.text, /src="src\/app_bootstrap\.js"/);
     assert.match(res.text, /href="styles\/main\.css"/);
+    assert.equal(res.headers['referrer-policy'], 'strict-origin-when-cross-origin');
   });
 
   it('GET /styles/main.css returns 200', async () => {

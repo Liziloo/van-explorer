@@ -74,6 +74,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   // same-origin fetches.
   app.use(
     helmet({
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
         useDefaults: false,
         directives: {
