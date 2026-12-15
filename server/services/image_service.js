@@ -12,7 +12,16 @@ import { insertImage, getImageById, deleteImageById, assertImageTargetOwner } fr
 import config from '../config.js';
 
 // Allowed upload MIME types (anything else is rejected before we touch the disk).
-const UPLOAD_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const UPLOAD_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/tiff',
+  'image/avif',
+  'image/heic',
+];
 
 // WebP output sizes. `withoutEnlargement` keeps small source images at their
 // original size so we never upscale (and never lose quality).
