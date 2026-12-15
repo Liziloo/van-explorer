@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    # Load runtime configuration (PORT, DB_PATH, UPLOAD_DIR,
+    # SESSION_SECRET, GOOGLE_ROUTES_API_KEY, ...) from .env.
+    # Copy .env.example to .env first: cp .env.example .env
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    volumes:
+      # Persistent SQLite database and uploaded images.
+      # Matches the DB_PATH (./data/app.db) and UPLOAD_DIR
+      # (./data/uploads) defaults in server/config.js.
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      # node:24-slim ships neither curl nor wget, so probe with Node's
+      # built-in fetch. GET /api/health is public and returns 200 only
+      # when the database answers (see server/app.js).
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
