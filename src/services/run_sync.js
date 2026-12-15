@@ -10,6 +10,12 @@
  * - sustained-deviation checks that trigger a server-side reroute.
  * - visibility-gated polling of the active run.
  *
+ * Mutations (discovery, choice selection, runtime state) go through the
+ * offline outbox sync service (`syncService.executeOrQueue`): they are sent
+ * immediately when online and queued for replay on network/5xx failures.
+ * A successful poll triggers `syncService.flushOutbox()` so queued mutations
+ * replay once connectivity is confirmed.
+ *
  * All requests go through api_client.js / route_service.js — authorization
  * (parent vs child) is enforced server-side; there are no direct routing
  * URLs or API keys in this module.
@@ -17,15 +23,33 @@
 
 import { apiGet, apiPatch, apiPost } from './api_client.js';
 import { createDeviationDetector } from './deviation_detector.js';
+import { createOfflineStore } from './offline_store.js';
 import { fetchRunRoute } from './route_service.js';
+import { createSyncService } from './sync_service.js';
 
 const STATE_THROTTLE_MS = 25000;
 const DEFAULT_POLL_INTERVAL_MS = 45000;
 
 /**
+ * Default outbox sync service: dispatches queued mutations through
+ * api_client.js, keyed on the mutation method.
+ */
+function createDefaultSyncService() {
+  return createSyncService({
+    store: createOfflineStore(),
+    sendFn: ({ method, url, body }) => {
+      if (method === 'PATCH') return apiPatch(url, body);
+      return apiPost(url, body);
+    },
+  });
+}
+
+/**
  * @param {number|string} runId
  * @param {{ onRunUpdated?: (run: object) => void,
- *           onRouteUpdated?: (route: object) => void }} [callbacks]
+ *           onRouteUpdated?: (route: object) => void,
+ *           syncService?: { executeOrQueue: (item: object) => Promise<object>,
+ *             flushOutbox: () => Promise<object> } }} [callbacks]
  * @returns {{
  *   sendDiscovery: (poiId: number|string) => Promise<object>,
  *   sendChoiceSelection: (groupId: number|string, choiceId: number|string) => Promise<object>,
@@ -35,8 +59,9 @@ const DEFAULT_POLL_INTERVAL_MS = 45000;
  *   stopPolling: () => void,
  * }}
  */
-export function createRunSync(runId, { onRunUpdated, onRouteUpdated } = {}) {
+export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService: injectedSyncService } = {}) {
   const deviationDetector = createDeviationDetector();
+  const syncService = injectedSyncService ?? createDefaultSyncService();
 
   let lastStateSentAtMs = null;
   let lastSentCurLeg;
@@ -44,16 +69,28 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated } = {}) {
   let pollTimer = null;
 
   async function sendDiscovery(poiId) {
-    return apiPost('/api/runs/' + runId + '/discoveries', {
-      run_poi_id: poiId,
-      client_mutation_id: crypto.randomUUID(),
+    const clientMutationId = crypto.randomUUID();
+    return syncService.executeOrQueue({
+      method: 'POST',
+      url: '/api/runs/' + runId + '/discoveries',
+      body: {
+        run_poi_id: poiId,
+        client_mutation_id: clientMutationId,
+      },
+      clientMutationId,
     });
   }
 
   async function sendChoiceSelection(groupId, choiceId) {
-    return apiPost('/api/runs/' + runId + '/choice-groups/' + groupId + '/select', {
-      run_choice_id: choiceId,
-      client_mutation_id: crypto.randomUUID(),
+    const clientMutationId = crypto.randomUUID();
+    return syncService.executeOrQueue({
+      method: 'POST',
+      url: '/api/runs/' + runId + '/choice-groups/' + groupId + '/select',
+      body: {
+        run_choice_id: choiceId,
+        client_mutation_id: clientMutationId,
+      },
+      clientMutationId,
     });
   }
 
@@ -80,7 +117,11 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated } = {}) {
     if (hasStop) lastSentCurStop = state.cur_stop;
 
     try {
-      return await apiPatch('/api/runs/' + runId + '/state', state);
+      return await syncService.executeOrQueue({
+        method: 'PATCH',
+        url: '/api/runs/' + runId + '/state',
+        body: state,
+      });
     } catch (err) {
       lastStateSentAtMs = null; // allow the next call to retry immediately
       throw err;
@@ -106,6 +147,12 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated } = {}) {
       const run = await apiGet('/api/runs/active');
       if (run && typeof onRunUpdated === 'function') {
         onRunUpdated(run);
+      }
+      // Poll succeeded => connectivity is back; replay any queued mutations.
+      try {
+        void syncService.flushOutbox()?.catch?.(() => {});
+      } catch {
+        // Background poll: a flush failure must not break the poll cycle.
       }
     } catch {
       // Background poll: ignore transient failures; the next tick retries.
