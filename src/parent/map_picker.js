@@ -1,4 +1,6 @@
 // map_picker.js — Leaflet coordinate picker modal (parent side)
+import { apiGet } from "../services/api_client.js";
+
 const DEFAULT_CENTER = [39.2031, -84.5120];
 
 function isFiniteNumber(v) {
@@ -23,6 +25,22 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
   title.textContent = "Pick Coordinates";
   title.style.margin = "0 0 10px";
   box.appendChild(title);
+
+  // Compact address search above the map (explicit Search/Enter only).
+  const searchBar = document.createElement("div");
+  searchBar.className = "pe-map-search";
+  const searchInput = document.createElement("input");
+  searchInput.type = "search";
+  searchInput.placeholder = "Search address or place…";
+  const searchBtn = document.createElement("button");
+  searchBtn.type = "button";
+  searchBtn.textContent = "Search";
+  searchBar.append(searchInput, searchBtn);
+  box.appendChild(searchBar);
+
+  const resultsEl = document.createElement("div");
+  resultsEl.className = "pe-map-results";
+  box.appendChild(resultsEl);
 
   const mapEl = document.createElement("div");
   mapEl.style.cssText = "width:100%;height:340px;border-radius:6px";
@@ -52,11 +70,54 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
 
   const marker = L.marker(center, { draggable: true }).addTo(map);
   const position = { lat: center[0], lng: center[1] };
+  // { city, county, state } of the clicked search result, if any; cleared
+  // when the marker is dragged/clicked away from that result.
+  let selectedPlace = null;
 
   function updateReadout() {
     readout.textContent = `lat: ${fmt(position.lat)}   lng: ${fmt(position.lng)}`;
   }
   updateReadout();
+
+  async function runSearch() {
+    const q = searchInput.value.trim();
+    resultsEl.replaceChildren();
+    if (!q) return;
+    let results = [];
+    try {
+      const data = await apiGet('/api/geocode?q=' + encodeURIComponent(q));
+      results = (data && Array.isArray(data.results) ? data.results : []).slice(0, 5);
+    } catch {
+      results = [];
+    }
+    for (const result of results) {
+      if (!isFiniteNumber(result.lat) || !isFiniteNumber(result.lng)) continue;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = result.display_name || `${result.lat}, ${result.lng}`;
+      btn.addEventListener("click", () => {
+        selectedPlace = {
+          city: result.city || "",
+          county: result.county || "",
+          state: result.state || "",
+        };
+        position.lat = result.lat;
+        position.lng = result.lng;
+        marker.setLatLng([result.lat, result.lng]);
+        map.setView([result.lat, result.lng], 14);
+        updateReadout();
+      });
+      resultsEl.appendChild(btn);
+    }
+  }
+
+  searchBtn.addEventListener("click", runSearch);
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runSearch();
+    }
+  });
 
   function close() {
     map.remove();
@@ -64,7 +125,9 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
   }
 
   useBtn.addEventListener("click", () => {
-    const picked = { lat: position.lat, lng: position.lng };
+    const picked = selectedPlace
+      ? { lat: position.lat, lng: position.lng, city: selectedPlace.city, county: selectedPlace.county, state: selectedPlace.state }
+      : { lat: position.lat, lng: position.lng };
     close();
     if (typeof onPick === "function") onPick(picked);
   });
@@ -74,12 +137,14 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
   });
 
   marker.on("drag", () => {
+    selectedPlace = null;
     const p = marker.getLatLng();
     position.lat = p.lat;
     position.lng = p.lng;
     updateReadout();
   });
   map.on("click", (e) => {
+    selectedPlace = null;
     marker.setLatLng(e.latlng);
     position.lat = e.latlng.lat;
     position.lng = e.latlng.lng;

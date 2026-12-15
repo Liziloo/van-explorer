@@ -780,6 +780,75 @@
     font-size: 0.85rem;
 }
 
+/* Compact address search above the map (map_picker.js) */
+.pe-map-search {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.pe-map-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 0.9rem;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    background: #fff;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+}
+
+.pe-map-search input:focus {
+    outline: none;
+    border-color: var(--pe-primary);
+    box-shadow: 0 0 0 3px rgba(14, 124, 102, 0.18);
+}
+
+.pe-map-search button {
+    flex-shrink: 0;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-family: var(--pe-font);
+    color: #fff;
+    background: var(--pe-primary);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.pe-map-search button:hover {
+    background: var(--pe-primary-dark);
+}
+
+.pe-map-results {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.pe-map-results:empty {
+    display: none;
+}
+
+.pe-map-results button {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+    font-family: var(--pe-font);
+    color: var(--pe-text);
+    text-align: left;
+    background: #f8fafb;
+    border: 1px solid var(--pe-border);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.pe-map-results button:hover {
+    background: #e8f1ee;
+}
+
 /* ============================================================ form grids */
 /* Shared field layout for stop / POI / choice add-edit forms, whose labels
    are plain <label> wrappers around their inputs. */
