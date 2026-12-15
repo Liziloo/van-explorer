@@ -162,7 +162,7 @@
     padding: 6px 12px;
     background: var(--ve-bg-dark, #3d348b);
     border-bottom: 3px solid var(--ve-accent, #f7b801);
-    color: #fff;
+    color: var(--ve-text-on-dark);
     font-family: var(--pe-font);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
@@ -330,7 +330,7 @@
     font-size: 0.92rem;
     font-weight: 600;
     font-family: var(--pe-font);
-    color: #fff;
+    color: var(--ve-text-on-dark);
     background: var(--ve-bg-dark, #3d348b);
     border: none;
     border-radius: 6px;
@@ -678,7 +678,7 @@
 /* Primary / toggle button variants */
 .pe-btn--primary {
     background: var(--ve-bg-dark, #3d348b);
-    color: #fff;
+    color: var(--ve-text-on-dark);
 }
 
 .pe-btn--primary:hover:not(:disabled) {
