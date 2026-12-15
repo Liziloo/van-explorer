@@ -1,14 +1,16 @@
 /**
  * trip_list.js — Parent Manager trip list UI (Vanilla ES6+, no dependencies).
  *
- * renderTripList(container, { onEditTrip }):
+ * renderTripList(container, { onEditTrip, onStartRun }):
  *   - Loads GET /api/trips and renders each trip's name, description, and
  *     updated timestamp as a card in a list.
  *   - "Create New Trip" form: POST /api/trips with name, description?, sort_order.
  *   - Per trip: Edit (delegates to onEditTrip(trip.id)),
  *     Duplicate (POST /api/trips/:id/duplicate), Delete (window.confirm,
- *     DELETE /api/trips/:id), and a disabled "Start Trip Run" placeholder
- *     (title="Coming in Phase 6").
+ *     DELETE /api/trips/:id), and a "Start Trip Run" button (POST
+ *     /api/trips/:id/runs, then onStartRun()).
+ *   - On load, checks GET /api/runs/active; if a run is active, shows a
+ *     "View Active Run" button in the header (calls onStartRun()).
  *   - All API validation/auth errors surface inline (per-action error slot +
  *     a shared error banner), reusing errorText() from auth_ui.js.
  *
@@ -43,12 +45,13 @@ function formatUpdatedAt(value) {
  * @param {{ id: number, name?: string, description?: string|null, sort_order?: number, updated_at?: string|null }} trip
  * @param {{
  *   onEditTrip?: (tripId: number) => void,
+ *   onStartRun?: () => void,
  *   showBanner: (message: string) => void,
  *   refresh: () => Promise<void>,
  * }} handlers
  */
 function renderTripCard(ul, trip, handlers) {
-    const { onEditTrip, showBanner, refresh } = handlers;
+    const { onEditTrip, onStartRun, showBanner, refresh } = handlers;
 
     const li = document.createElement('li');
     li.className = 'pe-trip-card';
@@ -64,8 +67,7 @@ function renderTripCard(ul, trip, handlers) {
             <button type="button" class="pe-btn pe-btn--secondary pe-trip-card__btn pe-trip-card__btn--edit">Edit</button>
             <button type="button" class="pe-btn pe-btn--secondary pe-trip-card__btn pe-trip-card__btn--duplicate">Duplicate</button>
             <button type="button" class="pe-btn pe-btn--danger pe-trip-card__btn pe-trip-card__btn--delete">Delete</button>
-            <button type="button" class="pe-btn pe-trip-card__btn pe-trip-card__btn--run"
-                    disabled title="Coming in Phase 6">Start Trip Run</button>
+            <button type="button" class="pe-btn pe-trip-card__btn pe-trip-card__btn--run">Start Trip Run</button>
         </div>
     `;
 
@@ -76,6 +78,7 @@ function renderTripCard(ul, trip, handlers) {
     const editBtn = li.querySelector('.pe-trip-card__btn--edit');
     const duplicateBtn = li.querySelector('.pe-trip-card__btn--duplicate');
     const deleteBtn = li.querySelector('.pe-trip-card__btn--delete');
+    const runBtn = li.querySelector('.pe-trip-card__btn--run');
 
     const name = (trip.name && String(trip.name).trim() !== '') ? trip.name : `Trip #${trip.id}`;
     nameEl.textContent = name;
@@ -113,6 +116,7 @@ function renderTripCard(ul, trip, handlers) {
         editBtn.disabled = disabled;
         duplicateBtn.disabled = disabled;
         deleteBtn.disabled = disabled;
+        runBtn.disabled = disabled;
     }
 
     editBtn.addEventListener('click', () => {
@@ -157,6 +161,29 @@ function renderTripCard(ul, trip, handlers) {
         }
     });
 
+    runBtn.addEventListener('click', async () => {
+        clearError();
+        if (!window.confirm(`Start a run for "${name}"?`)) {
+            return;
+        }
+        setButtonsDisabled(true);
+        runBtn.textContent = 'Starting…';
+        try {
+            await apiPost(`/api/trips/${trip.id}/runs`, {});
+            if (typeof onStartRun === 'function') {
+                onStartRun();
+            } else {
+                showBanner('Trip run started.');
+                await refresh();
+            }
+        } catch (err) {
+            showError(err);
+        } finally {
+            setButtonsDisabled(false);
+            runBtn.textContent = 'Start Trip Run';
+        }
+    });
+
     ul.appendChild(li);
 }
 
@@ -170,16 +197,19 @@ function renderTripCard(ul, trip, handlers) {
  * actions.
  *
  * @param {HTMLElement} container  e.g. the #parent-app element.
- * @param {{ onEditTrip?: (tripId: number) => void }} [options]
+ * @param {{ onEditTrip?: (tripId: number) => void, onStartRun?: () => void }} [options]
  *        onEditTrip is invoked with the trip id when its Edit button is
  *        clicked. (The full trip editor lands in Step 4.2b — until then the
  *        bootstrap shows a temporary notice.)
+ *        onStartRun is invoked after a trip run is started (or when
+ *        "View Active Run" is clicked for an already-active run) so the
+ *        caller can navigate to the live run panel.
  */
 export async function renderTripList(container, options = {}) {
     if (!container) {
         throw new TypeError('renderTripList requires a container element');
     }
-    const { onEditTrip } = options;
+    const { onEditTrip, onStartRun } = options;
 
     container.innerHTML = '';
     container.classList.add('parent-app');
@@ -189,6 +219,9 @@ export async function renderTripList(container, options = {}) {
     panel.innerHTML = `
         <h2>Trip Management</h2>
         <p class="pe-triplist__banner" role="alert" hidden></p>
+        <div class="pe-triplist__header">
+            <button type="button" class="pe-btn pe-btn--primary pe-triplist__view-run" hidden>View Active Run</button>
+        </div>
 
         <section class="pe-trip-create" aria-labelledby="pe-trip-create-title">
             <h3 id="pe-trip-create-title" class="pe-trip-create__title">Create New Trip</h3>
@@ -222,6 +255,7 @@ export async function renderTripList(container, options = {}) {
     `;
 
     const banner = panel.querySelector('.pe-triplist__banner');
+    const viewRunBtn = panel.querySelector('.pe-triplist__view-run');
     const nameInput = panel.querySelector('#pe-trip-name');
     const descInput = panel.querySelector('#pe-trip-description');
     const sortOrderInput = panel.querySelector('#pe-trip-sort-order');
@@ -236,6 +270,12 @@ export async function renderTripList(container, options = {}) {
         banner.textContent = message;
         banner.hidden = !message;
     }
+
+    viewRunBtn.addEventListener('click', () => {
+        if (typeof onStartRun === 'function') {
+            onStartRun();
+        }
+    });
 
     function setFieldError(inputEl, errorEl, message) {
         if (message) {
@@ -281,7 +321,7 @@ export async function renderTripList(container, options = {}) {
             } else {
                 statusEl.hidden = true;
                 for (const trip of trips) {
-                    renderTripCard(listEl, trip, { onEditTrip, showBanner, refresh: loadTrips });
+                    renderTripCard(listEl, trip, { onEditTrip, onStartRun, showBanner, refresh: loadTrips });
                 }
             }
         } catch (err) {
@@ -346,6 +386,14 @@ export async function renderTripList(container, options = {}) {
     });
 
     container.appendChild(panel);
+    try {
+        await apiGet('/api/runs/active');
+        viewRunBtn.hidden = false;
+    } catch (err) {
+        if (!(err instanceof ApiClientError && err.status === 404)) {
+            showBanner(errorText(err));
+        }
+    }
     await loadTrips();
     nameInput.focus();
 }
