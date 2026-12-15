@@ -1,0 +1,154 @@
+/**
+ * run_adapter.js — adapt a hydrated active run (GET /api/runs/active) to the
+ * view shape consumed by map_service.js / geographic_service.js /
+ * time_engine.js (data.trip.legs, data.stops, data.pois, data.timeReferences,
+ * discoveredIds, userChoices), plus the no-active-run card. Vanilla ES6+.
+ */
+import { apiGet } from './api_client.js';
+
+/**
+ * Decode a Google encoded polyline into [{ lat, lng }, ...].
+ * Returns [] for empty/non-string input; stops at a truncated tail.
+ * @param {string} encoded
+ * @returns {Array<{lat:number,lng:number}>}
+ */
+export function decodePolyline(encoded) {
+    if (typeof encoded !== 'string' || encoded.length === 0) return [];
+    const points = [];
+    let index = 0, lat = 0, lng = 0;
+    const nextDelta = () => {
+        let value = 0, shift = 0, component;
+        do {
+            if (index >= encoded.length) return null;
+            component = encoded.charCodeAt(index++) - 63;
+            value += (component & 0x1f) << shift;
+            shift += 5;
+        } while (component >= 0x20);
+        return value & 1 ? (value + 1) / -2 : value / 2;
+    };
+    let dLat;
+    while (index < encoded.length && (dLat = nextDelta()) !== null) {
+        lat += dLat;
+        const dLng = nextDelta();
+        if (dLng === null) break;
+        lng += dLng;
+        points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+    }
+    return points;
+}
+
+/** GET /api/runs/active; resolves null when no run is active (404). */
+export async function fetchActiveRunData() {
+    try {
+        return await apiGet('/api/runs/active');
+    } catch (err) {
+        if (err && err.status === 404) return null;
+        throw err;
+    }
+}
+
+/**
+ * Convert a hydrated run (legs[].run_stops[].run_choice_groups[].run_choices[],
+ * pois, choice_states, discoveries, time_references, route_geom) into the
+ * shape the child services expect. Returns null for a null/undefined run.
+ */
+export function normalizeRunToTripView(run) {
+    if (!run) return null;
+    const runLegs = Array.isArray(run.legs) ? run.legs : [];
+    const runPois = Array.isArray(run.pois) ? run.pois : [];
+
+    const stops = runLegs.flatMap((leg) => (leg.run_stops || []).map((s) => ({
+        ...s,
+        type: s.stop_type || 'destination',
+        description: s.description || '',
+        location: { latitude: s.lat, longitude: s.lng },
+        choiceGroups: (s.run_choice_groups || []).map((g) => ({
+            id: g.id, title: g.name, name: g.name, prompt_text: g.prompt_text ?? null,
+            choices: (g.run_choices || []).map((c) => ({
+                id: c.id, name: c.label, label: c.label, image_id: c.image_id ?? null,
+            })),
+        })),
+    })));
+
+    const pois = runPois.map((p) => ({
+        ...p,
+        legId: p.leg_id ?? null,
+        description: p.description || '',
+        trivia: p.trivia || '',
+        location: { latitude: p.lat, longitude: p.lng },
+    }));
+
+    const legs = runLegs.map((leg) => {
+        const legStops = leg.run_stops || [];
+        return {
+            id: leg.id, name: leg.name ?? null,
+            startStopId: legStops[0]?.id ?? null,
+            endStopId: legStops[legStops.length - 1]?.id ?? null,
+            poiIds: runPois.filter((p) => p.leg_id === leg.id).map((p) => p.id),
+        };
+    });
+
+    const discoveredIds = new Set();
+    for (const p of runPois) if (p.status === 'discovered') discoveredIds.add(p.id);
+    for (const d of run.discoveries || []) if (d?.poi_id != null) discoveredIds.add(d.poi_id);
+
+    // Map by group_id; also bracket-accessible ([groupId]) for object callers.
+    const choiceStatesByGroup = new Map();
+    const userChoices = {};
+    for (const state of run.choice_states || []) {
+        if (state?.group_id == null) continue;
+        choiceStatesByGroup.set(state.group_id, state);
+        choiceStatesByGroup[state.group_id] = state;
+        if (state.selected_choice_id != null) userChoices[state.group_id] = state.selected_choice_id;
+    }
+
+    let routePoints = [];
+    try { routePoints = decodePolyline(run.route_geom); } catch { routePoints = []; }
+
+    const timeReferences = (run.time_references || []).map((ref) => ({
+        ...ref,
+        id: ref.id ?? ref.name,
+        name: ref.name,
+        durationSeconds: Number.isFinite(ref.minutes) ? ref.minutes * 60 : (ref.durationSeconds ?? 0),
+    }));
+
+    const data = {
+        trip: {
+            id: run.trip_id ?? run.id,
+            name: run.title || run.name || '',
+            start: stops[0]?.id ?? null,
+            destination: stops[stops.length - 1]?.id ?? null,
+            legs,
+        },
+        stops, pois, timeReferences,
+    };
+
+    return {
+        run, data, legs, stops, pois, timeReferences,
+        id: run.id, tripId: run.trip_id ?? null,
+        title: run.title || '', status: run.status ?? null,
+        progress: Number.isFinite(run.progress) ? run.progress : 0,
+        curLegId: run.cur_leg_id ?? null, curStopId: run.cur_stop_id ?? null,
+        currentLegIndex: Math.max(0, legs.findIndex((l) => l.id === run.cur_leg_id)),
+        discoveredIds, choiceStatesByGroup, userChoices,
+        routePoints, routeGeom: run.route_geom ?? null,
+        lastLat: run.last_lat ?? null, lastLng: run.last_lng ?? null,
+        lastGpsAt: run.last_gps_at ?? null,
+    };
+}
+
+/** Kid-friendly empty state; parents also get an "Open Parent Manager" button. */
+export function renderNoActiveRun(container, { isParent = false, onOpenParent } = {}) {
+    if (!container) return;
+    container.innerHTML = `
+        <div class="no-active-run-card" role="status">
+            <h2>🚐 No active trip started yet</h2>
+            <p>Ask a grown-up to start a trip, then hop in and explore!</p>
+            ${isParent ? '<button type="button" class="no-active-run-btn" data-open-parent>Open Parent Manager</button>' : ''}
+        </div>`;
+    if (isParent && typeof onOpenParent === 'function') {
+        container.querySelector?.('[data-open-parent]')
+            ?.addEventListener('click', () => onOpenParent());
+    }
+}
+
