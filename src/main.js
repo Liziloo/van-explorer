@@ -1,7 +1,7 @@
-import { loadTripData } from './data_loader.js';
 import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
-import { getRouteMetadata } from './services/route_service.js';
+import { fetchRunRoute } from './services/route_service.js';
+import { fetchActiveRunData, normalizeRunToTripView, decodePolyline, renderNoActiveRun } from './services/run_adapter.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
@@ -17,10 +17,10 @@ import { getGeographicContext } from './services/geographic_service.js';
  */
 
 let USE_REAL_GPS = true;
-const saved = localStorage.getItem('van_explorer_discoveries');
-const discoveredIds = new Set(saved ? JSON.parse(saved) : []);
-const savedChoices = localStorage.getItem('van_explorer_choices');
-const userChoices = savedChoices ? JSON.parse(savedChoices) : {};
+// Populated from the active run in runChildApp() (normalizeRunToTripView);
+// the server-side run state is the source of truth, not localStorage.
+let discoveredIds = new Set();
+let userChoices = {};
 let milestonesRendered = false;
 let isTrackingVan = false;
 let lastAutoOpenedStopId = null;
@@ -129,7 +129,16 @@ async function runChildApp() {
     let cumulativeDistances = [];
 
     try {
-        const data = await loadTripData('data/real-trip.json');
+        const run = await fetchActiveRunData();
+        if (!run) {
+            renderNoActiveRun(document.getElementById('map') || document.body);
+            return;
+        }
+
+        const normalized = normalizeRunToTripView(run);
+        const data = normalized.data;
+        discoveredIds = normalized.discoveredIds;
+        userChoices = normalized.userChoices;
 
         // Mark already discovered POIs
         discoveredIds.forEach(id => markAsDiscovered(id));
@@ -141,48 +150,52 @@ async function runChildApp() {
 
 
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
-        // legFractions will be computed after route points are fetched
+        // legFractions will be computed after the route points are resolved
 
-        let currentLegIndex = 0;
+        let currentLegIndex = normalized.currentLegIndex;
 
         // Initial markers for the first leg
         updateMapView(m, data, currentLegIndex, discoveredIds, undefined, undefined, userChoices, lastCoords, handlePoiDiscovery);
 
-        // Fetch route for each leg individually and store points
-        routePoints = [];
-        for (let i = 0; i < data.trip.legs.length; i++) {
-            const leg = data.trip.legs[i];
-            const startStop = data.stops.find(s => s.id === leg.startStopId);
-            const endStop = data.stops.find(s => s.id === leg.endStopId);
-            if (!startStop || !endStop) {
-                console.warn(`Cannot find stops for leg ${i}`);
-                continue;
-            }
-
-            let legPoints = [];
+        // One whole-run route: prefer the geometry stored on the run, else a
+        // single server-side route refresh from the trip's start stop.
+        routePoints = decodePolyline(run.route_geom);
+        if (!routePoints.length && tripStartStop) {
             try {
-                const legMeta = await getRouteMetadata(
-                    startStop.location,
-                    endStop.location
-                );
-                if (legMeta && legMeta.polyline) {
-                    const tempP = L.Polyline.fromEncoded(legMeta.polyline);
-                    legPoints = tempP.getLatLngs();
-                } else {
-                    legPoints = [
-                        L.latLng(startStop.location.latitude, startStop.location.longitude),
-                        L.latLng(endStop.location.latitude, endStop.location.longitude)
-                    ];
-                }
+                const route = await fetchRunRoute(run.id, tripStartStop.location);
+                routePoints = decodePolyline(route?.route_geom);
             } catch (err) {
-                console.warn(`Route API failed for leg ${i}:`, err);
-                legPoints = [
-                    L.latLng(startStop.location.latitude, startStop.location.longitude),
-                    L.latLng(endStop.location.latitude, endStop.location.longitude)
-                ];
+                console.warn('Route API failed for active run:', err);
             }
-            leg.points = legPoints;
-            routePoints = routePoints.concat(legPoints);
+        }
+        if (!routePoints.length) {
+            // Last resort: straight lines between stops, as before.
+            routePoints = data.stops.map(s => ({
+                lat: s.location.latitude,
+                lng: s.location.longitude,
+            }));
+        }
+
+        // Slice the whole-run route back into per-leg points (leg.points is
+        // still consumed by updateMapView / leg-change handling below).
+        {
+            let legStartIdx = 0;
+            for (const leg of data.trip.legs) {
+                const endStop = data.stops.find(s => s.id === leg.endStopId);
+                let endIdx = routePoints.length - 1;
+                if (endStop) {
+                    let bestDist = Infinity;
+                    for (let i = legStartIdx; i < routePoints.length; i++) {
+                        const pt = routePoints[i];
+                        const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
+                        const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
+                        const d = haversine(endStop.location.latitude, endStop.location.longitude, ptLat, ptLng);
+                        if (d < bestDist) { bestDist = d; endIdx = i; }
+                    }
+                }
+                leg.points = routePoints.slice(legStartIdx, endIdx + 1);
+                legStartIdx = endIdx;
+            }
         }
 
         // Compute legFractions based on cumulative point count
