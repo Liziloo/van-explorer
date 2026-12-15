@@ -9,10 +9,13 @@
  *     button (PATCH /api/runs/:id with stops: [{ action: 'skip', stop_id }]),
  *     plus an Add Unplanned Stop mini-form (name, lat, lng, stop_type)
  *     posted as stops: [{ action: 'add', ... }] on the current leg.
- *   - Leaves <div id="live-choices-slot"> in place for Step 6.2a-2.
+ *   - Populates #live-choices-slot with each run_choice_group: its
+ *     run_choice_states status (available / selected / responded), the choice
+ *     label the child picked, and a response form posting to
+ *     POST /api/runs/:id/choice-groups/:groupId/respond.
  */
 
-import { apiGet, apiPatch } from '../services/api_client.js';
+import { apiGet, apiPatch, apiPost } from '../services/api_client.js';
 import { escapeHtml, errorText } from '../auth/auth_ui.js';
 
 const STATUS_LABEL = { active: 'Active', paused: 'Paused', ended: 'Ended' };
@@ -76,7 +79,11 @@ function panelHtml(run) {
             </form>
             <p class="lvr-error" role="alert" hidden></p>
         </section>
-        <div id="live-choices-slot"></div>`;
+        <section class="lvr-choices">
+            <h3>Choices</h3>
+            <p class="lvr-error" role="alert" hidden></p>
+            <div id="live-choices-slot"></div>
+        </section>`;
 }
 
 /**
@@ -100,10 +107,64 @@ export async function renderLiveRunPanel(container, opts = {}) {
 
     container.innerHTML = panelHtml(run);
 
+    // --- Choice groups: status, picked choice label, and respond form ---
+    const groups = (run.legs || []).flatMap((leg) => (leg.run_stops || [])
+        .flatMap((stop) => stop.run_choice_groups || []));
+    const states = new Map((Array.isArray(run.choice_states) ? run.choice_states : [])
+        .map((state) => [state.group_id, state]));
+    const slot = container.querySelector('#live-choices-slot');
+    if (groups.length === 0) {
+        slot.innerHTML = '<p class="lvr-muted">No choice groups on this run yet.</p>';
+    } else {
+        slot.innerHTML = groups.map((group) => {
+            const state = states.get(group.id) || {};
+            const status = state.status || 'available';
+            const choices = Array.isArray(group.run_choices) ? group.run_choices : [];
+            const picked = choices.find((c) => c.id === state.selected_choice_id);
+            const showResponseForm = status === 'selected';
+            return `
+                <div class="lvr-choice lvr-choice--${escapeHtml(status)}" data-group="${escapeHtml(group.id)}">
+                    <h4 class="lvr-choice__name">${escapeHtml(group.name)}
+                        ${group.prompt_text ? `<small>${escapeHtml(group.prompt_text)}</small>` : ''}</h4>
+                    <span class="lvr-badge lvr-choice__status lvr-choice__status--${escapeHtml(status)}">${escapeHtml(status)}</span>
+                    ${picked
+                        ? `<p class="lvr-choice__picked">Picked: <strong>${escapeHtml(picked.label)}</strong></p>`
+                        : `<p class="lvr-muted">No choice picked yet.</p>`}
+                    ${state.response
+                        ? `<p class="lvr-choice__response">Response: ${escapeHtml(state.response)}</p>` : ''}
+                    ${showResponseForm ? `
+                    <form class="lvr-choice__respond" novalidate data-group="${escapeHtml(group.id)}">
+                        <label>Response <input name="response" required placeholder="Tell the child…"></label>
+                        <button type="submit" class="lvr-btn lvr-btn--primary">Send Response</button>
+                    </form>` : ''}
+                </div>`;
+        }).join('');
+    }
+
     const showError = (msg) => {
-        const el = container.querySelector('.lvr-error[role="alert"]');
+        const el = container.querySelector('.lvr-choices .lvr-error[role="alert"]');
         if (el) { el.textContent = msg; el.hidden = false; }
     };
+
+    container.querySelector('.lvr-choices').addEventListener('submit', async (event) => {
+        const form = event.target.closest('.lvr-choice__respond');
+        if (!form) return;
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        const response = form.elements.response.value.trim();
+        if (!response) { submit.disabled = false; return showError('Response is required.'); }
+        submit.disabled = true;
+        try {
+            await apiPost(
+                `/api/runs/${run.id}/choice-groups/${form.dataset.group}/respond`,
+                { response }
+            );
+            renderLiveRunPanel(container, opts);
+        } catch (err) {
+            submit.disabled = false;
+            showError(errorText(err));
+        }
+    });
 
     container.addEventListener('click', async (event) => {
         const btn = event.target.closest('button[data-back], button[data-status], button[data-skip]');
