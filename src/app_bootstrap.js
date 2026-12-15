@@ -67,22 +67,14 @@ function hideAppViews() {
  * Hide the login overlay.
  */
 function hideLogin() {
-    const overlay = byId('auth-overlay');
-    if (overlay) {
-        overlay.hidden = true;
-        overlay.style.display = 'none';
-    }
+    setVisible('auth-overlay', false);
 }
 
 /**
  * Show the login overlay.
  */
 function showLogin() {
-    const overlay = byId('auth-overlay');
-    if (overlay) {
-        overlay.hidden = false;
-        overlay.style.display = '';
-    }
+    setVisible('auth-overlay', true);
 }
 
 // ---------------------------------------------------------------------------
@@ -193,9 +185,9 @@ function onStartRun() {
  */
 function showRoleBarFor(user) {
     const isParent = user && user.role === 'parent';
+    setVisible('role-bar', true);
     const bar = byId('role-bar');
     if (bar) {
-        bar.hidden = false;
 
         // Re-render the bar so the active button highlight tracks the current
         // mode after a switch.
