@@ -5,6 +5,29 @@
  * discoveredIds, userChoices), plus the no-active-run card. Vanilla ES6+.
  */
 import { apiGet } from './api_client.js';
+import { createOfflineStore } from './offline_store.js';
+
+// offline_store.js exposes a factory (no singleton); lazily build one store
+// and rebuild it if globalThis.indexedDB changes (e.g. test doubles).
+let cachedStore = null;
+let cachedIndexedDB = undefined;
+function getOfflineStore() {
+    const indexedDBImpl = globalThis.indexedDB;
+    if (!cachedStore || cachedIndexedDB !== indexedDBImpl) {
+        cachedStore = createOfflineStore(indexedDBImpl);
+        cachedIndexedDB = indexedDBImpl;
+    }
+    return cachedStore;
+}
+
+function setOfflineBannerVisible(visible) {
+    try {
+        const banner = globalThis.document?.getElementById?.('offline-banner');
+        if (banner) banner.hidden = !visible;
+    } catch {
+        // No DOM (e.g. Node tests) — banner toggling is best-effort.
+    }
+}
 
 /**
  * Decode a Google encoded polyline into [{ lat, lng }, ...].
@@ -37,12 +60,29 @@ export function decodePolyline(encoded) {
     return points;
 }
 
-/** GET /api/runs/active; resolves null when no run is active (404). */
+/**
+ * GET /api/runs/active; resolves null when no run is active (404).
+ * Caches every successful response via saveActiveRun() and hides
+ * #offline-banner. On network (status 0) / 5xx failure, falls back to
+ * loadActiveRun() and shows #offline-banner. 401 (and other statuses) rethrow.
+ */
 export async function fetchActiveRunData() {
     try {
-        return await apiGet('/api/runs/active');
+        const run = await apiGet('/api/runs/active');
+        try {
+            await getOfflineStore().saveActiveRun(run);
+        } catch {
+            // Caching is best-effort; a failed save must not break the live run.
+        }
+        setOfflineBannerVisible(false);
+        return run;
     } catch (err) {
         if (err && err.status === 404) return null;
+        if (err && (err.status === 0 || err.status >= 500)) {
+            const cachedRun = await getOfflineStore().loadActiveRun();
+            setOfflineBannerVisible(true);
+            return cachedRun;
+        }
         throw err;
     }
 }
