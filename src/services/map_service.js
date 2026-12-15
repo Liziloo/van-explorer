@@ -237,8 +237,14 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             return p;
         });
         console.log("MapService: Drawing polyline with", leafletPoints.length, "points");
+        let routeColor = '#7678ed';
+        try {
+            routeColor = getComputedStyle(document.documentElement).getPropertyValue('--ve-secondary').trim() || routeColor;
+        } catch (e) {
+            // Fall back to --ve-secondary default (#7678ed) when CSS variables are unavailable
+        }
         const routeLine = L.polyline(leafletPoints, {
-            color: '#007bff',
+            color: routeColor,
             weight: 6,
             opacity: 0.7
         }).addTo(map);

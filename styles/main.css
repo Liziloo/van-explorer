@@ -1,3 +1,18 @@
+:root {
+    --ve-bg-dark: #3d348b;
+    --ve-secondary: #7678ed;
+    --ve-accent: #f7b801;
+    --ve-accent-warm: #f18701;
+    --ve-danger: #f35b04;
+    --ve-surface: #ffffff;
+    --ve-surface-soft: #f6f5ff;
+    --ve-surface-warm: #fff8e6;
+    --ve-text-dark: #1f1a4d;
+    --ve-text-muted: #5b5680;
+    --ve-border-neutral: #dcd9f2;
+    --ve-success: #24a148;
+}
+
 body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 
 #progress-ribbon {
@@ -6,8 +21,8 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     left: 0;
     width: 100%;
     flex: 0 0 100px;
-    background: rgba(0, 40, 80, 0.9);
-    border-bottom: 4px solid #ffcc00;
+    background: var(--ve-bg-dark);
+    border-bottom: 4px solid var(--ve-accent);
     z-index: 1500;
     display: flex;
     align-items: center;
@@ -32,7 +47,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     flex-direction: column;
     align-items: center;
     transform: translateX(-50%);
-    color: #ffcc00;
+    color: var(--ve-accent);
     font-weight: bold;
     font-size: 14px;
     text-shadow: 3px 3px 5px rgba(0,0,0,1);
@@ -43,7 +58,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .milestone-stem {
     width: 2px;
-    background: #ffcc00;
+    background: var(--ve-accent);
 }
 
 .milestone-high .milestone-stem {
@@ -55,7 +70,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 
 .milestone-label {
-    color: #ffcc00;
+    color: var(--ve-accent);
     font-weight: bold;
     font-size: 14px;
     text-shadow: 3px 3px 5px rgba(0,0,0,1);
@@ -96,8 +111,8 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     background-size: 100px 100px;
 }
 .dashboard-overlay { 
-    position: relative; bottom: auto; width: 100%; background: rgba(0, 40, 80, 0.9); 
-    color: white; padding: 5px; z-index: 1000; text-align: center; border-top: 5px solid #ffcc00;
+    position: relative; bottom: auto; width: 100%; background: var(--ve-bg-dark); 
+    color: white; padding: 5px; z-index: 1000; text-align: center; border-top: 5px solid var(--ve-accent);
     flex: 0 0 auto;
     max-height: none;
     overflow-y: visible;
@@ -108,20 +123,20 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 .location-card {
     position: fixed; top: 10%; left: 10%; right: 10%; bottom: 10%;
-    background: white; border: 8px solid #ffcc00; border-radius: 30px;
+    background: var(--ve-surface); border: 8px solid var(--ve-accent); border-radius: 30px;
     padding: 30px; z-index: 2000; box-shadow: 0 0 50px rgba(0,0,0,0.5);
     overflow-y: auto; display: none;
 }
 .discovery-toast {
     position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-    background: #ffcc00; color: #002850; padding: 20px 40px;
+    background: var(--ve-accent); color: var(--ve-text-dark); padding: 20px 40px;
     border-radius: 50px; font-weight: bold; font-size: 1.5rem;
     z-index: 3000; border: 4px solid white; box-shadow: 0 10px 20px rgba(0,0,0,0.3);
     animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 @keyframes popIn { from { top: -100px; } to { top: 20px; } }
 .close-btn { 
-    display: block; width: 100%; padding: 20px; background: #ff4444; 
+    display: block; width: 100%; padding: 20px; background: var(--ve-danger); 
     color: white; border: none; border-radius: 15px; font-size: 1.5rem; margin-top: 20px;
     cursor: pointer;
 }
@@ -151,19 +166,19 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-size: 1.2rem;
 }
 .trivia {
-    background: #e0f7fa;
+    background: var(--ve-surface-soft);
     padding: 10px 15px;
     border-radius: 10px;
     font-size: 1.2rem;
     margin: 10px 0;
-    color: #002850;
+    color: var(--ve-text-dark);
 }
 .choice-group {
     margin: 15px 0;
 }
 .choice-group-title {
     font-size: 1.6rem;
-    color: #ffcc00;
+    color: var(--ve-bg-dark);
     margin-bottom: 10px;
 }
 .choices-container {
@@ -173,9 +188,9 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     justify-content: center;
 }
 .choice-button {
-    background: #ffcc00;
-    color: #002850;
-    border: 4px solid #ffcc00;
+    background: var(--ve-accent);
+    color: var(--ve-text-dark);
+    border: 4px solid var(--ve-accent);
     border-radius: 30px;
     padding: 20px 40px;
     font-size: 2rem;
@@ -189,10 +204,10 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 .choice-button:hover {
     transform: scale(1.05);
-    background: #ffe066;
+    background: var(--ve-accent-warm);
 }
 .choice-button.selected {
-    background: #28a745;
+    background: var(--ve-success);
     color: white;
     border-color: gold;
     box-shadow: 0 0 20px gold;
@@ -201,10 +216,10 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     margin-top: 10px;
     font-size: 1.8rem;
     font-weight: bold;
-    color: #28a745;
+    color: var(--ve-success);
 }
 .can-you-see {
-    background: #f0f0f0; padding: 15px; border-radius: 10px; margin: 15px 0;
+    background: var(--ve-surface-soft); padding: 15px; border-radius: 10px; margin: 15px 0;
 }
 .dashboard-section {
     margin: 0;
@@ -215,7 +230,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 .dashboard-section h2 {
     font-size: 1rem;
     margin: 0 0 5px 0;
-    color: #ffcc00;
+    color: var(--ve-accent);
 }
 .town-name {
     font-size: 2.5rem;
@@ -224,7 +239,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 .location-context {
     font-size: 1.2rem;
-    color: #ffcc00;
+    color: var(--ve-accent);
     margin: 2px 0;
 }
 .miles-remaining {
@@ -240,19 +255,19 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-size: 1.8rem;
     font-weight: bold;
     margin: 5px 0;
-    color: #ffcc00;
+    color: var(--ve-accent);
 }
 .history-section {
-    background: #e0f7fa;
+    background: var(--ve-surface-soft);
     padding: 15px;
     border-radius: 15px;
     margin: 15px 0;
     font-size: 1.2rem;
-    color: #002850;
+    color: var(--ve-text-dark);
 }
 .history-section h2 {
     font-size: 1.6rem;
-    color: #ffcc00;
+    color: var(--ve-bg-dark);
     margin-bottom: 10px;
 }
 .activities-list {
@@ -262,13 +277,13 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-size: 1.2rem;
 }
 .family-note {
-    background: #fff3cd;
-    border: 4px solid #ffcc00;
+    background: var(--ve-surface-warm);
+    border: 4px solid var(--ve-accent);
     border-radius: 15px;
     padding: 15px;
     margin: 15px 0;
     font-size: 1.2rem;
-    color: #002850;
+    color: var(--ve-text-dark);
 }
 .family-note strong {
     font-size: 1.4rem;
@@ -298,7 +313,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-size: 1.8rem;
 }
 .arrival-mode {
-    background: #28a745 !important;
+    background: var(--ve-success) !important;
     animation: pulse 1.5s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -317,7 +332,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 .next-stop-name {
     font-size: 2.5rem;
     font-weight: bold;
-    color: #ffcc00;
+    color: var(--ve-accent);
 }
 .milestone-start .milestone-label {
     text-align: left;
@@ -335,8 +350,8 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     z-index: 1000;
 }
 .control-button {
-    background: #ffcc00;
-    color: #002850;
+    background: var(--ve-accent);
+    color: var(--ve-text-dark);
     border: 4px solid white;
     padding: 15px 25px;
     border-radius: 20px;
@@ -347,7 +362,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     font-family: inherit;
 }
 .control-button:hover {
-    background: #ffe066;
+    background: var(--ve-accent-warm);
 }
 .control-button:active {
     transform: scale(0.95);
