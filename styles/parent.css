@@ -1500,6 +1500,67 @@
     gap: 6px;
 }
 
+/* Custom presets: wrapper card, badge, and delete action */
+.pe-theme-preset-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pe-theme-preset__badge {
+    align-self: flex-start;
+    padding: 1px 8px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    background: #eceaff;
+    color: var(--pe-primary);
+    border: 1px solid rgba(61, 52, 139, 0.25);
+}
+
+.pe-theme-preset__delete {
+    align-self: flex-start;
+    padding: 4px 10px;
+    font-family: var(--pe-font);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--pe-danger);
+    background: #fff;
+    border: 1px solid rgba(243, 91, 4, 0.35);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.pe-theme-preset__delete:hover:not(:disabled) {
+    background: var(--pe-danger-light);
+}
+
+.pe-theme-preset__delete:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.pe-theme-save-new {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.pe-theme-save-new .pe-label {
+    flex-basis: 100%;
+    margin-bottom: 0;
+}
+
+.pe-theme-new-name {
+    flex: 1;
+    min-width: 180px;
+    width: auto;
+}
+
 .pe-theme-swatch {
     width: 22px;
     height: 22px;
