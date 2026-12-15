@@ -121,7 +121,9 @@ export function createRouteService(
 
     const stops = db
       .prepare(
-        'SELECT name, lat, lng FROM run_stops WHERE run_id = ? AND leg_id = ? ORDER BY sort_order, id',
+        'SELECT s.name, s.lat, s.lng FROM run_stops s ' +
+          'JOIN run_legs l ON l.id = s.leg_id ' +
+          'WHERE l.run_id = ? AND l.id = ? ORDER BY s.sort_order, s.id',
       )
       .all(runId, legId)
       .map((s) => [s.lat, s.lng]);
@@ -190,11 +192,12 @@ export function createRouteService(
 
     const route = data?.routes?.[0];
     const geom = route?.polyline?.encodedPolyline;
-    if (typeof geom !== 'string' || !Number.isFinite(route?.distanceMeters)) {
+    const distMeters = route?.distanceMeters;
+    if (!Array.isArray(data?.routes) || data.routes.length === 0 || typeof geom !== 'string' || !Number.isFinite(distMeters)) {
       throw new ApiError(502, 'routing_provider_error');
     }
 
-    const dist_m = Math.round(route.distanceMeters);
+    const dist_m = Math.round(distMeters);
     const dur_s = parseDurationSeconds(route.duration);
     const points = decodePolyline(geom);
 
