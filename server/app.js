@@ -12,6 +12,7 @@ import { createImageService } from './services/image_service.js';
 import { createTripRouter } from './routes/trip_routes.js';
 import { createTripContentRouter } from './routes/trip_content_routes.js';
 import { createRunRouter } from './routes/run_routes.js';
+import { createThemeRouter } from './routes/theme_routes.js';
 import { createRouteService } from './services/route_service.js';
 
 const require_ = createRequire(import.meta.url);
@@ -127,6 +128,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
     app.use(createTripRouter(db));
     app.use(createTripContentRouter(db));
     app.use(createRunRouter(db, { routeService: routeService ?? createRouteService(db) }));
+    app.use(createThemeRouter(db));
   }
 
   // ------------------------------------------------------------- static front end
