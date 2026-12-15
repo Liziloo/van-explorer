@@ -1,4 +1,4 @@
-export function showLocationCard(poi, discoveredIds, userChoices, currentLocation, onDiscover) {
+export function showLocationCard(poi, discoveredIds, userChoices, currentLocation, onDiscover, onSelectChoice) {
     userChoices = userChoices || {};
     const card = document.getElementById('location-card');
 
@@ -46,7 +46,9 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
 
     // Build photos section
     let photosHtml = '';
-    if (photoUrls.length > 0) {
+    if (poi.image_id != null && poi.image_id !== '') {
+        photosHtml = `<div class="card-photos"><img src="/api/images/${poi.image_id}" alt="${displayName}" class="card-photo" /></div>`;
+    } else if (photoUrls.length > 0) {
         photosHtml = `<div class="card-photos">${photoUrls.map(url =>
             `<img src="${url}" alt="${displayName}" class="card-photo" />`
         ).join('')}</div>`;
@@ -95,15 +97,31 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     let choiceGroupsHtml = '';
     if (choiceGroups.length > 0) {
         choiceGroupsHtml = choiceGroups.map(group => {
-            const selectedChoiceId = userChoices ? userChoices[group.id] : null;
-            const choicesHtml = group.choices.map(choice => {
+            const rawState = userChoices ? userChoices[group.id] : null;
+            // V2: { status, selected_choice_id, response }; legacy: scalar choice id.
+            const state = (rawState && typeof rawState === 'object') ? rawState : null;
+            const selectedChoiceId = state ? state.selected_choice_id : rawState;
+            const isResponded = !!state && state.status === 'responded';
+            const groupTitle = group.name || group.title || '';
+            const promptHtml = group.prompt_text ? `<p class="choice-group-prompt">${group.prompt_text}</p>` : '';
+            const choicesHtml = (group.choices || []).map(choice => {
+                const label = choice.label || choice.name || '';
                 const selectedAttr = selectedChoiceId === choice.id ? ' selected' : '';
-                return `<button class="choice-button${selectedAttr}" data-choice-id="${choice.id}" data-choice-name="${choice.name}" data-group-id="${group.id}">${choice.name}</button>`;
+                const disabledAttr = isResponded ? ' disabled' : '';
+                const imgHtml = (choice.image_id != null && choice.image_id !== '')
+                    ? `<img src="/api/images/${choice.image_id}/thumb" alt="${label}" class="choice-thumbnail" />` : '';
+                return `<button class="choice-button${selectedAttr}" data-choice-id="${choice.id}" data-choice-name="${label}" data-group-id="${group.id}"${disabledAttr}>${imgHtml}${label}</button>`;
             }).join('');
-            const selectedMsgHtml = selectedChoiceId ? '<p class="great-choice">Great choice! 🎉</p>' : '';
+            let trailerHtml = '';
+            if (isResponded && state.response) {
+                trailerHtml = `<p class="choice-response">${state.response}</p>`;
+            } else if (selectedChoiceId) {
+                trailerHtml = '<p class="great-choice">Great choice! 🎉</p>';
+            }
             return `<div class="choice-group" data-group-id="${group.id}">
-                <h2 class="choice-group-title">${group.title}</h2>
-                <div class="choices-container">${choicesHtml}${selectedMsgHtml}</div>
+                <h2 class="choice-group-title">${groupTitle}</h2>
+                ${promptHtml}
+                <div class="choices-container">${choicesHtml}${trailerHtml}</div>
             </div>`;
         }).join('');
     }
@@ -132,6 +150,16 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     `;
     card.style.display = 'block';
 
+    // Map stringified dataset ids back to the original (possibly numeric) ids
+    const originalGroupId = new Map();
+    const originalChoiceId = new Map();
+    for (const group of choiceGroups) {
+        originalGroupId.set(String(group.id), group.id);
+        for (const choice of (group.choices || [])) {
+            originalChoiceId.set(`${group.id}:${choice.id}`, choice.id);
+        }
+    }
+
     // Attach choice button handlers after DOM is built
     const choiceButtons = card.querySelectorAll('.choice-button');
     choiceButtons.forEach(btn => {
@@ -153,11 +181,11 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
             msg.textContent = 'Great choice! 🎉';
             container.appendChild(msg);
 
-            // Save selection to localStorage
-            const groupId = btn.dataset.groupId;
-            if (groupId) {
-                userChoices[groupId] = choiceId;
-                localStorage.setItem('van_explorer_choices', JSON.stringify(userChoices));
+            // Delegate persistence to the caller (server-backed choice state)
+            if (typeof onSelectChoice === 'function') {
+                const groupId = originalGroupId.get(btn.dataset.groupId) ?? btn.dataset.groupId;
+                const origChoiceId = originalChoiceId.get(`${btn.dataset.groupId}:${choiceId}`) ?? choiceId;
+                onSelectChoice(groupId, origChoiceId);
             }
         });
     });
