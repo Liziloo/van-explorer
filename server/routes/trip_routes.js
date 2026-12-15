@@ -32,6 +32,7 @@ import {
   getHydratedTrip,
   duplicateTrip,
 } from '../repositories/trip_content_repository.js';
+import { createGeocodeService } from '../services/geocode_service.js';
 
 /**
  * Parse a numeric route parameter as a positive integer.
@@ -53,11 +54,28 @@ function parseIdParam(value, field) {
  * Build the trip router.
  *
  * @param {import('better-sqlite3').Database} db
+ * @param {{ geocodeService?: { searchAddress: (query: string) => Promise<Array<object>> } }} [options]
  * @returns {import('express').Router}
  */
-export function createTripRouter(db) {
+export function createTripRouter(db, { geocodeService } = {}) {
   const router = Router();
   const { requireAuth, requireParent } = createAuthMiddleware(db);
+  const geocode = geocodeService ?? createGeocodeService();
+
+  // ---------------------------------------------------------- GET /api/geocode
+  // Parent-only address search (server-side Nominatim via geocode service).
+  router.get('/api/geocode', requireParent, async (req, res, next) => {
+    try {
+      const q = req.query.q;
+      if (typeof q !== 'string' || q.trim().length === 0) {
+        return next(ApiError.badRequest('q', 'q must be a non-empty string'));
+      }
+      const results = await geocode.searchAddress(q);
+      res.status(200).json({ results });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // ------------------------------------------------------------------ Trips
 

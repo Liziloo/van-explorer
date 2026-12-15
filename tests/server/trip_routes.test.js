@@ -226,5 +226,21 @@ test('missing required field returns 400 with field', async () => {
 test('unauthenticated requests are rejected (401)', async () => {
   const res = await request(app).get('/api/trips');
   assert.equal(res.status, 401);
+
+test('GET /api/geocode rejects child role (403)', async () => {
+  const res = await request(app).get('/api/geocode?q=Chicago').set('Authorization', 'Bearer ' + child1Token);
+  assert.equal(res.status, 403);
+});
+
+test('GET /api/geocode with missing/empty q returns 400', async () => {
+  const missing = await request(app).get('/api/geocode').set('Authorization', 'Bearer ' + parent1Token);
+  assert.equal(missing.status, 400);
+
+  const empty = await request(app).get('/api/geocode?q=').set('Authorization', 'Bearer ' + parent1Token);
+  assert.equal(empty.status, 400);
+
+  const blank = await request(app).get('/api/geocode?q=%20%20').set('Authorization', 'Bearer ' + parent1Token);
+  assert.equal(blank.status, 400);
+});
 });
 
