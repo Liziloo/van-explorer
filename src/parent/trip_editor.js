@@ -197,8 +197,11 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
 
             function mountStopPoiEditors(t) {
                 if (!stopPoiSlot) return;
-                renderStopEditor(stopPoiSlot, t, { onChanged: () => reload() });
-                renderPoiEditor(stopPoiSlot, t, { onChanged: () => reload() });
+                const stopsWrapper = document.createElement('div');
+                const poisWrapper = document.createElement('div');
+                stopPoiSlot.replaceChildren(stopsWrapper, poisWrapper);
+                renderStopEditor(stopsWrapper, t, { onChanged: () => reload() });
+                renderPoiEditor(poisWrapper, t, { onChanged: () => reload() });
                 for (const leg of (t.legs || [])) {
                     for (const stop of (leg.stops || [])) {
                         const choicesSlot = stopPoiSlot.querySelector(`.pe-stop-choices-slot[data-stop-id="${stop.id}"]`);
@@ -242,6 +245,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
                             renderTimeRefEditor(timeRefSlot, tripId);
                         }
                     } catch (err) {
+                        console.error('[trip_editor] failed:', err);
                         showError(loadErrorEl, errorText(err));
                     }
                 })();
@@ -254,6 +258,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
                 renderTimeRefEditor(timeRefSlot, tripId);
             }
         } catch (err) {
+            console.error('[trip_editor] failed:', err);
             statusEl.hidden = true;
             showError(loadErrorEl, errorText(err));
         }
