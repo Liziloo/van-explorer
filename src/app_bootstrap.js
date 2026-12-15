@@ -26,6 +26,7 @@ import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js
 import { renderTripList } from './parent/trip_list.js';
 import { renderTripEditor } from './parent/trip_editor.js';
 import { renderLiveRunPanel } from './parent/live_run_panel.js';
+import { renderThemeEditor } from './parent/theme_editor.js';
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -114,6 +115,27 @@ function showLoginScreen() {
 }
 
 /**
+ * Re-render the trip list into #parent-app, wiring its callbacks: trip
+ * editing (renderTripEditor, then back here), live runs, and the theme
+ * editor (renderThemeEditor in #parent-app, Back returns here).
+ */
+function renderParentTripList() {
+    const parentApp = byId('parent-app');
+    if (!parentApp) {
+        return;
+    }
+    renderTripList(parentApp, {
+        onEditTrip: (tripId) => {
+            renderTripEditor(parentApp, tripId, { onBack: renderParentTripList });
+        },
+        onStartRun,
+        onOpenThemeColors: () => {
+            renderThemeEditor(parentApp, { onBack: renderParentTripList });
+        },
+    });
+}
+
+/**
  * Enter the Parent Manager workspace: render the trip list into #parent-app.
  * renderTripList() rebuilds the container on every call, so re-entering the
  * parent mode always shows the latest saved trips.
@@ -124,25 +146,7 @@ function showLoginScreen() {
 function enterParentView() {
     setVisible('child-app', false);
     setVisible('parent-app', true);
-    const parentApp = byId('parent-app');
-    if (parentApp) {
-        renderTripList(parentApp, {
-            onEditTrip: (tripId) => {
-                const onBack = () => {
-                    if (parentApp) {
-                        renderTripList(parentApp, {
-                            onEditTrip: (nextTripId) => {
-                                renderTripEditor(parentApp, nextTripId, { onBack });
-                            },
-                            onStartRun,
-                        });
-                    }
-                };
-                renderTripEditor(parentApp, tripId, { onBack });
-            },
-            onStartRun,
-        });
-    }
+    renderParentTripList();
 }
 
 /**
@@ -156,24 +160,7 @@ function onStartRun() {
         return;
     }
     renderLiveRunPanel(parentApp, {
-        onDone: () => {
-            renderTripList(parentApp, {
-                onEditTrip: (tripId) => {
-                    const onBack = () => {
-                        if (parentApp) {
-                            renderTripList(parentApp, {
-                                onEditTrip: (nextTripId) => {
-                                    renderTripEditor(parentApp, nextTripId, { onBack });
-                                },
-                                onStartRun,
-                            });
-                        }
-                    };
-                    renderTripEditor(parentApp, tripId, { onBack });
-                },
-                onStartRun,
-            });
-        },
+        onDone: renderParentTripList,
     });
 }
 

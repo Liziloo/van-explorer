@@ -1,7 +1,7 @@
 /**
  * trip_list.js — Parent Manager trip list UI (Vanilla ES6+, no dependencies).
  *
- * renderTripList(container, { onEditTrip, onStartRun }):
+ * renderTripList(container, { onEditTrip, onStartRun, onOpenThemeColors }):
  *   - Loads GET /api/trips and renders each trip's name, description, and
  *     updated timestamp as a card in a list.
  *   - "Create New Trip" form: POST /api/trips with name, description?, sort_order.
@@ -197,19 +197,22 @@ function renderTripCard(ul, trip, handlers) {
  * actions.
  *
  * @param {HTMLElement} container  e.g. the #parent-app element.
- * @param {{ onEditTrip?: (tripId: number) => void, onStartRun?: () => void }} [options]
+ * @param {{ onEditTrip?: (tripId: number) => void, onStartRun?: () => void, onOpenThemeColors?: () => void }} [options]
  *        onEditTrip is invoked with the trip id when its Edit button is
  *        clicked. (The full trip editor lands in Step 4.2b — until then the
  *        bootstrap shows a temporary notice.)
  *        onStartRun is invoked after a trip run is started (or when
  *        "View Active Run" is clicked for an already-active run) so the
  *        caller can navigate to the live run panel.
+ *        onOpenThemeColors is invoked by the "Theme Colors" button so the
+ *        caller (app_bootstrap.js, parent role) can open renderThemeEditor
+ *        inside #parent-app.
  */
 export async function renderTripList(container, options = {}) {
     if (!container) {
         throw new TypeError('renderTripList requires a container element');
     }
-    const { onEditTrip, onStartRun } = options;
+    const { onEditTrip, onStartRun, onOpenThemeColors } = options;
 
     container.innerHTML = '';
     container.classList.add('parent-app');
@@ -221,6 +224,7 @@ export async function renderTripList(container, options = {}) {
         <p class="pe-triplist__banner" role="alert" hidden></p>
         <div class="pe-triplist__header">
             <button type="button" class="pe-btn pe-btn--primary pe-triplist__view-run" hidden>View Active Run</button>
+            <button type="button" class="pe-btn pe-btn--secondary pe-triplist__theme-colors">Theme Colors</button>
         </div>
 
         <section class="pe-trip-create" aria-labelledby="pe-trip-create-title">
@@ -274,6 +278,15 @@ export async function renderTripList(container, options = {}) {
     viewRunBtn.addEventListener('click', () => {
         if (typeof onStartRun === 'function') {
             onStartRun();
+        }
+    });
+
+    const themeColorsBtn = panel.querySelector('.pe-triplist__theme-colors'); // opens theme_editor.js
+    themeColorsBtn.addEventListener('click', () => {
+        if (typeof onOpenThemeColors === 'function') {
+            onOpenThemeColors();
+        } else {
+            showBanner('Theme Colors is unavailable right now.');
         }
     });
 
