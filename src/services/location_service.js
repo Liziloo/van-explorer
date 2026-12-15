@@ -1,5 +1,17 @@
 let lastKnownPosition = null;
 
+const DEFAULT_MAX_STALE_MS = 120000;
+const DEFAULT_MAX_DURATION_MS = 300000;
+// Coarse fixes (e.g. cell/Wi-Fi positioning) are still useful; only reject
+// fixes whose reported accuracy radius is worse than this.
+const MAX_ACCEPTABLE_ACCURACY_M = 10000;
+
+function resolveNonNegativeMs(value, fallback) {
+    return (typeof value === 'number' && Number.isFinite(value) && value >= 0)
+        ? value
+        : fallback;
+}
+
 export function getLastKnownPosition() {
     return lastKnownPosition;
 }
@@ -47,6 +59,11 @@ export function startTracking(routePoints, onLocationUpdate, options = {}, start
     const stepDeg = options.stepDeg || 0.0005;
     const safeSpeed = Math.max(1, speedMultiplier);
     const safeStep = Math.max(0.0001, stepDeg);
+    // Dead reckoning is only trustworthy for a bounded outage; after
+    // maxDurationMs it stops advancing (and clears itself) instead of
+    // drifting indefinitely along the route.
+    const maxDurationMs = resolveNonNegativeMs(options.maxDurationMs, DEFAULT_MAX_DURATION_MS);
+    const startedAt = Date.now();
     const baseIntervalMs = 2000;
     const intervalMs = Math.max(50, baseIntervalMs / safeSpeed);
 
@@ -56,6 +73,10 @@ export function startTracking(routePoints, onLocationUpdate, options = {}, start
     let index = 0;
 
     const intervalId = setInterval(() => {
+        if (Date.now() - startedAt >= maxDurationMs) {
+            clearInterval(intervalId);
+            return;
+        }
         if (!interpolated || interpolated.length === 0) {
             return;
         }
@@ -81,7 +102,24 @@ export function startTracking(routePoints, onLocationUpdate, options = {}, start
     return () => clearInterval(intervalId);
 }
 
-export function startRealTracking(onLocationUpdate, onError) {
+export function reconcileWithGpsFix(deadReckonedPos, realFix) {
+    // GPS has recovered: discard the dead-reckoned estimate entirely and
+    // return the real fix cleanly (as a fresh object, normalised to the
+    // shape used elsewhere in this service). Falls back to the
+    // dead-reckoned position only when no usable real fix is supplied.
+    if (!realFix) return deadReckonedPos;
+    const latitude = realFix.latitude !== undefined ? realFix.latitude : realFix.lat;
+    const longitude = realFix.longitude !== undefined ? realFix.longitude : realFix.lng;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        return deadReckonedPos;
+    }
+    const reconciled = { latitude, longitude };
+    if (realFix.accuracy !== undefined) reconciled.accuracy = realFix.accuracy;
+    if (realFix.timestamp !== undefined) reconciled.timestamp = realFix.timestamp;
+    return reconciled;
+}
+
+export function startRealTracking(onLocationUpdate, onError, options = {}) {
     // Use the Geolocation API to watch the user's real position
     if (!navigator.geolocation) {
         // Geolocation not available
@@ -95,6 +133,16 @@ export function startRealTracking(onLocationUpdate, onError) {
         (position) => {
             const { latitude, longitude, accuracy } = position.coords;
             const timestamp = position.timestamp;
+            // Accept coarse fixes (accuracy <= 10000 m); ignore anything
+            // worse, and ignore fixes older than maxStaleMs so a cached,
+            // long-outdated position is never treated as current.
+            if (typeof accuracy === 'number' && accuracy > MAX_ACCEPTABLE_ACCURACY_M) {
+                return;
+            }
+            const maxStaleMs = resolveNonNegativeMs(options.maxStaleMs, DEFAULT_MAX_STALE_MS);
+            if (typeof timestamp === 'number' && Date.now() - timestamp > maxStaleMs) {
+                return;
+            }
             // Preserve the last known position for later use by dead reckoning
             setLastKnownPosition({ latitude, longitude, accuracy, timestamp });
             onLocationUpdate({
