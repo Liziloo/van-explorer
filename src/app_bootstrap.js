@@ -24,6 +24,7 @@ import { apiGet } from './services/api_client.js';
 import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 import { renderTripList } from './parent/trip_list.js';
 import { renderTripEditor } from './parent/trip_editor.js';
+import { renderLiveRunPanel } from './parent/live_run_panel.js';
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -140,13 +141,47 @@ function enterParentView() {
                             onEditTrip: (nextTripId) => {
                                 renderTripEditor(parentApp, nextTripId, { onBack });
                             },
+                            onStartRun,
                         });
                     }
                 };
                 renderTripEditor(parentApp, tripId, { onBack });
             },
+            onStartRun,
         });
     }
+}
+
+/**
+ * Navigate to the live run panel.  renderLiveRunPanel() re-renders itself
+ * after every action (respond / skip / add stop), so onDone just needs to
+ * return to the trip list once the parent clicks "Back to Trips".
+ */
+function onStartRun() {
+    const parentApp = byId('parent-app');
+    if (!parentApp) {
+        return;
+    }
+    renderLiveRunPanel(parentApp, {
+        onDone: () => {
+            renderTripList(parentApp, {
+                onEditTrip: (tripId) => {
+                    const onBack = () => {
+                        if (parentApp) {
+                            renderTripList(parentApp, {
+                                onEditTrip: (nextTripId) => {
+                                    renderTripEditor(parentApp, nextTripId, { onBack });
+                                },
+                                onStartRun,
+                            });
+                        }
+                    };
+                    renderTripEditor(parentApp, tripId, { onBack });
+                },
+                onStartRun,
+            });
+        },
+    });
 }
 
 /**
