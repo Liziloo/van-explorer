@@ -139,7 +139,7 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds, userChoices = {
     }
 }
 
-export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}, currentLocation = null, onDiscover = null) {
+export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
@@ -201,7 +201,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
                     discoveredIds.add(poi.id);
                     localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
                     markAsDiscovered(poi.id);
-                });
+                }, onSelectChoice);
             });
             markers.push(marker);
             poiMarkers[poi.id] = marker;
@@ -214,7 +214,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords).addTo(map);
         marker.on('click', () => {
-            showLocationCard(stop, discoveredIds, userChoices);
+            showLocationCard(stop, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice);
         });
         markers.push(marker);
     });
