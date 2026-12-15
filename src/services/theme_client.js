@@ -52,8 +52,29 @@ function cacheTheme(theme) {
 }
 
 /**
+ * Pick readable text colour for a #rrggbb background by perceived brightness:
+ * (0.299 * r + 0.587 * g + 0.114 * b) / 255. Bright backgrounds get the dark
+ * text colour, darker ones white; unparseable input falls back to white
+ * (matching the --ve-text-on-dark CSS default).
+ *
+ * @param {string} hex Background colour as #rrggbb.
+ * @returns {string} '#1f1a4d' or '#ffffff'.
+ */
+export function contrastTextFor(hex) {
+    if (typeof hex !== 'string' || !/^#?[0-9a-fA-F]{6}$/.test(hex)) return '#ffffff';
+    const value = hex.startsWith('#') ? hex.slice(1) : hex;
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return brightness > 0.55 ? '#1f1a4d' : '#ffffff';
+}
+
+/**
  * Apply a theme: set each provided --ve-* variable on the root element and
  * cache the theme. Unknown/missing keys are skipped (CSS defaults win).
+ * Also derives --ve-text-on-dark (from bgDark) and --ve-text-on-accent
+ * (from accent) via contrastTextFor so text stays readable on those fills.
  *
  * @param {{ bgDark?: string, secondary?: string, accent?: string,
  *           accentWarm?: string, danger?: string }} theme Server theme object.
@@ -65,6 +86,12 @@ export function applyTheme(theme) {
         if (typeof t[key] === 'string' && t[key] !== '') {
             document.documentElement.style.setProperty(variable, t[key]);
         }
+    }
+    if (typeof t.bgDark === 'string' && t.bgDark !== '') {
+        document.documentElement.style.setProperty('--ve-text-on-dark', contrastTextFor(t.bgDark));
+    }
+    if (typeof t.accent === 'string' && t.accent !== '') {
+        document.documentElement.style.setProperty('--ve-text-on-accent', contrastTextFor(t.accent));
     }
     cacheTheme(t);
 }
