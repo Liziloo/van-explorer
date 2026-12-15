@@ -1,22 +1,24 @@
 # Van Explorer
 
-**_Note: This branch is migrating to V2; see docs/v2-spec.md for the active architecture_**
-
 Van Explorer is a child-facing trip exploration interface designed for family road trips. Built using HTML, CSS, vanilla JavaScript, and Leaflet, it transforms long car rides into interactive journeys. By rendering the full route, tracking real-time vehicle progress, and offering interactive points of interest (POIs), Van Explorer gives children geographic context, age-appropriate insights, and familiar time comparisons to answer "Are we there yet?" before it gets asked.
 
 Adults plan the trip using their preferred planning tools and load the route data into Van Explorer. The application then presents a safe, curiosity-driven dashboard for young passengers.
+
+V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite database (`better-sqlite3`). Trips, stops, POIs, choices, images, and active trip-run state are now stored in the database and served through a single-origin API instead of static JSON files. Parents create and edit trips through the parent interface (`src/parent/`); children use the read/explore interface and can submit choices and discoveries, which are persisted server-side. Parent/child authorization is enforced server-side — hiding UI controls is not the enforcement mechanism. See `docs/architecture.md`, `docs/spec-api.md`, and `docs/spec-db.md` for the full design.
 
 ## Key Features
 
 - **Interactive Trip Map:** Powered by Leaflet, displaying the entire trip route, completed segments, current location via browser GPS, major destinations, and discovery markers.
 - **Persistent Progress Display:** Shows distance traveled, time remaining, upcoming stop info, current city/county/state, and child-friendly time metrics (e.g., _57 minutes ≈ 2 Bluey episodes_).
-- **Child-Friendly Time Metrics:** Configurable conversion dictionary that translates raw duration into familiar units (e.g., movies, show episodes).
+- **Child-Friendly Time Metrics:** Configurable conversion dictionary that translates raw duration into familiar units (e.g., movies, show episodes). In V2 these are time references stored in the database (per-trip or shared), edited by parents, and served via `/api/time-references`.
 - **Layered Points of Interest:** Differentiated markers for major planned stops, optional visits, roadside curiosities, historic sites, and family milestones.
 - **Rich Location Cards:** Modal displays presenting age-appropriate descriptions, trivia, photos, and parent-configured choice selections (e.g., picking between pre-approved dinner options).
 - **Gamified Discoveries:** Passive progress tracking and exploration rewards for unlocking POIs and reaching trip milestones.
-- **Child-Safe Boundary:** Read-only exploration interface preventing accidental alteration of route data, settings, or external web browsing.
+- **Child-Safe Boundary:** Read-only exploration interface preventing accidental alteration of route data, settings, or external web browsing. Server-side, a `child` role can never mutate trip definitions; only `parent` accounts can (see Authentication below).
 - **Route-Based Dead Reckoning:** During temporary GPS outages, the app continues moving the van marker along the road geometry using an estimated speed derived from recent GPS fixes.
 - **GPS Tolerance:** Configurable `timeout` and `maximumAge` values allow the app to work reliably on devices with lower‑accuracy location sources (iPads, laptops using Wi‑Fi positioning).
+- **Persistent Trip Runs:** Starting a trip copies its definition into run state (current leg/stop, progress, choices, discoveries, route), so a run can be recovered after a refresh or interruption, and mid-trip parent edits do not rewrite the saved trip or already-recorded child choices.
+- **Server-Side Routing:** Route geometry is fetched by a server-side route service (Google Routes API when `GOOGLE_ROUTES_API_KEY` is set). The API key and Google routing URLs never appear in client files or `/api/config`.
 
 ## Tech Stack
 
@@ -24,85 +26,242 @@ Adults plan the trip using their preferred planning tools and load the route dat
 - **CSS3:** Custom styles, responsive overlays, card components, and map UI custom properties.
 - **JavaScript (ES6+ Vanilla):** Application logic, geolocation integration, data parsing, and state management without external framework dependencies.
 - **Leaflet.js:** Lightweight interactive mapping engine.
-
-## Data Architecture
-
-Van Explorer uses static JSON data files provided by parents to populate the route, points of interest, and time comparison metrics.
-
-### Child-Friendly Time Metrics (`data/time-metrics.json`)
-
-JSON
-
-```
-{
-  "metrics": [
-    {
-      "label": "Bluey episodes",
-      "durationInMinutes": 8
-    },
-    {
-      "label": "Disney Cars movies",
-      "durationInMinutes": 117
-    },
-    {
-      "label": "soccer games",
-      "durationInMinutes": 60
-    }
-  ]
-}
-```
+- **Node.js + Express 5:** Single-origin server serving the static client plus the `/api/*` JSON API (`server/app.js`, `server/routes/`), with `helmet` security headers.
+- **SQLite via better-sqlite3:** Single-file database (`DB_PATH`, default `./data/app.db`) created/migrated automatically on server startup from `server/db/migrations/`.
+- **Local image storage:** Uploaded images live in `UPLOAD_DIR` (default `./data/uploads`), are resized/thumbnailled with `sharp`, and are served through authenticated `/api/images/:id` routes.
 
 ## Getting Started
 
 ### Prerequisites
 
-A modern web browser (Chrome, Firefox, Safari, Edge) with Geolocation permissions enabled.
+- Node.js 24 (matches `Dockerfile` and `.devcontainer/`) and npm, _or_ Docker with the Compose plugin.
+- A modern web browser (Chrome, Firefox, Safari, Edge) with Geolocation permissions enabled.
+- Optional: a Google Routes API key for server-side route geometry (see Configuration). Without it, the server still runs; route refreshes simply cannot use Google.
 
 ### Local Installation
 
-1. Clone the repository:
+1. Clone the repository and install dependencies:
+
+   ```bash
+   git clone https://github.com/your-username/van-explorer.git
+   cd van-explorer
+   npm install
+   ```
+
+2. Create your local environment file (never commit a real `.env`):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Set at least `SESSION_SECRET` (required in production so sessions survive restarts; generate one with `openssl rand -hex 32`). See the Configuration table below for every variable.
+
+3. Create the first parent account. There is no public self-registration, and you cannot log in until a user exists:
+
+   ```bash
+   npm run create-user -- --username parent --password 'choose-a-password' --role parent --display-name "Parent"
+   ```
+
+   See [Creating users](#creating-users-npm-run-create-user) for options, child accounts, and exit codes.
+
+4. (Optional) Import an existing V1 trip JSON file:
+
+   ```bash
+   npm run import:v1 -- --file data/sample-trip.json --username parent
+   ```
+
+   See [Importing a V1 trip](#importing-a-v1-trip-npm-run-importv1).
+
+5. Start the server:
+
+   ```bash
+   npm run dev:server   # node --watch server/index.js (development)
+   # or: npm start      # node server/index.js
+   ```
+
+   On startup the server opens the SQLite database, runs migrations, and listens on `PORT` (default `3000`).
+
+6. Open `http://localhost:3000`, sign in with the parent account from step 3, and create/start a trip run from the parent workspace.
+
+> Note: Geolocation requires a secure context. Browsers expose GPS on `http://localhost` and on HTTPS origins, but generally not on plain-HTTP LAN addresses — use the Docker/homelab HTTPS setup below or the demo/mock tracking mode when testing over plain HTTP.
+
+### Configuration (`.env`)
+
+Copy `.env.example` to `.env` and adjust locally. Defaults are in `server/config.js`.
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `PORT` | Server port | `3000` |
+| `NODE_ENV` | `development` \| `production` | `development` |
+| `DB_PATH` | SQLite database file, relative to project root | `./data/app.db` |
+| `UPLOAD_DIR` | Local image upload directory, relative to project root | `./data/uploads` |
+| `SESSION_SECRET` | Session cookie signing secret. Leave empty in development for a random per-process secret (sessions die on restart); set a long random value in production | _generated if unset_ |
+| `AUTH_MODE` | `local` \| `proxy` \| `both` (see proxy section below) | `local` |
+| `TRUSTED_PROXY_IPS` | Comma-separated IPs allowed to assert proxy identity headers | `127.0.0.1` |
+| `GOOGLE_ROUTES_API_KEY` | Google Routes API key — **server-side only**; never put it in client files or rely on `/api/config` to expose it | _unset_ |
+
+### Creating users (`npm run create-user`)
 
 ```bash
-git clone https://github.com/your-username/van-explorer.git
+# Parent (default role) with a display name:
+npm run create-user -- --username parent --password 's3cret' --role parent --display-name "Parent"
+
+# Child account:
+npm run create-user -- --username kid --password 's3cret' --role child --display-name "Kid"
+
+# Or via environment variables (useful in CI / container entrypoints):
+INIT_PARENT_USERNAME=parent INIT_PARENT_PASSWORD='s3cret' npm run create-user
 ```
 
-2. Navigate into the project directory:
+- Flags: `--username`, `--password` (required), `--role parent|child` (default `parent`), `--display-name` (defaults to the username), `--email`, `--external-id`.
+- The script (`server/scripts/create_user.js`) hashes the password server-side and never logs the plaintext. It refuses to create a duplicate username (exit `1`); missing/invalid arguments exit `2`.
+- Afterwards, parents can create additional accounts from the API/UI via `POST /api/users` (parent-only). There is no public registration endpoint.
+
+### Importing a V1 trip (`npm run import:v1`)
 
 ```bash
-cd van-explorer
+npm run import:v1 -- --file path/to/trip.json --username parent
+# Optional child-friendly time references, e.g. Bluey/total durations in seconds:
+npm run import:v1 -- --file path/to/trip.json --username parent --time-metrics 'Bluey=480|movie=7020'
 ```
 
-3. Open `index.html` directly in your browser, or serve it locally using any static file server:
+- `--file` (or `TRIP_FILE`) and `--username` (or `INIT_PARENT_USERNAME`) are required. The username must already exist (create it with `npm run create-user` first); it becomes the trip owner.
+- The importer (`server/scripts/import_v1_trip.js`) validates the V1 payload (`trip`/`legs`/`stops`/`pois`/`timeReferences`, or top-level `legs`/`stops`/`pois`) and inserts trip, legs, stops, POIs, choice groups/choices, and time references in a single transaction — a failed import leaves no partial trip. POI unlock radii default to 3000 m (15000 m for `major`/`highway_visible` POIs), and `durationSeconds` values are converted to whole minutes.
+- A runnable example payload is included at `data/sample-trip.json`.
+
+### Docker / Homelab Deployment
+
+The primary deployment is a homelab/container host, with the database and uploads persisted on the host under `./data`. The image (`Dockerfile`, `node:24-slim`) installs production dependencies only, copies an explicit runtime allowlist (`index.html`, `service-worker.js`, `server/`, `src/`, `styles/`, `shared/` — so `.env`, `.git`, and local data never enter the image), stamps a production service-worker cache name (`npm run build`), and runs as the unprivileged `node` user.
 
 ```bash
-# Example using Python 3
-python3 -m http.server 8000
+cp .env.example .env
+# Edit .env: set a real SESSION_SECRET (openssl rand -hex 32), NODE_ENV=production,
+# and GOOGLE_ROUTES_API_KEY if you want Google route geometry.
+mkdir -p data/uploads
+docker compose up -d --build
+docker compose logs -f app
+docker compose exec app npm run create-user -- --username parent --password 's3cret' --role parent
+docker compose exec app npm run import:v1 -- --file data/sample-trip.json --username parent
+curl http://localhost:3000/api/health
 ```
 
-4. Access the application in your browser at `http://localhost:8000`.
+- `docker-compose.yml` loads `.env` (`env_file`), forces `NODE_ENV=production`, maps `3000:3000`, bind-mounts `./data` to `/app/data` (matching the `DB_PATH`/`UPLOAD_DIR` defaults) so the SQLite file and uploaded images survive container rebuilds, sets `restart: unless-stopped`, and health-checks `GET /api/health` (public; returns 200 only when the database answers).
+- The host `./data` directory is bind-mounted over the image's data directory, so ensure it is writable by the container's `node` user before first start; fix ownership/permissions on the host if the app logs permission errors.
+- Put the container behind your homelab reverse proxy / TLS terminator (and, for proxy auth, an Authelia/Authentik forward-auth layer — next section). Van Explorer itself does not require WireGuard or any van-specific hardware; reachability is entirely up to your network.
+- Back up the database on the **host** (the slim image has no `sqlite3` CLI):
+
+  ```bash
+  ./server/scripts/backup_db.sh                       # writes ./data/backup-YYYYMMDD-HHMMSS.db
+  DB_PATH=./data/app.db OUT_FILE=/path/to/backup.db ./server/scripts/backup_db.sh
+  ```
+
+  Back up `./data` (database + `uploads/`) together.
+
+### Authentication: local, proxy (`AUTH_MODE=proxy`), and both
+
+Authentication establishes identity; authorization (`parent` vs `child`, plus trip/image ownership) is always enforced server-side (`server/middleware/auth.js`, `requireAuth` / `requireParent`). A child can read the active run, view its images, and submit run state/choices/discoveries, but can never mutate trip definitions.
+
+- **`AUTH_MODE=local` (default):** Username/password only. `POST /api/auth/login` sets an `HttpOnly`, `SameSite=Lax` `van_session` cookie (Bearer tokens are also accepted). Users are created with `npm run create-user` or by a parent via `POST /api/users`.
+- **`AUTH_MODE=proxy`:** Identity comes from a trusted reverse proxy / forward-auth layer (e.g. Authelia `forwardAuth` or an Authentik proxy provider) instead of passwords:
+  1. Configure the proxy to authenticate the user, protect this app's routes, and forward the headers **`Remote-User`** (required) and **`Remote-Groups`** (optional) to Van Explorer. Both Authelia and Authentik emit these header names in their forward-auth/proxy modes.
+  2. Set `AUTH_MODE=proxy` and list the proxy's IP(s) in `TRUSTED_PROXY_IPS` (comma-separated; default `127.0.0.1`). **Only list proxies you control.** If the proxy runs in another container or on another host, use the source IP the proxy connects from (e.g. the Docker bridge/gateway address as seen by the app container), not the end user's IP.
+  3. The server trusts identity headers **only when the direct TCP peer IP** (`req.socket.remoteAddress`, with any `::ffff:` prefix stripped) is in `TRUSTED_PROXY_IPS` — `X-Forwarded-For` is never used to decide trust. With `AUTH_MODE=proxy|both`, those IPs are also handed to Express as `trust proxy` so `req.ip` reflects the real client.
+  4. Role mapping: if `Remote-Groups` mentions `parent`, `parents`, or `admin` (case-insensitive substring), the user is a `parent`; otherwise a `child`.
+  5. First sight of a `Remote-User` auto-provisions a local shadow user (`password_hash = NULL`, `external_id = Remote-User`) and reuses it thereafter. Proxy-provisioned users have no password and cannot use local login.
+- **`AUTH_MODE=both`:** Either source is accepted — a valid local session (cookie or `Authorization: Bearer`) is tried first, and an invalid/absent one falls through to trusted-proxy headers.
+
+Security requirements for proxy mode:
+
+- The app port must **not** be directly reachable by end users, bypassing the proxy; otherwise anyone could forge `Remote-User`/`Remote-Groups` headers. Bind it to localhost/a private network only, and have the proxy strip any inbound `Remote-*` headers from clients before setting its own.
+- Never add client/user IPs to `TRUSTED_PROXY_IPS` — every IP listed there can impersonate any user by sending headers.
+
+Example `.env` snippets:
+
+```ini
+# Behind Authelia/Authentik on the same host (proxy terminates TLS and forward-auths):
+AUTH_MODE=proxy
+TRUSTED_PROXY_IPS=127.0.0.1
+
+# Same, plus local accounts as a fallback (e.g. break-glass parent login):
+AUTH_MODE=both
+SESSION_SECRET=<openssl rand -hex 32 output>
+TRUSTED_PROXY_IPS=127.0.0.1,172.18.0.1
+```
+
+### Tests
+
+```bash
+npm test            # full suite (data_loader + tests/server + tests/shared + tests/client)
+npm run test:server # server tests only
+npm run build       # stamp the production service-worker cache name
+```
 
 ## Project Structure
 
 ```plaintext
 van-explorer/
-├── data/
-├── src/
-│   ├── model/
-│   ├── data/
-│   └── services/
-│       ├── location_service.js   # Mock & real GPS tracking, dead‑reckoning support
-│       ├── map_service.js        # Leaflet map, markers, route drawing
-│       ├── geographic_service.js # Nearest‑stop geographic context
-│       ├── route_service.js      # Google Routes API integration
-│       ├── time_engine.js        # Time formatting & child‑friendly metrics
-│       └── discovery_service.js  # POI proximity detection
-├── styles/
-├── tests/
-├── index.html
+├── index.html                 # App shell (child map + parent workspace, auth overlay)
+├── service-worker.js        # Offline app-shell caching (build-stamped in production)
+├── styles/                  # main.css (child UI), parent.css (parent workspace)
+├── shared/
+│   └── geo_utils.js         # Haversine / geo helpers shared by client and tests
+├── src/                     # Vanilla ES6+ browser client (no framework)
+│   ├── main.js              # Child trip view: location handling, progress, dead reckoning glue
+│   ├── app_bootstrap.js   # Entry point, auth bootstrap
+│   ├── auth/auth_ui.js    # Login overlay / role bar
+│   ├── data_loader.js     # V1-style trip JSON loading/normalisation (boot + import shapes)
+│   ├── parent/            # Parent editors: trip_list, trip_editor, leg/stop/poi editors,
+│   │                            #   choice_editor, time_ref_editor, image_picker, map_picker, live_run_panel
+│   ├── model/             # Location, Trip, TripSchema, Constants
+│   ├── services/          # api_client, location_service, map_service, geographic_service,
+│   │                            #   route_service (client side), time_engine, discovery_service,
+│   │                            #   deviation_detector, run_adapter, run_sync, sync_service, offline_store
+│   └── ui/location_card.js
+├── server/                  # Express + better-sqlite3 server (single origin)
+│   ├── index.js           # Entry point: open DB, migrate, listen
+│   ├── app.js             # createApp(): security/parsers, /api/health, /api/config, static allowlist
+│   ├── config.js          # Environment configuration (see .env table above)
+│   ├── middleware/auth.js # authenticateRequest / requireAuth / requireParent (local + proxy)
+│   ├── routes/            # auth_routes, trip_routes, trip_content_routes, run_routes, image_routes
+│   ├── services/          # auth_service, route_service (Google, server-side), image_service,
+│   │                            #   choice_service, trip_validation
+│   ├── repositories/      # user/trip/trip_content/run/run_state/image repositories
+│   ├── db/                # connection, migrate, migrations/0001_init.sql, 0002_runs.sql
+│   └── scripts/           # create_user.js, import_v1_trip.js, stamp_sw.js, backup_db.sh
+├── data/                    # Local persistent data (git-ignored DB/uploads): app.db, uploads/, sample-trip.json
+├── docs/                    # architecture.md, spec-api.md, spec-db.md, build-plan.md
+├── tests/                   # node --test suites: server/, client/, shared/, plus legacy root tests
+├── Dockerfile / docker-compose.yml
+├── .env.example             # Copy to .env; never commit a real .env
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
+
+The server serves only an explicit static allowlist (`/`, `/src`, `/styles`, `/service-worker.js`) — `server/`, `data/`, `.env`, and `package.json` are never exposed.
+
+## Data Architecture
+
+V2 replaces V1 static JSON files with the SQLite database. There is no `data/time-metrics.json` anymore:
+
+- **Trip definitions** (reusable, parent-editable): `trips` → `legs` → `stops` → `choice_groups` → `choices`, plus `pois`, `time_references`, and `images`.
+- **Trip runs** (one journey using a definition): `trip_runs` and `run_*` snapshot tables hold current leg/stop, progress, last GPS position, choice states, discoveries, and route state. Child choices/discoveries live only on `run_*` rows, so editing a definition mid-run never rewrites recorded history.
+- **Accounts**: `users` (`role` = `parent`|`child`, optional `password_hash`/`external_id`) and `sessions`.
+- **Images**: files in `UPLOAD_DIR`, rows in `images`, served via authenticated `/api/images/:id` (plus `/meta` and `/thumb`).
+
+Child-friendly time metrics are now database rows, exposed as:
+
+```json
+{
+  "time_references": [
+    { "name": "Bluey episodes", "minutes": 8 },
+    { "name": "Disney Cars movies", "minutes": 117 },
+    { "name": "soccer games", "minutes": 60 }
+  ]
+}
+```
+
+Parents manage them from the parent interface (`time_ref_editor.js`) or the API; `npm run import:v1 -- --time-metrics ...` can seed them from a V1 metrics map.
 
 ## Architecture Overview
 
@@ -112,6 +271,8 @@ The app supports two location modes:
 
 - **Mock/Demo Mode** (`startTracking`): Simulates movement along the route using interpolated points. Sends location objects with `index` and `totalPoints` for progress calculation.
 - **Real GPS Mode** (`startRealTracking`): Uses the browser's Geolocation API with `enableHighAccuracy: true`, `timeout: 10000`, and `maximumAge: 30000`. Sends `latitude`, `longitude`, `accuracy`, and `timestamp`.
+
+**GPS tolerance (V2 details):** `timeout: 10000` and `maximumAge: 30000` keep fixes flowing from slow/coarse sources (iPads, Wi‑Fi positioning). On top of that, `startRealTracking` accepts fixes with accuracy up to 10000 m and drops fixes older than 120 s (`maxStaleMs`), so a stale cached position is never treated as current; every accepted fix is stored as the last-known position for dead reckoning.
 
 ### Progress Calculation
 
@@ -129,11 +290,17 @@ When a transient GPS error (code 2 or 3) occurs and a speed estimate is avai
 
 Dead reckoning stops automatically when a new valid GPS fix arrives.
 
+(Implementation notes: the speed estimate is an exponential moving average, alpha 0.3, updated from successive GPS fixes snapped to the route; dead reckoning in `src/main.js` requires that estimate plus route cumulative distances, otherwise the app falls back to mock tracking, and permission-denied errors (code 1) show the GPS error overlay instead. The reusable mock/dead-reckoning driver in `src/services/location_service.js` additionally bounds itself (`maxDurationMs`, default 300000 ms) and reconciles back to the real fix via `reconcileWithGpsFix` when GPS returns.)
+
 ### Geographic Context
 
 `getGeographicContext()` uses the van's actual GPS coordinates (or dead‑reckoned position) to find the nearest stop in the trip data using a simple squared‑distance comparison. This ensures the dashboard displays the correct town/county/state regardless of which leg the van is on.
 
-## Non-Goals (V1 Scope Boundary)
+### Routing
+
+The browser never calls Google directly. The client asks the server (`POST /api/runs/:id/route`), the server-side route service calls Google Routes with `GOOGLE_ROUTES_API_KEY`, caches the result in `route_cache`, and returns geometry/distance/duration. If routing is unavailable, the most recent cached route stays in use (`frozen: true`) instead of breaking the trip display.
+
+## Non-Goals
 
 - **No Automated Route Planning:** Van Explorer does not generate directions or replace standard turn-by-turn adult navigation systems (e.g., Google Maps or Apple Maps).
 - **No Dynamic Web Scraping:** The app does not query external commercial APIs for hotels, restaurants, or live traffic updates.
