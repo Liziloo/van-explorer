@@ -112,7 +112,12 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
             openCoordinatePicker({
                 lat: form.elements.lat.value !== '' ? Number(form.elements.lat.value) : null,
                 lng: form.elements.lng.value !== '' ? Number(form.elements.lng.value) : null,
-                onPick: (p) => { form.elements.lat.value = p.lat; form.elements.lng.value = p.lng; },
+                onPick: (p) => {
+                    form.elements.lat.value = p.lat; form.elements.lng.value = p.lng;
+                    for (const field of ['city', 'county', 'state']) {
+                        if (p[field] && !form.elements[field].value.trim()) form.elements[field].value = p[field];
+                    }
+                },
             });
             return;
         }
