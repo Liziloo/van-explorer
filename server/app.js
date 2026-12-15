@@ -12,6 +12,7 @@ import { createImageService } from './services/image_service.js';
 import { createTripRouter } from './routes/trip_routes.js';
 import { createTripContentRouter } from './routes/trip_content_routes.js';
 import { createRunRouter } from './routes/run_routes.js';
+import { createRouteService } from './services/route_service.js';
 
 const require_ = createRequire(import.meta.url);
 const appVersion = require_('../package.json').version;
@@ -53,9 +54,9 @@ export class ApiError extends Error {
  * Build the Express app (kept separate from index.js so tests can import
  * the app without binding a port).
  *
- * @param {{ db?: import('better-sqlite3').Database, uploadDir?: string }} [options]
+ * @param {{ db?: import('better-sqlite3').Database, uploadDir?: string, routeService?: { computeRoute: Function } }} [options]
  */
-export function createApp({ db, uploadDir } = {}) {
+export function createApp({ db, uploadDir, routeService } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -124,7 +125,7 @@ export function createApp({ db, uploadDir } = {}) {
     app.use(createImageRouter(db, { uploadDir }));
     app.use(createTripRouter(db));
     app.use(createTripContentRouter(db));
-    app.use(createRunRouter(db));
+    app.use(createRunRouter(db, { routeService: routeService ?? createRouteService(db) }));
   }
 
   // ------------------------------------------------------------- static front end
