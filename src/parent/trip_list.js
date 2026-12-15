@@ -356,7 +356,7 @@ export async function renderTripList(container, options = {}) {
 
         submitBtn.disabled = true;
         submitBtn.textContent = 'Creating…';
-        const body = { name, description: description === '' ? null : description };
+        const body = { name, description };
         if (sortOrder !== null) {
             body.sort_order = sortOrder;
         }
