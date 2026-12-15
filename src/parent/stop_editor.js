@@ -81,7 +81,9 @@ function readForm(form) {
 export function renderStopEditor(container, trip, { onChanged } = {}) {
     if (!container) throw new TypeError('renderStopEditor requires a container element');
     if (!trip || !Array.isArray(trip.legs) || trip.legs.length === 0) {
-        throw new TypeError('renderStopEditor requires a trip with at least one leg');
+        container.classList.add('pe-stop-editor');
+        container.innerHTML = '<p class="pe-status" role="status">Add a leg above before adding stops.</p>';
+        return;
     }
     const refresh = () => { if (typeof onChanged === 'function') onChanged(); };
     const stopById = (id) => trip.legs.flatMap((l) => l.stops || []).find((s) => s.id === id) || null;
