@@ -353,6 +353,14 @@
     background: #dfe7ec;
 }
 
+/* Inline save confirmation in the trip metadata form (trip_editor.js) */
+.pe-save-status {
+    align-self: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--pe-primary);
+}
+
 .pe-btn--danger {
     background: var(--pe-danger);
 }

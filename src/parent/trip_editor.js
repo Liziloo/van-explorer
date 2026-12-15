@@ -71,6 +71,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
                 <div class="pe-actions">
                     <button class="pe-btn" type="submit">Save</button>
                     <button class="pe-btn pe-btn--secondary" type="button">Cancel</button>
+                    <span class="pe-save-status" role="status" hidden></span>
                 </div>
             </form>
 
@@ -90,12 +91,34 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
     const nameInput = form.querySelector('#pe-trip-ed-name');
     const descInput = form.querySelector('#pe-trip-ed-description');
     const sortInput = form.querySelector('#pe-trip-ed-sort-order');
+    const saveButton = form.querySelector('[type="submit"]');
+    const saveStatusEl = form.querySelector('.pe-save-status');
     const cancelButton = form.querySelector('[type="button"]');
     const backButton = container.querySelector('.pe-trip-editor__back');
 
     /** Server-side field values (last loaded or saved). */
     let saved = null;
     let dirty = false;
+    let saveStatusTimer = null;
+
+    function hideSaveStatus() {
+        if (saveStatusTimer != null) {
+            clearTimeout(saveStatusTimer);
+            saveStatusTimer = null;
+        }
+        if (saveStatusEl) {
+            saveStatusEl.textContent = '';
+            saveStatusEl.hidden = true;
+        }
+    }
+
+    function showSaveStatus(message) {
+        if (!saveStatusEl) return;
+        hideSaveStatus();
+        saveStatusEl.textContent = message;
+        saveStatusEl.hidden = false;
+        saveStatusTimer = setTimeout(hideSaveStatus, 3000);
+    }
 
     function setDirty(value) {
         dirty = value;
@@ -124,6 +147,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
 
     function markDirty() {
         setDirty(true);
+        hideSaveStatus();
     }
 
     function showError(el, message) {
@@ -152,6 +176,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
     }
 
     cancelButton.addEventListener('click', () => {
+        hideSaveStatus();
         if (saved == null) return;
         applyTrip(saved);
         clearError(formError);
@@ -160,6 +185,7 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         clearError(formError);
+        hideSaveStatus();
         const sortOrderRaw = sortInput.value.trim();
         const body = {
             name: nameInput.value.trim(),
@@ -174,6 +200,10 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
             showError(formError, 'Sort order must be a number.');
             return;
         }
+        if (saveButton) {
+            saveButton.disabled = true;
+            saveButton.textContent = 'Saving…';
+        }
         try {
             const updated = await apiPatch(`/api/trips/${tripId}`, body);
             if (updated && typeof updated === 'object') {
@@ -181,8 +211,15 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
             } else {
                 applyTrip({ id: tripId, ...body });
             }
+            showSaveStatus('Saved ✓');
         } catch (err) {
+            hideSaveStatus();
             showError(formError, errorText(err));
+        } finally {
+            if (saveButton) {
+                saveButton.disabled = false;
+                saveButton.textContent = 'Save';
+            }
         }
     });
 
