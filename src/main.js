@@ -6,6 +6,7 @@ import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
+import { createRunSync } from './services/run_sync.js';
 
 /**
  * The app no longer self-starts on `DOMContentLoaded`. Instead it exposes a
@@ -25,11 +26,22 @@ let milestonesRendered = false;
 let isTrackingVan = false;
 let lastAutoOpenedStopId = null;
 const notifiedNearbyIds = new Set();
+// Set in runChildApp() once the active run loads (see createRunSync below).
+let runSync = null;
 
 function handlePoiDiscovery(poi) {
     discoveredIds.add(poi.id);
     localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
     markAsDiscovered(poi.id);
+    if (runSync) {
+        runSync.sendDiscovery(poi.id).catch(err => console.warn('Discovery sync failed:', err));
+    }
+}
+
+function onSelectChoice(groupId, choiceId) {
+    if (runSync) {
+        runSync.sendChoiceSelection(groupId, choiceId).catch(err => console.warn('Choice sync failed:', err));
+    }
 }
 
 function haversine(lat1, lon1, lat2, lon2) {
@@ -118,6 +130,7 @@ function renderRibbonMilestones(data, legFractions) {
 
 async function runChildApp() {
     let map;
+    let runReady = false;
     let lastCoords = null;
     let routeMetadata = null;
     let routePoints = null;
@@ -140,6 +153,55 @@ async function runChildApp() {
         discoveredIds = normalized.discoveredIds;
         userChoices = normalized.userChoices;
 
+        // Poll for server-side run updates (parent edits, reroutes) and let
+        // run_sync trigger a reroute on sustained deviation. Callbacks are
+        // no-ops until the map/route are ready (guarded below).
+        runSync = createRunSync(run.id, {
+            onRunUpdated: (updatedRun) => {
+                if (!runReady || !map || !updatedRun) return;
+                try {
+                    const next = normalizeRunToTripView(updatedRun);
+                    if (!next) return;
+                    discoveredIds = next.discoveredIds;
+                    userChoices = next.userChoices;
+                    discoveredIds.forEach(id => markAsDiscovered(id));
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, undefined, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
+                } catch (err) {
+                    console.warn('Run update handling failed:', err);
+                }
+            },
+            onRouteUpdated: (route) => {
+                if (!runReady) return;
+                try {
+                    const pts = decodePolyline(route?.route_geom);
+                    if (!pts.length || !map) return;
+                    routePoints = pts;
+                    // Re-slice the whole-run route into per-leg points.
+                    let legStartIdx = 0;
+                    for (const leg of data.trip.legs) {
+                        const endStop = data.stops.find(s => s.id === leg.endStopId);
+                        let endIdx = routePoints.length - 1;
+                        if (endStop) {
+                            let bestDist = Infinity;
+                            for (let i = legStartIdx; i < routePoints.length; i++) {
+                                const pt = routePoints[i];
+                                const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
+                                const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
+                                const d = haversine(endStop.location.latitude, endStop.location.longitude, ptLat, ptLng);
+                                if (d < bestDist) { bestDist = d; endIdx = i; }
+                            }
+                        }
+                        leg.points = routePoints.slice(legStartIdx, endIdx + 1);
+                        legStartIdx = endIdx;
+                    }
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, data.trip.legs[currentLegIndex]?.points, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
+                } catch (err) {
+                    console.warn('Route update handling failed:', err);
+                }
+            },
+        });
+        runSync.startPolling();
+
         // Mark already discovered POIs
         discoveredIds.forEach(id => markAsDiscovered(id));
 
@@ -153,9 +215,10 @@ async function runChildApp() {
         // legFractions will be computed after the route points are resolved
 
         let currentLegIndex = normalized.currentLegIndex;
+        runReady = true;
 
         // Initial markers for the first leg
-        updateMapView(m, data, currentLegIndex, discoveredIds, undefined, undefined, userChoices, lastCoords, handlePoiDiscovery);
+        updateMapView(m, data, currentLegIndex, discoveredIds, undefined, undefined, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
 
         // One whole-run route: prefer the geometry stored on the run, else a
         // single server-side route refresh from the trip's start stop.
@@ -233,7 +296,7 @@ async function runChildApp() {
         // updateMapView with first leg's points
         const firstLeg = data.trip.legs[currentLegIndex];
         const firstLegPoints = firstLeg ? firstLeg.points : null;
-        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints, userChoices, lastCoords, handlePoiDiscovery);
+        updateMapView(m, data, currentLegIndex, discoveredIds, routePoints, firstLegPoints, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
 
         map = m;
 
@@ -346,7 +409,7 @@ async function runChildApp() {
                     console.log("Main: routePoints sample:", routePoints[0]);
                     console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
                     console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
-                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew, userChoices, lastCoords, handlePoiDiscovery);
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
                 }
 
                 const currentLeg = data.trip.legs[currentLegIndex];
@@ -378,11 +441,7 @@ async function runChildApp() {
                 const isArrivalMode = remainingDistanceMeters < 5000;
                 // Auto‑open stop card when arriving
                 if (remainingDistanceMeters < 300 && targetStop && targetStop.id !== lastAutoOpenedStopId) {
-                    showLocationCard(targetStop, discoveredIds, userChoices, lastCoords, (poi) => {
-                        discoveredIds.add(poi.id);
-                        localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
-                        markAsDiscovered(poi.id);
-                    });
+                    showLocationCard(targetStop, discoveredIds, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
                     lastAutoOpenedStopId = targetStop.id;
                 }
                 if (dashboardEl) {
@@ -404,6 +463,23 @@ async function runChildApp() {
                     `;
                 } else {
                     console.error("Dashboard element NOT FOUND in DOM");
+                }
+
+                // Sync runtime state + sustained-deviation reroute (server-side).
+                if (runSync) {
+                    const gpsAtMs = loc.timestamp || Date.now();
+                    runSync.syncRuntimeState({
+                        last_lat: loc.latitude,
+                        last_lng: loc.longitude,
+                        last_gps_at: new Date(gpsAtMs).toISOString(),
+                        progress,
+                        cur_leg: currentLeg?.id ?? null,
+                        cur_stop: targetStop?.id ?? null,
+                    }).catch(err => console.warn('State sync failed:', err));
+                    runSync.checkDeviationAndReroute(
+                        { ...loc, speedMps: estimatedSpeedMps ?? loc.speedMps ?? loc.speed },
+                        routePoints,
+                    ).catch(err => console.warn('Reroute check failed:', err));
                 }
 
                 // Check discoveries
