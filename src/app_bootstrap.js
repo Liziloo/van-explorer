@@ -239,6 +239,59 @@ async function handleLogout() {
 }
 
 // ---------------------------------------------------------------------------
+// Service worker
+// ---------------------------------------------------------------------------
+
+/**
+ * Set up the production service worker (.../service-worker.js), or make sure
+ * none is active outside production.
+ *
+ * The environment comes from GET /api/config ({ env, appVersion }):
+ *   - env === 'production' → register ./service-worker.js and reload cleanly
+ *     when a new worker takes control (controllerchange), so an updated
+ *     cached shell is picked up without a manual hard-refresh. The reload is
+ *     guarded: skipped on the first install (there was no previous controller
+ *     and this page load is already fresh) and never fired twice.
+ *   - env !== 'production' → unregister every service worker and clear all
+ *     Cache Storage, so a worker/caches left over from a production visit on
+ *     the same origin can never serve stale assets during development.
+ *
+ * Best-effort: any failure (config endpoint unreachable, unsupported browser)
+ * is logged and swallowed so it can never block the auth bootstrap.
+ *
+ * @returns {Promise<void>}
+ */
+export async function setupServiceWorker() {
+    if (!('serviceWorker' in navigator)) {
+        return;
+    }
+    try {
+        const config = await apiGet('/api/config');
+        if (config && config.env === 'production') {
+            const hadController = !!navigator.serviceWorker.controller;
+            let refreshing = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (refreshing || !hadController) {
+                    return;
+                }
+                refreshing = true;
+                window.location.reload();
+            });
+            await navigator.serviceWorker.register('./service-worker.js');
+        } else {
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+            if (typeof caches !== 'undefined') {
+                const cacheNames = await caches.keys();
+                await Promise.allSettled(cacheNames.map((name) => caches.delete(name)));
+            }
+        }
+    } catch (e) {
+        console.warn('Service worker setup failed:', e);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Bootstrap
 // ---------------------------------------------------------------------------
 
@@ -279,6 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // a flash of the parent workspace for a logged-out user.
     hideAppViews();
     showLogin();
+    setupServiceWorker();
     bootstrap().catch((e) => {
         console.error('Bootstrap failed:', e);
         showLoginScreen();
