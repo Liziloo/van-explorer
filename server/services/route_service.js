@@ -101,7 +101,7 @@ export function createRouteService(
    *
    * Serves `route_cache` when the quantized origin + stop coordinates are
    * already cached; otherwise calls the Google Routes API (DRIVE,
-   * ROUTING_UNAWARE) and stores the result before returning it.
+   * TRAFFIC_UNAWARE) and stores the result before returning it.
    *
    * @param {number}   runId
    * @param {number}   legId
@@ -169,11 +169,11 @@ export function createRouteService(
                 latLng: { latitude: stops[stops.length - 1][0], longitude: stops[stops.length - 1][1] },
               },
             },
-            intermediateStops: stops.slice(0, -1).map(([lat, lng]) => ({
+            intermediates: stops.slice(0, -1).map(([lat, lng]) => ({
               location: { latLng: { latitude: lat, longitude: lng } },
             })),
             travelMode: 'DRIVE',
-            routingPreference: 'ROUTING_UNAWARE',
+            routingPreference: 'TRAFFIC_UNAWARE',
           }),
         },
       );

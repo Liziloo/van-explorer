@@ -110,7 +110,7 @@ describe('decodePolyline', () => {
 // --- computeRoute ---------------------------------------------------------------
 
 describe('computeRoute', () => {
-  it('sends ROUTING_UNAWARE, DRIVE and a strict X-Goog-FieldMask, and decodes the route', async () => {
+  it('sends TRAFFIC_UNAWARE, DRIVE and a strict X-Goog-FieldMask, and decodes the route', async () => {
     const { runId, legId, userId } = seedRun({ extraStops: [STOP_B] });
     const calls = [];
     const fetchFn = async (url, options) => {
@@ -138,11 +138,11 @@ describe('computeRoute', () => {
       'routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration');
 
     const body = JSON.parse(calls[0].options.body);
-    assert.equal(body.routingPreference, 'ROUTING_UNAWARE');
+    assert.equal(body.routingPreference, 'TRAFFIC_UNAWARE');
     assert.equal(body.travelMode, 'DRIVE');
     assert.deepEqual(body.origin.location.latLng, { latitude: 40.7128, longitude: -74.006 });
     assert.deepEqual(body.destination.location.latLng, { latitude: STOP_B.lat, longitude: STOP_B.lng });
-    assert.deepEqual(body.intermediateStops, [
+    assert.deepEqual(body.intermediates, [
       { location: { latLng: { latitude: STOP_A.lat, longitude: STOP_A.lng } } },
     ]);
 

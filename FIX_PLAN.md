@@ -1065,8 +1065,8 @@ Change server/services/route_service.js:
 Leave the cache key, Google request body building, error mapping and caching unchanged.
 
 Update tests/server/route_service.test.js: keep existing tests (5-arg calls still use the DB fallback). Add:
-- a test that a 6th argument with stops [{lat: STOP_A.lat, lng: STOP_A.lng}, {lat: STOP_B.lat, lng: STOP_B.lng}] is used: assert the request body destination is STOP_B and intermediateStops is STOP_A; seed the run with a single leg containing only STOP_A so the fallback could not produce STOP_B.
-- a test that the DB fallback excludes skipped stops: seed a run with STOP_A planned and STOP_B marked skipped (UPDATE run_stops SET status = 'skipped' WHERE ...), call with 5 args, assert destination is STOP_A and intermediateStops is [].
+- a test that a 6th argument with stops [{lat: STOP_A.lat, lng: STOP_A.lng}, {lat: STOP_B.lat, lng: STOP_B.lng}] is used: assert the request body destination is STOP_B and intermediates is STOP_A; seed the run with a single leg containing only STOP_A so the fallback could not produce STOP_B.
+- a test that the DB fallback excludes skipped stops: seed a run with STOP_A planned and STOP_B marked skipped (UPDATE run_stops SET status = 'skipped' WHERE ...), call with 5 args, assert destination is STOP_A and intermediates is [].
 
 Verify with:
 node --test tests/server/route_service.test.js tests/server/run_route_refresh.test.js
