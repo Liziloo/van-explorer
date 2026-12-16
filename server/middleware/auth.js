@@ -50,6 +50,20 @@ function inferRole(remoteGroups) {
   return 'child';
 }
 
+/**
+ * Read the proxy identity from the request headers.
+ * Supports both Authelia (Remote-User / Remote-Groups) and
+ * Authentik proxy outpost (X-authentik-username / X-authentik-groups).
+ */
+function getProxyIdentity(req) {
+  const username = req.headers['remote-user'] ?? req.headers['x-authentik-username'];
+  const groups = req.headers['remote-groups'] ?? req.headers['x-authentik-groups'];
+  return {
+    username: (typeof username === 'string' && username.trim() !== '') ? username.trim() : null,
+    groups,
+  };
+}
+
 /** Map a DB user row to the shape expected by req.user. */
 function userFromRow(user) {
   return {
@@ -95,45 +109,45 @@ export function createAuthMiddleware(db) {
     if (config.authMode === 'proxy' || config.authMode === 'both') {
       const peerIp = getPeerIp(req);
       if (config.trustedProxyIps.includes(peerIp)) {
-        const remoteUser = req.headers['remote-user'];
-        if (remoteUser) {
-          const role = inferRole(req.headers['remote-groups']);
+        const identity = getProxyIdentity(req);
+        if (identity.username) {
+          const role = inferRole(identity.groups);
           // Find or auto-provision the proxy user (password_hash = null).
-          let user = findUserByExternalId(db, remoteUser);
+          let user = findUserByExternalId(db, identity.username);
           if (!user) {
-            const existing = findUserByUsername(db, remoteUser);
+            const existing = findUserByUsername(db, identity.username);
             if (existing && existing.external_id === null) {
               // Link the existing local account to this proxy identity.
-              setUserExternalId(db, existing.id, remoteUser);
+              setUserExternalId(db, existing.id, identity.username);
               user = findUserById(db, existing.id);
             } else if (existing) {
               // Username is taken by a different identity — create a shadow
-              // user with a unique username (e.g. `remoteUser@proxy`,
-              // `remoteUser-2@proxy`, …).
-              let candidate = `${remoteUser}@proxy`;
+              // user with a unique username (e.g. `identity.username@proxy`,
+              // `identity.username-2@proxy`, …).
+              let candidate = `${identity.username}@proxy`;
               let n = 2;
               while (findUserByUsername(db, candidate)) {
-                candidate = `${remoteUser}-${n}@proxy`;
+                candidate = `${identity.username}-${n}@proxy`;
                 n += 1;
               }
               user = createUser(db, {
                 username: candidate,
-                displayName: remoteUser,
+                displayName: identity.username,
                 role,
                 passwordHash: null,
-                externalId: remoteUser,
+                externalId: identity.username,
               });
             } else {
               user = createUser(db, {
-                username: remoteUser,
-                displayName: remoteUser,
+                username: identity.username,
+                displayName: identity.username,
                 role,
                 passwordHash: null,
-                externalId: remoteUser,
+                externalId: identity.username,
               });
             }
           }
-          // Keep the role in sync with the Remote-Groups header.
+          // Keep the role in sync with the groups header.
           if (user && user.role !== role) {
             updateUserRole(db, user.id, role);
             user = { ...user, role };
