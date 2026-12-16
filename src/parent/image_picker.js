@@ -21,7 +21,7 @@ function targetImages(images, targetType, targetId) {
 function thumbnailCard(img) {
     return `<li class="ip-thumb-card" data-image-id="${img.id}">
         <img src="/api/images/${img.id}/thumb" alt="Image ${img.id}" loading="lazy">
-        <button type="button" class="ip-btn ip-btn--danger" data-del="${img.id}">Delete</button>
+        <button type="button" class="ip-btn ip-btn--danger" data-image-del="${img.id}">Delete</button>
     </li>`;
 }
 
@@ -44,9 +44,10 @@ export function renderImagePicker(container, { targetType, targetId, images, onC
         </div>`;
 
     container.addEventListener('click', async (event) => {
-        const delBtn = event.target.closest('[data-del]');
+        const delBtn = event.target.closest('[data-image-del]');
         if (!delBtn) return;
-        const id = Number(delBtn.dataset.del);
+        event.stopPropagation();
+        const id = Number(delBtn.dataset.imageDel);
         if (!window.confirm('Delete this image?')) return;
         try {
             await apiDelete(`/api/images/${id}`);
