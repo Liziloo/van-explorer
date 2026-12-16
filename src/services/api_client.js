@@ -45,12 +45,12 @@ function createTokenStore(token = null) {
     };
 }
 
-function buildHeaders(store, { json, hasBody } = {}) {
+function buildHeaders(store, { json, hasBody, multipart } = {}) {
     const headers = {};
     if (store.token) {
         headers.Authorization = `Bearer ${store.token}`;
     }
-    if (json && hasBody) {
+    if (json && hasBody && !multipart) {
         headers['Content-Type'] = 'application/json';
     }
     return headers;
@@ -82,7 +82,7 @@ async function request(store, method, path, body, { json = true, multipart = fal
     const options = {
         method,
         credentials: 'same-origin',
-        headers: buildHeaders(store, { json, hasBody: body != null }),
+        headers: buildHeaders(store, { json, hasBody: body != null, multipart }),
     };
     if (body != null) {
         options.body = multipart ? body : JSON.stringify(body);
