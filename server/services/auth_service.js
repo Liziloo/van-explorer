@@ -65,12 +65,20 @@ export function verifyPassword(password, storedHash) {
   const parts = storedHash.split(':');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
 
+  // Both hex segments must be well-formed (non-empty, even length, hex chars).
+  const isHexSegment = (s) => s.length > 0 && s.length % 2 === 0 && /^[0-9a-f]+$/i.test(s);
+  if (!isHexSegment(parts[1]) || !isHexSegment(parts[2])) return false;
+
   const salt = Buffer.from(parts[1], 'hex');
   const expected = Buffer.from(parts[2], 'hex');
 
-  const actual = crypto.scryptSync(password, salt, expected.length, { N: 16384, r: 8, p: 1 });
+  try {
+    const actual = crypto.scryptSync(password, salt, expected.length, { N: 16384, r: 8, p: 1 });
 
-  return crypto.timingSafeEqual(actual, expected);
+    return crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

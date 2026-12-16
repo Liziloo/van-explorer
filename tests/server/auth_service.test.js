@@ -54,6 +54,12 @@ describe('hashPassword / verifyPassword', () => {
     assert.equal(verifyPassword('anything', 'md5:abc123'), false);
   });
 
+  it('returns false without throwing for malformed hex segments', () => {
+    for (const bad of ['scrypt::', 'scrypt:zz:zz', 'scrypt:abc:def', 'scrypt:00:aa']) {
+      assert.equal(verifyPassword('anything', bad), false, `expected false for ${bad}`);
+    }
+  });
+
   it('throws TypeError on empty or non-string password', () => {
     assert.throws(() => hashPassword(''), TypeError);
     assert.throws(() => hashPassword(42), TypeError);
@@ -219,6 +225,27 @@ describe('login / session', () => {
       }
     );
     assert.equal(caught.code, 'INVALID_CREDENTIALS');
+  });
+
+  it('rejects login with a malformed stored hash (INVALID_CREDENTIALS, not RangeError)', () => {
+    const row = createUser(db, {
+      username: 'broken',
+      displayName: 'Broken Hash',
+      role: 'parent',
+      password: 'pw',
+    });
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run('scrypt:zz:zz', row.id);
+
+    let caught;
+    assert.throws(
+      () => login(db, 'broken', 'pw'),
+      (err) => {
+        caught = err;
+        return true;
+      }
+    );
+    assert.equal(caught.code, 'INVALID_CREDENTIALS');
+    assert.ok(!(caught instanceof RangeError));
   });
 
   it('rejects login for unknown username (INVALID_CREDENTIALS)', () => {
