@@ -573,14 +573,6 @@ if (USE_REAL_GPS) {
             });
         }
 
-        const resetBtn = document.getElementById('reset-discoveries');
-        if (resetBtn) {
-            resetBtn.addEventListener('click', () => {
-                localStorage.clear();
-                location.reload();
-            });
-        }
-
         const journeyBtn = document.getElementById('show-journey');
         if (journeyBtn) {
             journeyBtn.addEventListener('click', () => {
