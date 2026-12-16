@@ -99,6 +99,7 @@ export function normalizeRunToTripView(run) {
 
     const stops = runLegs.flatMap((leg) => (leg.run_stops || []).map((s) => ({
         ...s,
+        kind: 'stop',
         type: s.stop_type || 'destination',
         description: s.description || '',
         location: { latitude: s.lat, longitude: s.lng },
@@ -112,6 +113,7 @@ export function normalizeRunToTripView(run) {
 
     const pois = runPois.map((p) => ({
         ...p,
+        kind: 'poi',
         legId: p.leg_id ?? null,
         description: p.description || '',
         trivia: p.trivia || '',
@@ -124,7 +126,7 @@ export function normalizeRunToTripView(run) {
             id: leg.id, name: leg.name ?? null,
             startStopId: legStops[0]?.id ?? null,
             endStopId: legStops[legStops.length - 1]?.id ?? null,
-            poiIds: runPois.filter((p) => p.leg_id === leg.id).map((p) => p.id),
+            poiIds: runPois.filter((p) => p.leg_id === leg.id || p.leg_id == null).map((p) => p.id),
         };
     });
 
