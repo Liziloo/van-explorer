@@ -73,6 +73,35 @@ export function findUserByExternalId(db, externalId) {
   return db.prepare('SELECT * FROM users WHERE external_id = ?').get(externalId) ?? null;
 }
 
+/**
+ * Link an existing user to a proxy identity (e.g. set `external_id` the first
+ * time the username is seen via a trusted proxy).
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @param {number} userId
+ * @param {string} externalId
+ * @returns {number} number of affected rows (1 on success)
+ */
+export function setUserExternalId(db, userId, externalId) {
+  return db.prepare('UPDATE users SET external_id = ? WHERE id = ?').run(externalId, userId).changes;
+}
+
+/**
+ * Update a user's role.
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @param {number} userId
+ * @param {'parent'|'child'} role
+ * @returns {number} number of affected rows (1 on success)
+ * @throws {Error} when `role` is not one of `VALID_ROLES`
+ */
+export function updateUserRole(db, userId, role) {
+  if (!VALID_ROLES.includes(role)) {
+    throw new Error(`[updateUserRole] invalid role "${role}"; must be one of: ${VALID_ROLES.join(', ')}`);
+  }
+  return db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, userId).changes;
+}
+
 /** @returns {number} */
 export function countUsers(db) {
   return db.prepare('SELECT COUNT(*) AS n FROM users').get().n;

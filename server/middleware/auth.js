@@ -11,7 +11,14 @@
 
 import { config } from '../config.js';
 import { validateSession } from '../services/auth_service.js';
-import { createUser, findUserByExternalId } from '../repositories/user_repository.js';
+import {
+  createUser,
+  findUserByExternalId,
+  findUserById,
+  findUserByUsername,
+  setUserExternalId,
+  updateUserRole,
+} from '../repositories/user_repository.js';
 import { ApiError } from '../app.js';
 
 // ---------------------------------------------------------------------------
@@ -94,13 +101,42 @@ export function createAuthMiddleware(db) {
           // Find or auto-provision the proxy user (password_hash = null).
           let user = findUserByExternalId(db, remoteUser);
           if (!user) {
-            user = createUser(db, {
-              username: remoteUser,
-              displayName: remoteUser,
-              role,
-              passwordHash: null,
-              externalId: remoteUser,
-            });
+            const existing = findUserByUsername(db, remoteUser);
+            if (existing && existing.external_id === null) {
+              // Link the existing local account to this proxy identity.
+              setUserExternalId(db, existing.id, remoteUser);
+              user = findUserById(db, existing.id);
+            } else if (existing) {
+              // Username is taken by a different identity — create a shadow
+              // user with a unique username (e.g. `remoteUser@proxy`,
+              // `remoteUser-2@proxy`, …).
+              let candidate = `${remoteUser}@proxy`;
+              let n = 2;
+              while (findUserByUsername(db, candidate)) {
+                candidate = `${remoteUser}-${n}@proxy`;
+                n += 1;
+              }
+              user = createUser(db, {
+                username: candidate,
+                displayName: remoteUser,
+                role,
+                passwordHash: null,
+                externalId: remoteUser,
+              });
+            } else {
+              user = createUser(db, {
+                username: remoteUser,
+                displayName: remoteUser,
+                role,
+                passwordHash: null,
+                externalId: remoteUser,
+              });
+            }
+          }
+          // Keep the role in sync with the Remote-Groups header.
+          if (user && user.role !== role) {
+            updateUserRole(db, user.id, role);
+            user = { ...user, role };
           }
           req.user = userFromRow(user);
           return next();
