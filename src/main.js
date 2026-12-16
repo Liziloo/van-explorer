@@ -6,6 +6,7 @@ import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 import { createRunSync } from './services/run_sync.js';
+import { escapeHtml } from './auth/auth_ui.js';
 
 /**
  * The app no longer self-starts on `DOMContentLoaded`. Instead it exposes a
@@ -441,13 +442,13 @@ async function runChildApp() {
                     }
                     dashboardEl.innerHTML = `
                         <div class="dashboard-section where-we-are" style="grid-column: 1 / span 2;">
-                            <h2>Where we are: ${ctx.town}, ${ctx.county} County, ${ctx.state}</h2>
+                            <h2>Where we are: ${escapeHtml(ctx.town)}, ${escapeHtml(ctx.county)} County, ${escapeHtml(ctx.state)}</h2>
                         </div>
                         <div class="dashboard-section next-stop">
-                            <h2>Next Stop: ${targetStopName} — ${distanceMiles}${distanceMiles === 'Just a tiny bit more!' ? '' : ' miles'} to go</h2>
+                            <h2>Next Stop: ${escapeHtml(targetStopName)} — ${escapeHtml(distanceMiles)}${distanceMiles === 'Just a tiny bit more!' ? '' : ' miles'} to go</h2>
                         </div>
                         <div class="dashboard-section how-long">
-                            <h2>How long? ⏱ ${clockStr} — ${kidStr}</h2>
+                            <h2>How long? ⏱ ${escapeHtml(clockStr)} — ${escapeHtml(kidStr)}</h2>
                         </div>
                     `;
                 } else {
