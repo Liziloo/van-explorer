@@ -139,6 +139,47 @@ export function drawLegMarkers(legIdx, map, data, discoveredIds, userChoices = {
     }
 }
 
+function discoveredIcon() {
+    return L.divIcon({ className: 'discovered-poi-icon', html: '⭐', iconSize: [60, 60], iconAnchor: [30, 30] });
+}
+
+function mysteryIcon() {
+    return L.divIcon({ className: 'mystery-icon', html: '❓', iconSize: [60, 60], iconAnchor: [30, 30] });
+}
+
+export function refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null) {
+    if (!map || !data) return;
+    const leg = data.trip?.legs?.[legIndex];
+    if (!leg) return;
+    const wanted = new Set();
+    for (const poiId of (leg.poiIds || [])) {
+        const poi = data.pois.find(p => p.id === poiId);
+        if (!poi || !poi.location) continue;
+        const isDiscovered = discoveredIds.has(poi.id);
+        wanted.add(String(poi.id));
+        const existing = poiMarkers[poi.id];
+        if (existing) {
+            if (isDiscovered) existing.setIcon(discoveredIcon());
+            if (!map.hasLayer(existing)) existing.addTo(map);
+            continue;
+        }
+        const marker = L.marker([poi.location.latitude, poi.location.longitude], isDiscovered ? { icon: discoveredIcon() } : { icon: mysteryIcon(), title: 'Mystery Spot' }).addTo(map);
+        marker.on('click', () => {
+            showLocationCard(poi, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice);
+        });
+        poiMarkers[poi.id] = marker;
+        markers.push(marker);
+    }
+    for (const key of Object.keys(poiMarkers)) {
+        if (!wanted.has(key)) {
+            const marker = poiMarkers[key];
+            if (map.hasLayer(marker)) map.removeLayer(marker);
+            delete poiMarkers[key];
+            markers = markers.filter(m => m !== marker);
+        }
+    }
+}
+
 export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
@@ -171,42 +212,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         ghostRoute.isRoute = true;
     }
 
-    // Add POI markers for current leg
-    if (leg.poiIds) {
-        leg.poiIds.forEach(poiId => {
-            const poi = data.pois.find(p => p.id === poiId);
-            if (!poi) return;
-            const coords = [poi.location.latitude, poi.location.longitude];
-            const isDiscovered = discoveredIds.has(poi.id);
-            let marker;
-            if (isDiscovered) {
-                const starIcon = L.divIcon({
-                    className: 'discovered-poi-icon',
-                    html: '⭐',
-                    iconSize: [60, 60],
-                    iconAnchor: [30, 30]
-                });
-                marker = L.marker(coords, { icon: starIcon }).addTo(map);
-            } else {
-                const mysteryIcon = L.divIcon({
-                    className: 'mystery-icon',
-                    html: '❓',
-                    iconSize: [60, 60],
-                    iconAnchor: [30, 30]
-                });
-                marker = L.marker(coords, { icon: mysteryIcon, title: 'Mystery Spot' }).addTo(map);
-            }
-            marker.on('click', () => {
-                showLocationCard(poi, discoveredIds, userChoices, currentVanCoords, (poi) => {
-                    discoveredIds.add(poi.id);
-                    localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
-                    markAsDiscovered(poi.id);
-                }, onSelectChoice);
-            });
-            markers.push(marker);
-            poiMarkers[poi.id] = marker;
-        });
-    }
+    refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoices, currentLocation ?? currentVanCoords, onDiscover, onSelectChoice);
 
     // Add markers for all stops
     data.stops.forEach(stop => {
@@ -279,13 +285,7 @@ export function markAsDiscovered(poiId) {
     const marker = poiMarkers[poiId];
     if (!marker) return;
     // Change marker icon to a gold star
-    const starIcon = L.divIcon({
-        className: 'discovered-poi-icon',
-        html: '⭐',
-        iconSize: [60, 60],
-        iconAnchor: [30, 30]
-    });
-    marker.setIcon(starIcon);
+    marker.setIcon(discoveredIcon());
 }
 
 export function drawRoute(map, routeData) {

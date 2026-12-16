@@ -1,9 +1,8 @@
-import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords } from './services/map_service.js';
+import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
 import { fetchRunRoute } from './services/route_service.js';
 import { fetchActiveRunData, normalizeRunToTripView, decodePolyline, renderNoActiveRun } from './services/run_adapter.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
-import { checkDiscoveries } from './services/discovery_service.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 import { createRunSync } from './services/run_sync.js';
@@ -25,7 +24,6 @@ let userChoices = {};
 let milestonesRendered = false;
 let isTrackingVan = false;
 let lastAutoOpenedStopId = null;
-const notifiedNearbyIds = new Set();
 // Set in runChildApp() once the active run loads (see createRunSync below).
 let runSync = null;
 
@@ -59,16 +57,6 @@ function haversine(lat1, lon1, lat2, lon2) {
 function getLegPoints(routePoints, leg, data) {
     // After per‑leg fetching, each leg object has its own .points array
     return (leg && leg.points) ? leg.points : null;
-}
-
-function showDiscoveryToast(name) {
-    const toast = document.createElement('div');
-    toast.className = 'discovery-toast';
-    toast.textContent = `✨ NEW DISCOVERY: ${name} ✨`;
-    document.body.appendChild(toast);
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
 }
 
 function renderRibbonMilestones(data, legFractions) {
@@ -411,6 +399,7 @@ async function runChildApp() {
                     console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
                     updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
                 }
+                if (map) { refreshPoiMarkers(map, data, currentLegIndex, discoveredIds, userChoices, loc, handlePoiDiscovery, onSelectChoice); }
 
                 const currentLeg = data.trip.legs[currentLegIndex];
                 const targetStopId = currentLeg ? currentLeg.endStopId : data.trip.destination;
@@ -482,15 +471,6 @@ async function runChildApp() {
                     ).catch(err => console.warn('Reroute check failed:', err));
                 }
 
-                // Check discoveries
-                if (data.pois) {
-                    checkDiscoveries(loc, data.pois, discoveredIds, (poi) => {
-                        if (!notifiedNearbyIds.has(poi.id)) {
-                            showDiscoveryToast(poi.name);
-                            notifiedNearbyIds.add(poi.id);
-                        }
-                    });
-                }
                 const ki = data.pois.find(p => p.id === 'poi-kings-island');
                 if (ki) {
                     const dLat = Math.abs(loc.latitude - ki.location.latitude);
@@ -596,7 +576,6 @@ if (USE_REAL_GPS) {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
                 localStorage.clear();
-                notifiedNearbyIds.clear();
                 location.reload();
             });
         }
