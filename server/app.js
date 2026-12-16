@@ -95,8 +95,15 @@ export function createApp({ db, uploadDir, routeService } = {}) {
       },
     }),
   );
+  // JSON and urlencoded body parsers use a 1 MB limit (fine for API payloads).
+  // Multipart uploads are handled by multer in image_routes.js with its own
+  // size limit — these two parsers intentionally skip multipart/form-data
+  // requests so they don't reject large image uploads before multer sees them.
   app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb', type: (req) => {
+    const ct = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    return ct === 'application/x-www-form-urlencoded';
+  } }));
   app.use(cookieParser(config.sessionSecret));
 
   // ---------------------------------------------------------------- routes
