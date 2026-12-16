@@ -15,11 +15,12 @@
 // CACHE_NAME is stamped at build time by `npm run build`
 // (server/scripts/stamp_sw.js) with the package.json version +
 // timestamp + source hash, so each deploy gets a fresh cache.
-const CACHE_NAME = 'van-explorer-v1.0.0-1797346622975-828224d5';
+const CACHE_NAME = 'van-explorer-v1.0.0-1797436251774-8174c882';
 
 const APP_SHELL = [
   './',
   './index.html',
+  './shared/geo_utils.js',
   './styles/main.css',
   './styles/parent.css',
   './src/app_bootstrap.js',
@@ -37,6 +38,7 @@ const APP_SHELL = [
   './src/parent/map_picker.js',
   './src/parent/poi_editor.js',
   './src/parent/stop_editor.js',
+  './src/parent/theme_editor.js',
   './src/parent/time_ref_editor.js',
   './src/parent/trip_editor.js',
   './src/parent/trip_list.js',
@@ -51,6 +53,7 @@ const APP_SHELL = [
   './src/services/run_adapter.js',
   './src/services/run_sync.js',
   './src/services/sync_service.js',
+  './src/services/theme_client.js',
   './src/services/time_engine.js',
   './src/ui/location_card.js',
 ];

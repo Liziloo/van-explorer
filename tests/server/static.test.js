@@ -83,4 +83,11 @@ describe('static front end', () => {
     const res = await request(app).get('/package.json');
     assert.equal(res.status, 404);
   });
+
+  it('GET /index.html returns 200 with the index.html markup', async () => {
+    const res = await request(app).get('/index.html');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.match(res.text, /<title>Van Explorer<\/title>/);
+  });
 });

@@ -144,7 +144,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   // styles/, shared/, and service-worker.js. server/, data/, .env, and
   // package.json are never served.
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  app.get('/', (req, res) => res.sendFile(path.join(projectRoot, 'index.html')));
+  app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(projectRoot, 'index.html')));
   app.use('/src', express.static(path.join(projectRoot, 'src'), { index: false }));
   app.use('/styles', express.static(path.join(projectRoot, 'styles'), { index: false }));
   app.use('/shared', express.static(path.join(projectRoot, 'shared'), { index: false }));
