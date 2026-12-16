@@ -19,6 +19,7 @@ import {
   findActiveSessionByToken,
   createSession as repoCreateSession,
   deleteSessionByToken,
+  deleteExpiredSessions,
 } from '../repositories/user_repository.js';
 
 // ---------------------------------------------------------------------------
@@ -160,6 +161,7 @@ export function login(db, username, password, { ttlSeconds = DEFAULT_SESSION_TTL
   const createdAt = new Date(now).toISOString();
   const expiresAt = new Date(now + ttlSeconds * 1000).toISOString();
   const token = generateSessionToken();
+  deleteExpiredSessions(db);
   const session = repoCreateSession(db, { userId: user.id, token, createdAt, expiresAt });
   return { token, session };
 }

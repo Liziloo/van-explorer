@@ -13,8 +13,10 @@ import {
   logout,
   validateSession,
   createUser,
+  DEFAULT_SESSION_TTL_SECONDS,
 } from '../services/auth_service.js';
 import { createAuthMiddleware } from '../middleware/auth.js';
+import config from '../config.js';
 
 export function createAuthRouter(db) {
   const router = Router();
@@ -39,6 +41,8 @@ export function createAuthRouter(db) {
         httpOnly: true,
         sameSite: 'Lax',
         path: '/',
+        maxAge: DEFAULT_SESSION_TTL_SECONDS * 1000,
+        secure: config.isProduction,
       });
 
       res.status(200).json({ token, user_id: user.user_id, role: user.role });

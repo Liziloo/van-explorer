@@ -50,10 +50,10 @@ describe('auth_routes', () => {
 
       const setCookie = res.headers['set-cookie'];
       assert.ok(Array.isArray(setCookie), 'set-cookie header present');
-      assert.ok(
-        setCookie.some(c => c.startsWith('van_session=')),
-        'van_session cookie is set',
-      );
+      const sessionCookie = setCookie.find(c => c.startsWith('van_session='));
+      assert.ok(sessionCookie, 'van_session cookie is set');
+      assert.ok(sessionCookie.includes('Max-Age='), 'cookie sets Max-Age');
+      assert.ok(sessionCookie.includes('HttpOnly'), 'cookie is HttpOnly');
     });
 
     it('returns 401 for wrong password', async () => {

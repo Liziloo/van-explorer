@@ -159,3 +159,13 @@ export function findActiveSessionByToken(db, token) {
 export function deleteSessionByToken(db, token) {
   return db.prepare('DELETE FROM sessions WHERE token = ?').run(token).changes > 0;
 }
+
+/**
+ * Delete all expired session rows (`expires_at` <= now, UTC ISO strings).
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @returns {number} number of deleted rows
+ */
+export function deleteExpiredSessions(db) {
+  return db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString()).changes;
+}

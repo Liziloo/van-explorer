@@ -260,6 +260,36 @@ describe('login / session', () => {
     assert.equal(caught.code, 'INVALID_CREDENTIALS');
   });
 
+  it('deletes expired session rows on login', () => {
+    const row = createUser(db, {
+      username: 'ivy',
+      displayName: 'Ivy',
+      role: 'parent',
+      password: 'pw123',
+    });
+
+    const expiredToken = 'expired'.repeat(8); // 64 chars
+    db.prepare(
+      'INSERT INTO sessions (user_id, token, created_at, expires_at) VALUES (?, ?, ?, ?)'
+    ).run(row.id, expiredToken, '1999-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z');
+    assert.ok(
+      db.prepare('SELECT * FROM sessions WHERE token = ?').get(expiredToken),
+      'expired session row exists before login',
+    );
+
+    const { token, session } = login(db, 'ivy', 'pw123');
+    assert.equal(
+      db.prepare('SELECT * FROM sessions WHERE token = ?').get(expiredToken),
+      undefined,
+      'expired session row was deleted by login',
+    );
+    assert.ok(session.id > 0);
+    assert.ok(
+      db.prepare('SELECT * FROM sessions WHERE token = ?').get(token),
+      'new session row exists',
+    );
+  });
+
   it('validateSession returns the user identity for a valid token', () => {
     createUser(db, {
       username: 'erin',
