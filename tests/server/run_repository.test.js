@@ -94,7 +94,7 @@ describe('createRunFromTrip', () => {
 });
 
 describe('getActiveRunHydrated', () => {
-  it('omits description/trivia on hidden POIs and returns them once discovered', () => {
+  it('returns description/trivia on hidden POIs in full and still presents them once discovered', () => {
     const { parent, trip, poi } = seedTrip();
     const runId = createRunFromTrip(db, trip.id, parent.id);
     const runPoiId = db.prepare('SELECT id FROM run_pois WHERE def_id = ?').get(poi.id).id;
@@ -103,8 +103,8 @@ describe('getActiveRunHydrated', () => {
     assert.ok(hydrated);
     assert.equal(hydrated.id, runId);
     assert.equal(hydrated.pois.length, 1);
-    assert.equal(hydrated.pois[0].description, undefined);
-    assert.equal(hydrated.pois[0].trivia, undefined);
+    assert.equal(hydrated.pois[0].description, 'A lighthouse');
+    assert.equal(hydrated.pois[0].trivia, 'Built in 1890');
 
     db.prepare("UPDATE run_pois SET status = 'discovered' WHERE id = ?").run(runPoiId);
 

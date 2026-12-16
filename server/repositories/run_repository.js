@@ -95,7 +95,7 @@ export function createRunFromTrip(db, tripId, callerId, title) {
  * Fetch the caller's latest active or paused run and hydrate the full
  * journey graph for the mobile app:
  *   run_legs -> run_stops -> run_choice_groups -> run_choices
- *   run_pois (description/trivia omitted on status === 'hidden')
+ *   run_pois (returned in full; hiding hidden POIs is a UI/client concern)
  *   run_choice_states, run_discoveries
  *   time_references (trip_id IS NULL OR trip_id = run.trip_id)
  * Returns null when there is no live run for the trip.
@@ -120,14 +120,8 @@ export function getActiveRunHydrated(db) {
     }
   }
 
-  // POIs — hide description/trivia while status === 'hidden'.
+  // POIs — returned in full (UI hiding of hidden POIs is a client concern).
   const pois = db.prepare('SELECT * FROM run_pois WHERE run_id = ? ORDER BY sort_order, id').all(runId);
-  for (const poi of pois) {
-    if (poi.status === 'hidden') {
-      delete poi.description;
-      delete poi.trivia;
-    }
-  }
 
   // Per-group choice state and discovery events.
   const choice_states = db.prepare('SELECT * FROM run_choice_states WHERE run_id = ? ORDER BY id').all(runId);

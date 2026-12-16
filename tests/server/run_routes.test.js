@@ -79,7 +79,7 @@ after(() => {
 });
 
 describe('run routes', () => {
-  it('child reads the active run with hydrated legs/stops/POIs (hidden POI details omitted)', async () => {
+  it('child reads the active run with hydrated legs/stops/POIs (hidden POI data included, UI hides it)', async () => {
     const res = await request(app)
       .get('/api/runs/active')
       .set('Authorization', `Bearer ${childToken}`);
@@ -88,9 +88,9 @@ describe('run routes', () => {
     assert.ok(Array.isArray(res.body.legs) && res.body.legs.length === 1);
     assert.ok(Array.isArray(res.body.legs[0].run_stops) && res.body.legs[0].run_stops.length === 1);
     assert.ok(Array.isArray(res.body.pois) && res.body.pois.length === 1);
-    // Hidden POI: description and trivia must be omitted.
-    assert.equal(res.body.pois[0].description, undefined);
-    assert.equal(res.body.pois[0].trivia, undefined);
+    // Hidden POI: description and trivia are included (UI hides them).
+    assert.equal(res.body.pois[0].description, 'A lighthouse');
+    assert.equal(res.body.pois[0].trivia, 'Built in 1890');
   });
 
   it('child is forbidden from starting a run (403)', async () => {
