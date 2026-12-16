@@ -90,4 +90,23 @@ describe('static front end', () => {
     assert.match(res.headers['content-type'], /text\/html/);
     assert.match(res.text, /<title>Van Explorer<\/title>/);
   });
+
+  it('GET /service-worker.js allows Leaflet CDNs via CSP but GET / does not', async () => {
+    const swRes = await request(app).get('/service-worker.js');
+    assert.equal(swRes.status, 200);
+    assert.match(swRes.headers['content-security-policy'], /https:\/\/unpkg\.com/);
+
+    const indexRes = await request(app).get('/');
+    assert.equal(indexRes.status, 200);
+    assert.match(indexRes.headers['content-security-policy'], /connect-src 'self'/);
+    // The global CSP allows unpkg.com for script/style/img (Leaflet), but
+    // connect-src for pages must remain 'self' only — the relaxed
+    // connect-src is scoped to the service-worker script alone.
+    const connectSrc = indexRes.headers['content-security-policy']
+      .split(';')
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith('connect-src'));
+    assert.ok(connectSrc);
+    assert.doesNotMatch(connectSrc, /https:\/\/unpkg\.com/);
+  });
 });

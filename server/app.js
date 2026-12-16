@@ -148,9 +148,13 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   app.use('/src', express.static(path.join(projectRoot, 'src'), { index: false }));
   app.use('/styles', express.static(path.join(projectRoot, 'styles'), { index: false }));
   app.use('/shared', express.static(path.join(projectRoot, 'shared'), { index: false }));
-  app.get('/service-worker.js', (req, res) =>
-    res.sendFile(path.join(projectRoot, 'service-worker.js')),
-  );
+  app.get('/service-worker.js', (req, res) => {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; connect-src 'self' https://unpkg.com https://cdn.jsdelivr.net",
+    );
+    res.sendFile(path.join(projectRoot, 'service-worker.js'));
+  });
 
   // 404 for anything unknown — JSON, per spec.
   app.use((req, res) => {
