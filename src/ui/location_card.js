@@ -1,23 +1,17 @@
+import { isPoiWithinUnlockRadius } from '../services/discovery_service.js';
+
 export function showLocationCard(poi, discoveredIds, userChoices, currentLocation, onDiscover, onSelectChoice) {
     userChoices = userChoices || {};
     const card = document.getElementById('location-card');
 
     // Determine if this is a POI (not a Stop) by checking type
-    const isStop = poi.type !== undefined;
+    const isStop = poi.kind === 'stop';
     let isLocked = !isStop && discoveredIds && !discoveredIds.has(poi.id);
 
-    // Tap-to-unlock logic (more generous radius than toast)
-    if (isLocked && currentLocation && poi.location) {
-        const dLat = Math.abs(currentLocation.latitude - poi.location.latitude);
-        const dLng = Math.abs(currentLocation.longitude - poi.location.longitude);
-        const radiusUnlock = (poi.importance === 'major' || poi.category === 'highway_visible') ? 0.18 : 0.03;
-        console.log(`Distance to ${poi.name}: ${dLat.toFixed(3)}, ${dLng.toFixed(3)} vs Required: ${radiusUnlock}`);
-        if (dLat <= radiusUnlock && dLng <= radiusUnlock) {
-            // Within range: unlock and notify
-            isLocked = false;
-            if (typeof onDiscover === 'function') {
-                onDiscover(poi);
-            }
+    if (isLocked && currentLocation && poi.location && isPoiWithinUnlockRadius(poi, currentLocation)) {
+        isLocked = false;
+        if (typeof onDiscover === 'function') {
+            onDiscover(poi);
         }
     }
 
@@ -46,7 +40,7 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
 
     // Build photos section
     let photosHtml = '';
-    if (poi.image_id != null && poi.image_id !== '') {
+    if (!isLocked && poi.image_id != null && poi.image_id !== '') {
         photosHtml = `<div class="card-photos"><img src="/api/images/${poi.image_id}" alt="${displayName}" class="card-photo" /></div>`;
     } else if (photoUrls.length > 0) {
         photosHtml = `<div class="card-photos">${photoUrls.map(url =>
