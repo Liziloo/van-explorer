@@ -49,6 +49,13 @@ describe('static front end', () => {
     assert.match(res.headers['content-type'], /javascript/);
   });
 
+  it('GET /shared/geo_utils.js returns 200', async () => {
+    const res = await request(app).get('/shared/geo_utils.js');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /javascript/);
+    assert.ok(res.text.includes('export function haversineMeters'));
+  });
+
   it('GET /service-worker.js returns 200', async () => {
     const res = await request(app).get('/service-worker.js');
     assert.equal(res.status, 200);

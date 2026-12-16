@@ -141,12 +141,13 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   // ------------------------------------------------------------- static front end
   // Mounted before the 404 handler and served explicitly (no express.static at
   // the project root) so only front-end files are exposed: index.html, src/,
-  // styles/, and service-worker.js. server/, data/, .env, and package.json are
-  // never served.
+  // styles/, shared/, and service-worker.js. server/, data/, .env, and
+  // package.json are never served.
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   app.get('/', (req, res) => res.sendFile(path.join(projectRoot, 'index.html')));
   app.use('/src', express.static(path.join(projectRoot, 'src'), { index: false }));
   app.use('/styles', express.static(path.join(projectRoot, 'styles'), { index: false }));
+  app.use('/shared', express.static(path.join(projectRoot, 'shared'), { index: false }));
   app.get('/service-worker.js', (req, res) =>
     res.sendFile(path.join(projectRoot, 'service-worker.js')),
   );
