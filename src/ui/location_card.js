@@ -1,4 +1,5 @@
 import { isPoiWithinUnlockRadius } from '../services/discovery_service.js';
+import { escapeHtml } from '../auth/auth_ui.js';
 
 export function showLocationCard(poi, discoveredIds, userChoices, currentLocation, onDiscover, onSelectChoice) {
     userChoices = userChoices || {};
@@ -41,50 +42,50 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
     // Build photos section
     let photosHtml = '';
     if (!isLocked && poi.image_id != null && poi.image_id !== '') {
-        photosHtml = `<div class="card-photos"><img src="/api/images/${poi.image_id}" alt="${displayName}" class="card-photo" /></div>`;
+        photosHtml = `<div class="card-photos"><img src="/api/images/${escapeHtml(poi.image_id)}" alt="${escapeHtml(displayName)}" class="card-photo" /></div>`;
     } else if (photoUrls.length > 0) {
         photosHtml = `<div class="card-photos">${photoUrls.map(url =>
-            `<img src="${url}" alt="${displayName}" class="card-photo" />`
+            `<img src="${escapeHtml(url)}" alt="${escapeHtml(displayName)}" class="card-photo" />`
         ).join('')}</div>`;
     }
 
     // Build funFacts bullet list
     let funFactsHtml = '';
     if (funFacts.length > 0) {
-        const items = funFacts.map(f => `<li>${f}</li>`).join('');
+        const items = funFacts.map(f => `<li>${escapeHtml(f)}</li>`).join('');
         funFactsHtml = `<ul class="fun-facts">${items}</ul>`;
     }
 
     // Build thingsToLookFor section (Backseat Challenges)
     let thingsToLookForHtml = '';
     if (thingsToLookFor.length > 0) {
-        const items = thingsToLookFor.map(t => `<li>${t}</li>`).join('');
+        const items = thingsToLookFor.map(t => `<li>${escapeHtml(t)}</li>`).join('');
         thingsToLookForHtml = `<div class="can-you-see"><strong>Backseat Challenges</strong><ul>${items}</ul></div>`;
     }
 
     // Build trivia section
     let triviaHtml = '';
     if (trivia) {
-        triviaHtml = `<p class="trivia">🧠 Did you know? ${trivia}</p>`;
+        triviaHtml = `<p class="trivia">🧠 Did you know? ${escapeHtml(trivia)}</p>`;
     }
 
     // Build historicalInformation section
     let historicalInformationHtml = '';
     if (historicalInformation) {
-        historicalInformationHtml = `<div class="history-section"><h2>History</h2><p>${historicalInformation}</p></div>`;
+        historicalInformationHtml = `<div class="history-section"><h2>History</h2><p>${escapeHtml(historicalInformation)}</p></div>`;
     }
 
     // Build activities section
     let activitiesHtml = '';
     if (activities.length > 0) {
-        const items = activities.map(a => `<li>${a}</li>`).join('');
+        const items = activities.map(a => `<li>${escapeHtml(a)}</li>`).join('');
         activitiesHtml = `<ul class="activities-list"><strong>Activities</strong>${items}</ul>`;
     }
 
     // Build familyConnection section
     let familyConnectionHtml = '';
     if (familyConnection) {
-        familyConnectionHtml = `<div class="family-note"><strong>Family Note</strong><p>${familyConnection}</p></div>`;
+        familyConnectionHtml = `<div class="family-note"><strong>Family Note</strong><p>${escapeHtml(familyConnection)}</p></div>`;
     }
 
     // Build choice groups
@@ -97,23 +98,23 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
             const selectedChoiceId = state ? state.selected_choice_id : rawState;
             const isResponded = !!state && state.status === 'responded';
             const groupTitle = group.name || group.title || '';
-            const promptHtml = group.prompt_text ? `<p class="choice-group-prompt">${group.prompt_text}</p>` : '';
+            const promptHtml = group.prompt_text ? `<p class="choice-group-prompt">${escapeHtml(group.prompt_text)}</p>` : '';
             const choicesHtml = (group.choices || []).map(choice => {
                 const label = choice.label || choice.name || '';
                 const selectedAttr = selectedChoiceId === choice.id ? ' selected' : '';
                 const disabledAttr = isResponded ? ' disabled' : '';
                 const imgHtml = (choice.image_id != null && choice.image_id !== '')
-                    ? `<img src="/api/images/${choice.image_id}/thumb" alt="${label}" class="choice-thumbnail" />` : '';
-                return `<button class="choice-button${selectedAttr}" data-choice-id="${choice.id}" data-choice-name="${label}" data-group-id="${group.id}"${disabledAttr}>${imgHtml}${label}</button>`;
+                    ? `<img src="/api/images/${escapeHtml(choice.image_id)}/thumb" alt="${escapeHtml(label)}" class="choice-thumbnail" />` : '';
+                return `<button class="choice-button${selectedAttr}" data-choice-id="${escapeHtml(choice.id)}" data-choice-name="${escapeHtml(label)}" data-group-id="${escapeHtml(group.id)}"${disabledAttr}>${imgHtml}${escapeHtml(label)}</button>`;
             }).join('');
             let trailerHtml = '';
             if (isResponded && state.response) {
-                trailerHtml = `<p class="choice-response">${state.response}</p>`;
+                trailerHtml = `<p class="choice-response">${escapeHtml(state.response)}</p>`;
             } else if (selectedChoiceId) {
                 trailerHtml = '<p class="great-choice">Great choice! 🎉</p>';
             }
-            return `<div class="choice-group" data-group-id="${group.id}">
-                <h2 class="choice-group-title">${groupTitle}</h2>
+            return `<div class="choice-group" data-group-id="${escapeHtml(group.id)}">
+                <h2 class="choice-group-title">${escapeHtml(groupTitle)}</h2>
                 ${promptHtml}
                 <div class="choices-container">${choicesHtml}${trailerHtml}</div>
             </div>`;
@@ -124,9 +125,9 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
         <div class="card-inner">
             ${discoveredBadgeHtml}
             ${photosHtml}
-            <h1>${displayName}</h1>
-            <h3>${isLocked ? '' : (poi.category ? poi.category.replace(/_/g, ' ') : '')}</h3>
-            <p class="description">${displayDescription}</p>
+            <h1>${escapeHtml(displayName)}</h1>
+            <h3>${isLocked ? '' : escapeHtml(poi.category ? poi.category.replace(/_/g, ' ') : '')}</h3>
+            <p class="description">${escapeHtml(displayDescription)}</p>
             <div id="where-we-are">Where we are: ${currentLocation && currentLocation.latitude ? `${currentLocation.latitude.toFixed(4)}, ${currentLocation.longitude.toFixed(4)}` : 'Unknown'}</div>
             ${funFactsHtml}
             ${thingsToLookForHtml}
@@ -137,7 +138,7 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
             ${choiceGroupsHtml}
             <div class="can-you-see">
                 <strong>Can you see it?</strong>
-                <p>Look for: ${displayName} nearby!</p>
+                <p>Look for: ${escapeHtml(displayName)} nearby!</p>
             </div>
             <button class="close-btn" id="close-card-btn">CLOSE</button>
         </div>

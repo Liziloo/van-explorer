@@ -43,20 +43,20 @@
 ## Step checklist
 
 **A. App loading, upload, diagnostics**
-- [ ] Step 1: Mount `/shared` static files (1.1)
-- [ ] Step 2: Complete the service-worker `APP_SHELL` (1.1, 4.8)
-- [ ] Step 3: Fix multipart upload `Content-Type`; revert no-op urlencoded edit (1.2, KB4)
-- [ ] Step 4: Diagnosis — image-by-URL display in the browser (1.2)
-- [ ] Step 5: Diagnosis — refresh behaviour in the trip editor (KB1)
-- [ ] Step 6: `beforeunload` unsaved-changes guard in trip editor (KB1)
+- [x] Step 1: Mount `/shared` static files (1.1)
+- [x] Step 2: Complete the service-worker `APP_SHELL` (1.1, 4.8)
+- [x] Step 3: Fix multipart upload `Content-Type`; revert no-op urlencoded edit (1.2, KB4)
+- [x] Step 4: Diagnosis — image-by-URL display in the browser (1.2)
+- [x] Step 5: Diagnosis — refresh behaviour in the trip editor (KB1)
+- [x] Step 6: `beforeunload` unsaved-changes guard in trip editor (KB1)
 
 **B. Hidden POIs, discovery, child UI**
-- [ ] Step 7: Send full POI data for hidden run POIs (3.1)
-- [ ] Step 8: Add `isPoiWithinUnlockRadius` helper + tests (3.3, 3.1, 4.6)
-- [ ] Step 9: Tag stops/POIs with `kind` in run adapter (4.9)
-- [ ] Step 10: Generic marker only within unlock radius; click → `onDiscover` (3.1, 4.1, 3.3)
-- [ ] Step 11: Refresh POI markers on location updates; remove proximity toast (3.1, 4.1)
-- [ ] Step 12: Location card radius unlock, kind check, hide image while locked (3.3, 3.1, 4.9)
+- [x] Step 7: Send full POI data for hidden run POIs (3.1)
+- [x] Step 8: Add `isPoiWithinUnlockRadius` helper + tests (3.3, 3.1, 4.6)
+- [x] Step 9: Tag stops/POIs with `kind` in run adapter (4.9)
+- [x] Step 10: Generic marker only within unlock radius; click → `onDiscover` (3.1, 4.1, 3.3)
+- [x] Step 11: Refresh POI markers on location updates; remove proximity toast (3.1, 4.1)
+- [x] Step 12: Location card radius unlock, kind check, hide image while locked (3.3, 3.1, 4.9)
 - [ ] Step 13: Location card HTML escaping + tests (3.2)
 - [ ] Step 14: Dashboard HTML escaping (3.2)
 - [ ] Step 15: Remove misleading "Reset Trip" button (4.9)
@@ -635,7 +635,7 @@ Change server/repositories/user_repository.js: add and export `deleteExpiredSess
 Change server/services/auth_service.js: import deleteExpiredSessions and call it inside login() just before repoCreateSession (after credentials are verified).
 Change server/routes/auth_routes.js: import config from '../config.js' and DEFAULT_SESSION_TTL_SECONDS from '../services/auth_service.js'; in res.cookie('van_session', token, { ... }) add `maxAge: DEFAULT_SESSION_TTL_SECONDS * 1000` and `secure: config.isProduction` (keep httpOnly, sameSite 'Lax', path '/').
 
-Update tests/server/auth_routes.test.js: in the valid-login test also assert the van_session cookie string contains 'Max-Age=' and 'HttpOnly'. 
+Update tests/server/auth_routes.test.js: in the valid-login test also assert the van_session cookie string contains 'Max-Age=' and 'HttpOnly'.
 Update tests/server/auth_service.test.js: add a test inserting an already-expired session row directly (INSERT INTO sessions (user_id, token, created_at, expires_at) values with expires_at '2000-01-01T00:00:00.000Z'), then login() and assert the expired row was deleted and the new session exists.
 
 Verify with:

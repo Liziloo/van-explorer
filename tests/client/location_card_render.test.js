@@ -86,3 +86,44 @@ test('stop bypasses the lock and shows its name without calling onDiscover', () 
     assert.ok(card.innerHTML.includes('Stop A'));
     assert.equal(discovered.length, 0);
 });
+
+test('discovered POI escapes hostile name, description and trivia in innerHTML', () => {
+    const poi = {
+        id: 3,
+        kind: 'poi',
+        name: '<img src=x onerror=alert(1)><a href="https://evil.example">x</a>',
+        description: '<b>bold</b>',
+        trivia: '<script>alert(1)</script>',
+        location: { latitude: 40, longitude: -74 },
+    };
+    const { card } = renderCard(poi, new Set([3]), null);
+
+    assert.ok(card.innerHTML.includes('&lt;img src=x'));
+    assert.ok(card.innerHTML.includes('&lt;a href='));
+    assert.ok(card.innerHTML.includes('&lt;b&gt;bold'));
+    assert.ok(card.innerHTML.includes('&lt;script&gt;'));
+    assert.ok(!card.innerHTML.includes('<img src=x'));
+    assert.ok(!card.innerHTML.includes('<a href="https://evil.example"'));
+    assert.ok(!card.innerHTML.includes('<script>'));
+});
+
+test('unlocked POI escapes choice labels in innerHTML', () => {
+    const poi = {
+        id: 4,
+        kind: 'poi',
+        name: 'Choice Spot',
+        location: { latitude: 40, longitude: -74 },
+        unlock_radius_m: 500,
+        choiceGroups: [
+            {
+                id: 10,
+                name: 'Pick one',
+                choices: [{ id: 20, label: '<img src=z>' }],
+            },
+        ],
+    };
+    const { card } = renderCard(poi, new Set(), { latitude: 40.001, longitude: -74 });
+
+    assert.ok(!card.innerHTML.includes('<img src=z>'));
+    assert.ok(card.innerHTML.includes('&lt;img src=z&gt;'));
+});

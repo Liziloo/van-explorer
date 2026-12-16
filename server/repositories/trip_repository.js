@@ -168,9 +168,9 @@ export function createPoi(db, tripId, ownerId, data) {
 }
 
 export function updatePoi(db, poiId, ownerId, data) {
-  const poi = assertPoiTripOwner(db, poiId, ownerId);
+  const trip = assertPoiTripOwner(db, poiId, ownerId);
   const v = validatePoiInput(data, { partial: true });
-  if (v.leg_id !== undefined && v.leg_id !== null) verifyLegBelongsToTrip(db, v.leg_id, poi.trip_id);
+  if (v.leg_id !== undefined && v.leg_id !== null) verifyLegBelongsToTrip(db, v.leg_id, trip.id);
   const fields = ['name', 'lat', 'lng', 'description', 'category', 'trivia', 'leg_id', 'unlock_radius_m', 'sort_order'];
   const sets = [];
   const params = [];
