@@ -163,6 +163,9 @@ export function refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoice
             if (!map.hasLayer(existing)) existing.addTo(map);
             continue;
         }
+        // Every POI on the current leg shows, however far away it is: a
+        // generic ❓ until discovered (tap shows the locked card), ⭐ after.
+        // Discovery itself is gated by distance in showLocationCard.
         const marker = L.marker([poi.location.latitude, poi.location.longitude], isDiscovered ? { icon: discoveredIcon() } : { icon: mysteryIcon(), title: 'Mystery Spot' }).addTo(map);
         marker.on('click', () => {
             showLocationCard(poi, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice);

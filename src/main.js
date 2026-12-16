@@ -526,10 +526,18 @@ function initMockTracking() {
     if (stopTracking) {
         stopTracking();
     }
+    // startTracking refuses to run without a known position (it must not
+    // fabricate one for automatic fallback). Manual Demo Mode is different:
+    // start from the last known coords, or from the route origin when no fix
+    // has ever arrived (e.g. GPS unavailable at first load).
+    const startPoint = lastCoords
+        ? { lat: lastCoords.latitude, lng: lastCoords.longitude }
+        : (Array.isArray(routePoints) && routePoints[0] ? { lat: routePoints[0].lat, lng: routePoints[0].lng } : null);
     stopTracking = startTracking(
         routePoints,
         handleLocationUpdate,
-        { speedMultiplier: 20 }
+        { speedMultiplier: 20 },
+        startPoint
     );
 }
 

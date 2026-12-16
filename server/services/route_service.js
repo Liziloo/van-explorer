@@ -103,6 +103,9 @@ export function createRouteService(
    * already cached; otherwise calls the Google Routes API (DRIVE,
    * TRAFFIC_UNAWARE) and stores the result before returning it.
    *
+   * Any authenticated family member may request a route for a run;
+   * `callerId` is kept in the signature but is not an ownership check.
+   *
    * @param {number}   runId
    * @param {number}   legId
    * @param {number}   segmentId
@@ -113,7 +116,6 @@ export function createRouteService(
    */
   async function computeRoute(runId, legId, segmentId, callerId, origin) {
     const run = getRunById(db, runId);
-    if (run.user_id !== Number(callerId)) throw ApiError.forbidden('owner');
 
     if (!Number.isFinite(origin?.lat) || !Number.isFinite(origin?.lng)) {
       throw ApiError.badRequest('origin', 'origin.lat/origin.lng must be numbers');

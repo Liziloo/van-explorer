@@ -6,7 +6,7 @@
 - Every prompt names the exact files/line ranges to read, the exact change, what not to touch, then the verification commands and `npm test`.
 - All tests currently pass (278 tests). Full suite: `npm test`. Single file: `node --test tests/<path>.test.js`. Server only: `npm run test:server`.
 - Commit only after the **Manual check** passes. Diagnosis-only steps have `Commit: none`.
-- Decisions already baked into the plan: single-family trusted-homelab deployment; hidden POIs are UI-hidden (data may be on device) and click-to-discover within `unlock_radius_m`, no name before discovery, works offline; images require exactly one target; only one active run ever; `run_pois.status` `revealed` removed; proxy auth kept optional with local login default (both Authelia and Authentik headers); GPS loss = keep last position, dead-reckon only with a recent speed for max 300 s, never unlock discoveries from estimates, otherwise "Waiting for GPS", Demo Mode manual only; Photon (server-side, configurable URL) type-ahead suggestions + existing Nominatim search; OSM tiles kept, configurable URL + policy compliance; `SESSION_SECRET` claim removed because sessions are opaque DB tokens.
+- Decisions already baked into the plan: single-family trusted-homelab deployment; hidden POIs are UI-hidden (data may be on device), every current-leg POI shows a marker (❓ until discovered, ⭐ after) and click-to-discover is gated by `unlock_radius_m` (tap out of range shows the locked card), no name before discovery, works offline; images require exactly one target; only one active run ever; `run_pois.status` `revealed` removed; proxy auth kept optional with local login default (both Authelia and Authentik headers); GPS loss = keep last position, dead-reckon only with a recent speed for max 300 s, never unlock discoveries from estimates, otherwise "Waiting for GPS", Demo Mode manual only; Photon (server-side, configurable URL) type-ahead suggestions + existing Nominatim search; OSM tiles kept, configurable URL + policy compliance; `SESSION_SECRET` claim removed because sessions are opaque DB tokens.
 - Photon checked 2026-12-16 (https://photon.komoot.io/, https://github.com/komoot/photon `docs/api-v1.md`): endpoint `GET {base}?q=...&limit=&lang=&lat=&lon=`; response is GeoJSON `FeatureCollection`; `geometry.coordinates` is `[lng, lat]`; properties include `name`, `housenumber`, `street`, `postcode`, `city`, `district`, `county`, `state`, `country`, `countrycode`, `osm_id`, `osm_type`. Public demo server terms: okay for occasional searches, fair use, throttled under extensive use, no availability guarantee — self-host (jar/Docker + GraphHopper dump) for heavy use, hence `PHOTON_URL` must be configurable.
 - OSM tile policy checked 2026-12-16 (https://operations.osmfoundation.org/policies/tiles/): use exactly `https://tile.openstreetmap.org/{z}/{x}/{y}.png` (no `{s}` subdomains), visible attribution "© OpenStreetMap contributors", do not send no-cache headers, honour HTTP caching headers (≥7 days if unreadable), no bulk/offline tile downloading or prefetching, send a valid Referer (current `strict-origin-when-cross-origin` is acceptable) and do not hard-code the URL (make it configurable).
 
@@ -21,7 +21,7 @@
 - **2.4 confirmed.** `SESSION_SECRET` signs nothing (`cookieParser(secret)` unused, `req.cookies.van_session`), sessions are DB rows and survive restarts; cookie has no `secure`/`maxAge`; no login throttle; no expired-session cleanup; `verifyPassword` can throw `RangeError`.
 - **2.5 confirmed.** `assertImageTargetOwner` returns on zero targets while `0001_init.sql:106-110` allows `<= 1`; sharp errors bubble to 500; `saveExternalImage` accepts `http:`; trip delete leaves `images` rows (FK `SET NULL`) and files. **Important consequence:** enforcing exactly one target in the CHECK requires changing the target FKs from `ON DELETE SET NULL` to `ON DELETE CASCADE` (otherwise deleting a stop would violate the CHECK), via a table rebuild.
 - **2.6 confirmed.** CSP lacks `object-src`, `base-uri`, `frame-ancestors`, `form-action`. `polyline-encoded` is loaded from jsDelivr but only used by unused `drawRoute` (`src/services/map_service.js:291-313`) → remove it (Step 59). SRI/vendoring Leaflet is **not planned** (would require serving `node_modules`/vendored files; noted as residual risk).
-- **3.1 confirmed** and changed by decision: the client receives full POI data (UI hides it; trusted family app), discovery is tap-based within `unlock_radius_m`, no proximity toast, generic marker only in range, no image/name/details before discovery.
+- **3.1 confirmed** and changed by decision: the client receives full POI data (UI hides it; trusted family app), discovery is tap-based within `unlock_radius_m`, no proximity toast, no image/name/details before discovery. **Marker visibility (revised 2026-12-16):** every POI on the current leg always shows — a generic ❓ "undiscoverable" mystery marker until discovered (tap shows the locked card; tap while in range unlocks and records the discovery), ⭐ once discovered — regardless of distance. Step 10's earlier "marker only in range" wording is superseded; `refreshPoiMarkers` implements the always-show rule and `tests/client/map_service_pois.test.js` guards it.
 - **3.2 confirmed.** `location_card.js` and the dashboard in `main.js` interpolate server data into `innerHTML`.
 - **3.3 confirmed.** `location_card.js:10-22` and `discovery_service.js:5-17` use `0.03°`/`0.18°` boxes; `shared/geo_utils.js` is unused on the client.
 - **4.1 confirmed.** `map_service.js:199-205` has its own `onDiscover` closure and ignores the parameter; tapping a POI marker never calls `runSync.sendDiscovery`.
@@ -54,7 +54,7 @@
 - [x] Step 7: Send full POI data for hidden run POIs (3.1)
 - [x] Step 8: Add `isPoiWithinUnlockRadius` helper + tests (3.3, 3.1, 4.6)
 - [x] Step 9: Tag stops/POIs with `kind` in run adapter (4.9)
-- [x] Step 10: Generic marker only within unlock radius; click → `onDiscover` (3.1, 4.1, 3.3)
+- [x] Step 10: POI markers for the whole current leg (❓ undiscovered / ⭐ discovered); click → `onDiscover` (3.1, 4.1, 3.3) — marker visibility revised: always shown, distance gates only discovery
 - [x] Step 11: Refresh POI markers on location updates; remove proximity toast (3.1, 4.1)
 - [x] Step 12: Location card radius unlock, kind check, hide image while locked (3.3, 3.1, 4.9)
 - [ ] Step 13: Location card HTML escaping + tests (3.2)
@@ -356,35 +356,36 @@ then finish and summarize. Do not commit.
 ```
 Manual check: load the child view and confirm stops and POIs still render normally.
 
-### Step 10: Generic marker only within unlock radius; click → `onDiscover` (3.1, 4.1, 3.3)
+### Step 10: POI markers for the whole current leg; click → `onDiscover` (3.1, 4.1, 3.3)
 Depends on: Steps 8, 9
-Commit: fix(map): show mystery POI markers only in unlock range and route discovery through onDiscover
+Commit: fix(map): show every current-leg POI marker and route discovery through onDiscover
 
 Prompt (New Chat):
 ```text
-In /workspaces/van-explorer, undiscovered POI markers are always shown on the current leg, and the marker click handler ignores the onDiscover argument (it never syncs the discovery to the server). Change map_service.js so an undiscovered POI marker is shown only when the current position is within isPoiWithinUnlockRadius, and clicking calls the supplied onDiscover.
+In /workspaces/van-explorer, undiscovered POI markers are always shown on the current leg, and the marker click handler ignores the onDiscover argument (it never syncs the discovery to the server). Change map_service.js so every POI on the current leg shows a marker (❓ while undiscovered, ⭐ once discovered) regardless of distance, and clicking calls the supplied onDiscover (the location card gates the actual discovery by distance).
 
 Read src/services/map_service.js whole file (326 lines) and src/services/discovery_service.js.
 
 Change src/services/map_service.js:
-1. Add `import { isPoiWithinUnlockRadius } from './discovery_service.js';` at the top.
-2. Add two local helpers: discoveredIcon() returning L.divIcon({ className: 'discovered-poi-icon', html: '⭐', iconSize: [60, 60], iconAnchor: [30, 30] }) and mysteryIcon() returning L.divIcon({ className: 'mystery-icon', html: '❓', iconSize: [60, 60], iconAnchor: [30, 30] }).
-3. Add and export `refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null)`:
+1. Add two local helpers: discoveredIcon() returning L.divIcon({ className: 'discovered-poi-icon', html: '⭐', iconSize: [60, 60], iconAnchor: [30, 30] }) and mysteryIcon() returning L.divIcon({ className: 'mystery-icon', html: '❓', iconSize: [60, 60], iconAnchor: [30, 30] }).
+2. Add and export `refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null)`:
    - return early if !map || !data; leg = data.trip?.legs?.[legIndex]; return if !leg.
-   - `wanted = new Set()`; loop over (leg.poiIds || []): poi = data.pois.find(p => p.id === poiId); skip if !poi || !poi.location; isDiscovered = discoveredIds.has(poi.id); inRange = isPoiWithinUnlockRadius(poi, currentLocation); if (!isDiscovered && !inRange) continue; add String(poi.id) to wanted.
+   - `wanted = new Set()`; loop over (leg.poiIds || []): poi = data.pois.find(p => p.id === poiId); skip if !poi || !poi.location; isDiscovered = discoveredIds.has(poi.id); add String(poi.id) to wanted.
    - if a marker already exists in poiMarkers[poi.id]: if isDiscovered call marker.setIcon(discoveredIcon()); if (!map.hasLayer(marker)) marker.addTo(map); then continue.
    - otherwise create `L.marker([poi.location.latitude, poi.location.longitude], isDiscovered ? { icon: discoveredIcon() } : { icon: mysteryIcon(), title: 'Mystery Spot' }).addTo(map)` (never put poi.name in title), attach click handler that calls `showLocationCard(poi, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice)`, store in poiMarkers[poi.id] and push into markers.
    - after the loop, for every key of Object.keys(poiMarkers) not in wanted: remove the layer if map.hasLayer, delete poiMarkers[key], and drop it from the markers array.
-4. In updateMapView, replace the whole "Add POI markers for current leg" block (currently lines 174-209, inside `if (leg.poiIds) { ... }`) with one call:
+3. In updateMapView, replace the whole "Add POI markers for current leg" block (currently lines 174-209, inside `if (leg.poiIds) { ... }`) with one call:
    refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoices, currentLocation ?? currentVanCoords, onDiscover, onSelectChoice);
-5. In markAsDiscovered use discoveredIcon().
+4. In markAsDiscovered use discoveredIcon().
 Do NOT change stop markers, ghost route, leg polyline, fitBounds, updateVanMarker, drawLegMarkers, drawLegRoute, drawRoute or exports other than adding refreshPoiMarkers.
 
 Verify with:
 npm test
 then finish and summarize. Do not commit.
 ```
-Manual check: child view with a POI far away → no POI marker; move within `unlock_radius_m` (or temporarily set a large radius) → a generic ❓ marker appears with tooltip "Mystery Spot" (no name); tap it → card reveals name/details; a POST `/api/runs/:id/discoveries` appears in DevTools Network and the marker turns ⭐; click a second POI marker far away → nothing shown.
+Manual check: child view shows a ❓ marker for every POI on the current leg however far away (no name in the tooltip), ⭐ for discovered ones; tap a far-away ❓ → locked "Mystery Spot" card, nothing revealed, no discovery POST; move within `unlock_radius_m` (or temporarily set a large radius) and tap → card reveals name/details, a POST `/api/runs/:id/discoveries` appears in DevTools Network and the marker turns ⭐.
+
+> **Revision note (2026-12-16):** an earlier version of this step hid undiscovered markers until the van was within `unlock_radius_m`. That was superseded: every current-leg POI always shows (❓ undiscoverable until discovered, ⭐ after). `tests/client/map_service_pois.test.js` guards this visibility contract.
 
 ### Step 11: Refresh POI markers on location updates; remove proximity toast (3.1, 4.1)
 Depends on: Step 10
@@ -411,7 +412,7 @@ node --test tests/client/discovery_service.test.js
 npm test
 then finish and summarize. Do not commit.
 ```
-Manual check: child view with a nearby POI (`unlock_radius_m` large or move): the ❓ marker appears/disappears as proximity changes without a leg change; no "NEW DISCOVERY" toast ever appears; tapping the marker records the discovery and it survives a reload (server `run_pois.status = discovered`).
+Manual check: child view shows ❓ markers for every POI on the current leg however far away (marker visibility does not depend on proximity; only the tap-to-discover outcome does); no "NEW DISCOVERY" toast ever appears; moving within `unlock_radius_m` and tapping records the discovery and it survives a reload (server `run_pois.status = discovered`).
 
 ### Step 12: Location card radius unlock, kind check, hide image while locked (3.3, 3.1, 4.9)
 Depends on: Steps 8, 9
@@ -448,7 +449,7 @@ node --test tests/client/location_card_render.test.js
 npm test
 then finish and summarize. Do not commit.
 ```
-Manual check: tap a mystery marker in range → card opens with real name and image; make a POI's `unlock_radius_m` tiny and tap (if a marker somehow exists) → no reveal; check a stop card still shows its name.
+Manual check: tap a mystery marker in range → card opens with real name and image; tap a mystery marker out of range → locked card, no reveal and no discovery POST; check a stop card still shows its name.
 
 ### Step 13: Location card HTML escaping + tests (3.2)
 Depends on: Step 12
@@ -1230,13 +1231,14 @@ Change src/main.js:
 2. In the startRealTracking error callback: for error.code === 2 || error.code === 3, replace the current "start DR else initMockTracking" logic with `if (!startDeadReckoning()) { setGpsWaiting(true); }`. Keep the code===1 overlay behavior unchanged. Do not call initMockTracking from the error callback any more.
 3. In the existing `#gps-demo` button handler: before initMockTracking(), stop any dead reckoning timer if `deadReckoningTimerId !== null` (clearInterval + set null) and call setGpsWaiting(false).
 4. In the try block near the demoBtn handler add a listener for `#gps-demo-status`: on click, setGpsWaiting(false), stop any dead reckoning timer (same clearInterval + null), and call initMockTracking().
+5. In initMockTracking, pass an explicit start point as startTracking's 4th argument so manual Demo Mode also works when no GPS fix has ever arrived (startTracking otherwise refuses to start without a known position): `const startPoint = lastCoords ? { lat: lastCoords.latitude, lng: lastCoords.longitude } : (Array.isArray(routePoints) && routePoints[0] ? { lat: routePoints[0].lat, lng: routePoints[0].lng } : null);` then `stopTracking = startTracking(routePoints, handleLocationUpdate, { speedMultiplier: 20 }, startPoint);`. Do not change startTracking's no-known-position guard in location_service.js.
 Do not change anything else.
 
 Verify with:
 npm test
 then finish and summarize. Do not commit.
 ```
-Manual check: block location permission/position, after a moving fix deny GPS → banner shows "Waiting for GPS…"; tracking does not switch to simulated movement automatically; pressing "Use Demo Mode" starts simulated tracking and hides the banner; "Try Again" still reloads.
+Manual check: block location permission/position, after a moving fix deny GPS → banner shows "Waiting for GPS…"; tracking does not switch to simulated movement automatically; pressing "Use Demo Mode" starts simulated tracking and hides the banner; "Try Again" still reloads. Cold-start check: reload the child view with no position ever delivered (DevTools Sensors → Location unavailable) → banner shows "Waiting for GPS…"; press "Use Demo Mode" → the van marker starts at the route origin and advances along the route (Demo Mode was a silent no-op before item 5 above).
 
 ### Step 43: `run_sync` mutation-id fallback + test (4.9, 5.8)
 Depends on: none
@@ -1965,7 +1967,7 @@ Change docs/build-plan.md: add a short block right after the title: "## Implemen
 
 Change docs/phase12-verification.md:
 - Known behaviors item 1 (dead-reckoning bound): state that both the reusable driver and the child view cap dead reckoning at 300 s; the child view shows "Waiting for GPS" and Demo Mode is manual only.
-- Scenario 2: POI steps/expected now say a generic marker with no name/details appears only within `unlock_radius_m`, tapping it performs discovery and reveals name/details (works offline), no toast or label shows the name before discovery, and the server returns full POI data which the UI hides.
+- Scenario 2: POI steps/expected now say every current-leg POI shows a generic ❓ marker (⭐ once discovered) with no name/details however far away it is; tapping out of range shows the locked card, tapping within `unlock_radius_m` performs discovery and reveals name/details (works offline), no toast or label shows the name before discovery, and the server returns full POI data which the UI hides.
 - Scenario 3: GPS loss expectations: last position kept, estimation only with recent speed up to 300 s, estimated positions are not synced as last_gps_at/last_lat/last_lng and do not unlock discoveries, "Waiting for GPS" shown afterwards.
 - Scenario 5/6: note child-triggered route refresh is allowed (POST /api/runs/:id/route returns 200 for the child session).
 Keep all checkboxes unchanged.
@@ -1989,9 +1991,9 @@ Manual check: read the changed sections and confirm they match the fixed app; re
 | 2.4 unused SESSION_SECRET, cookie flags, throttling, purge, verifyPassword | Steps 19, 20, 21, 22; docs Steps 67, 68 |
 | 2.5 image pipeline hardening | Steps 23 (exactly-one target), 24 (decode 400), 25 (https-only ext URL), 26–28 (DB check/rebuild), 29 (trip delete files). Per-parent upload quota/count **skipped** (residual risk). |
 | 2.6 CSP hardening / SRI / Polyline | Step 31 (directives); Polyline script + dead `drawRoute` removed in Step 59. SRI/vendoring Leaflet **skipped** (needs vendored assets; residual risk). `img-src https:` kept because external images are an intended feature (now https-only). |
-| 3.1 hidden POI names leak | Decision applied: Step 7 (full data to client, UI-only hiding), Step 8 (`isPoiWithinUnlockRadius`), Steps 10–12 (generic marker only in range, tap = discovery, no name before discovery, works offline), Step 11 (remove name toast), Step 13 (photo/escaping), docs Steps 66/70. |
+| 3.1 hidden POI names leak | Decision applied: Step 7 (full data to client, UI-only hiding), Step 8 (`isPoiWithinUnlockRadius`), Steps 10–12 (every current-leg POI always shows ❓/⭐, tap in range = discovery, locked card out of range, no name before discovery, works offline), Step 11 (remove name toast), Step 13 (photo/escaping), docs Steps 66/70. |
 | 3.2 unsafe innerHTML in child UI | Steps 13 (location card + test), 14 (dashboard) |
-| 3.3 degree-box unlock radius | Steps 8, 12, 10 (marker visibility) |
+| 3.3 degree-box unlock radius | Steps 8, 12 (radius check moved into the location card; marker visibility is distance-independent per the revised Step 10) |
 | 4.1 marker discoveries never synced | Steps 10, 11 (marker click calls passed `onDiscover` → `runSync.sendDiscovery`) |
 | 4.2 live-run progress 0–1% | Step 32 |
 | 4.3 live-run duplicate listeners | Step 33 |

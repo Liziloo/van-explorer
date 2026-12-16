@@ -388,6 +388,8 @@ POIs exist primarily to make travel interesting and provide geographic context.
 
 A POI may be discovered or displayed without ever becoming a stop.
 
+On the child map every POI on the current leg always shows a marker (a generic mystery marker until discovered, a star once discovered), regardless of distance; distance (`unlock_radius_m`) gates only the tap-to-discover action, which reveals the POI's name and details.
+
 ---
 
 ## 11. Imagery

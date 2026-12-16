@@ -121,10 +121,13 @@ feedback", "Read travel-time display"; Parent: "View child choice",
       the fixture POI and the choice-group stop; parent live panel open.
 
 ### Steps
-1. Approach the POI: note marker/undiscovered state; confirm **no trivia or
-   description is visible yet** (server omits them on hidden POIs).
-2. Drive within `unlock_radius_m` (default 500 m); complete the tap-through
-   discovery; open the imagery; watch discovery feedback.
+1. Approach the POI: every current-leg POI shows a generic ❓ marker (no
+   name) however far away it is; tapping it out of range shows the locked
+   card. Confirm **no trivia or description is visible yet** (the UI hides
+   hidden POI details; the server returns full POI data).
+2. Drive within `unlock_radius_m` (default 500 m); tap the ❓ marker to
+   complete the discovery (marker turns ⭐); open the imagery; watch
+   discovery feedback.
 3. At a stop/leg, record the travel-time display (raw + kid-friendly units,
    e.g. "57 minutes ≈ 2 Bluey episodes", from configured time references).
 4. At the choice stop, select a choice as the child.
@@ -137,8 +140,10 @@ feedback", "Read travel-time display"; Parent: "View child choice",
    DevTools) with the **same** `client_mutation_id`.
 
 ### Expected
-- [ ] POI hidden before the radius (no trivia/description leak), discovery
-      feedback on entry/tap, imagery displays.
+- [ ] POI marker visible at any distance (❓ without a name; ⭐ after
+      discovery); out-of-range tap shows the locked card with no
+      trivia/description leak; in-range tap records the discovery and
+      shows imagery.
 - [ ] Trivia/description visible **only after** discovery.
 - [ ] Travel-time shows raw duration **and** kid-friendly comparison.
 - [ ] Choice persists server-side: parent sees `selected` + label unprompted;

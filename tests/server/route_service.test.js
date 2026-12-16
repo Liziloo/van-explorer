@@ -243,14 +243,15 @@ describe('computeRoute', () => {
     }
   });
 
-  it('enforces owner authorization and coordinate validation', async () => {
+  it('allows any family member and enforces coordinate validation', async () => {
     const { runId, legId, userId } = seedRun();
     const fetchFn = async () => okRoutesResponse();
     const { computeRoute } = createRouteService(db, { apiKey: 'test-key-123', fetchFn });
 
-    await assert.rejects(
+    // Any authenticated family member may request a route for the run.
+    await assert.doesNotReject(
       computeRoute(runId, legId, 7, '999999', ORIGIN),
-      expectApiError(403, { reason: 'owner' })
+      (err) => err instanceof ApiError
     );
 
     await assert.rejects(
