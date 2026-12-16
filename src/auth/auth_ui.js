@@ -45,6 +45,8 @@ export function errorText(err) {
                     : 'Your account does not have permission for that.';
             case 404:
                 return 'Not found.';
+            case 429:
+                return 'Too many attempts. Please wait a few minutes and try again.';
             default:
                 return 'Something went wrong. Try again.';
         }

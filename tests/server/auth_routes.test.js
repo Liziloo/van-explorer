@@ -232,4 +232,31 @@ describe('auth_routes', () => {
       assert.ok('appVersion' in res.body);
     });
   });
+
+  // -------------------------------------------------------- login rate limiting
+  describe('POST /api/auth/login rate limiting', () => {
+    it('returns 401 for the first 5 failed attempts and 429 for the 6th', async () => {
+      for (let i = 1; i <= 5; i += 1) {
+        const res = await request(app)
+          .post('/api/auth/login')
+          .send({ username: 'throttleuser', password: `wrong${i}` });
+        assert.equal(res.status, 401, `attempt ${i} should be 401`);
+        assert.equal(res.body.error, 'unauthorized', `attempt ${i} error should be 'unauthorized'`);
+      }
+
+      const locked = await request(app)
+        .post('/api/auth/login')
+        .send({ username: 'throttleuser', password: 'wrong6' });
+      assert.equal(locked.status, 429, '6th attempt should be 429');
+      assert.equal(locked.body.error, 'too_many_requests');
+    });
+
+    it('still returns 401 for a wrong-password login of another user (separate key)', async () => {
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ username: 'parent1', password: 'wrong' });
+      assert.equal(res.status, 401);
+      assert.equal(res.body.error, 'unauthorized');
+    });
+  });
 });

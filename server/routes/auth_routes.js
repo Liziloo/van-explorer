@@ -22,6 +22,11 @@ export function createAuthRouter(db) {
   const router = Router();
   const { requireAuth, requireParent } = createAuthMiddleware(db);
 
+  // Per-username+IP brute-force lockout for POST /api/auth/login.
+  const MAX_FAILED_ATTEMPTS = 5;
+  const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+  const failedLogins = new Map();
+
   // ------------------------------------------------------- POST /api/auth/login
   router.post('/api/auth/login', (req, res, next) => {
     const { username, password } = req.body ?? {};
@@ -33,9 +38,24 @@ export function createAuthRouter(db) {
       return next(ApiError.badRequest('password'));
     }
 
+    const key = `${username.trim().toLowerCase()}|${req.ip || ''}`;
+
+    const now = Date.now();
+    const entry = failedLogins.get(key);
+    if (entry) {
+      if (now - entry.firstAt < FAILURE_WINDOW_MS && entry.count >= MAX_FAILED_ATTEMPTS) {
+        return next(new ApiError(429, 'too_many_requests'));
+      }
+      if (now - entry.firstAt >= FAILURE_WINDOW_MS) {
+        failedLogins.delete(key);
+      }
+    }
+
     try {
       const { token } = login(db, username, password);
       const user = validateSession(db, token);
+
+      failedLogins.delete(key);
 
       res.cookie('van_session', token, {
         httpOnly: true,
@@ -48,6 +68,12 @@ export function createAuthRouter(db) {
       res.status(200).json({ token, user_id: user.user_id, role: user.role });
     } catch (err) {
       if (err.code === 'INVALID_CREDENTIALS') {
+        const prev = failedLogins.get(key);
+        if (prev && now - prev.firstAt < FAILURE_WINDOW_MS) {
+          prev.count += 1;
+        } else {
+          failedLogins.set(key, { firstAt: now, count: 1 });
+        }
         return next(ApiError.unauthorized());
       }
       next(err);
