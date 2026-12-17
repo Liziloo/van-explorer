@@ -238,7 +238,13 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
                 if (!stopPoiSlot) return;
                 const stopsWrapper = document.createElement('div');
                 const poisWrapper = document.createElement('div');
-                stopPoiSlot.replaceChildren(stopsWrapper, poisWrapper);
+                const stopsHeading = document.createElement('h3');
+                stopsHeading.className = 'pe-section-title';
+                stopsHeading.textContent = 'Stops';
+                const poisHeading = document.createElement('h3');
+                poisHeading.className = 'pe-section-title';
+                poisHeading.textContent = 'POIs';
+                stopPoiSlot.replaceChildren(stopsHeading, stopsWrapper, poisHeading, poisWrapper);
                 renderStopEditor(stopsWrapper, t, { onChanged: () => reload() });
                 renderPoiEditor(poisWrapper, t, { onChanged: () => reload() });
                 for (const leg of (t.legs || [])) {
