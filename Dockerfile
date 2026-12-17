@@ -9,7 +9,8 @@ WORKDIR /app
 # ship prebuilt binaries for Node 24 on slim/glibc, so no build tools
 # are required here.
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --ignore-scripts \
+    && node -e "const D=require('better-sqlite3'); new D(':memory:'); require('sharp')"
 
 # Copy only what the server needs at runtime. Copying an explicit
 # allowlist (instead of `COPY . .`) keeps .env, .git, node_modules/,
