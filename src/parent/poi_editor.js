@@ -52,6 +52,7 @@ function poiForm(trip, editing) {
     const radius = editing?.unlock_radius_m ?? DEFAULT_RADIUS;
     const sort = editing?.sort_order ?? (trip.pois?.length ?? 0);
     return `<form class="pe-form__inner" novalidate ${editing ? `data-edit-id="${editing.id}"` : ''}>
+        <h4 class="pe-form__title">${editing ? 'Edit POI' : 'Add POI'}${editing ? ` — ${escapeHtml(editing.name || '')}` : ''}</h4>
         <label>Name <input name="name" value="${v('name')}" required></label>
         <label>Category <select name="category">${catOpts}</select></label>
         <label>Leg <select name="leg_id">${legOpts}</select></label>
@@ -104,18 +105,23 @@ export function renderPoiEditor(container, trip, { onChanged } = {}) {
         <div class="pe-add" hidden>${poiForm(trip, null)}</div>`;
 
     const addPanel = container.querySelector('.pe-add');
+    const toggleBtn = container.querySelector('[data-toggle]');
+    const updateToggle = () => { toggleBtn.textContent = addPanel.hidden ? '+ Add POI' : 'Close'; };
     let form = addPanel.querySelector('form');
+    updateToggle();
     const openForm = (editing) => {
         form.outerHTML = poiForm(trip, editing);
         form = addPanel.querySelector('form');
         addPanel.hidden = false;
+        addPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        updateToggle();
         form.querySelector('[name=name]').focus();
     };
 
     container.addEventListener('click', async (event) => {
         const status = (msg) => { const s = container.querySelector('.pe-status'); s.textContent = msg; s.hidden = !msg; };
-        if (event.target.closest('[data-toggle]')) { addPanel.hidden ? openForm(null) : (addPanel.hidden = true); return; }
-        if (event.target.closest('[data-cancel]')) { addPanel.hidden = true; return; }
+        if (event.target.closest('[data-toggle]')) { addPanel.hidden ? openForm(null) : (addPanel.hidden = true, updateToggle()); return; }
+        if (event.target.closest('[data-cancel]')) { addPanel.hidden = true; updateToggle(); return; }
         if (event.target.closest('[data-pick]')) {
             openCoordinatePicker({
                 lat: form.elements.lat.value !== '' ? Number(form.elements.lat.value) : null,
@@ -146,6 +152,7 @@ export function renderPoiEditor(container, trip, { onChanged } = {}) {
             if (form.dataset.editId) await apiPatch(`/api/pois/${form.dataset.editId}`, read.payload);
             else await apiPost(`/api/trips/${trip.id}/pois`, read.payload);
             addPanel.hidden = true;
+            updateToggle();
             refresh();
         } catch (err) {
             setError(form, errorText(err));
