@@ -14,18 +14,20 @@ the same id returns the stored result (idempotent).
 | `NODE_ENV`              | `development` \| `production`                                       | `development`    |
 | `DB_PATH`               | SQLite database file                                                | `./data/app.db`  |
 | `UPLOAD_DIR`            | Local image storage directory                                       | `./data/uploads` |
-| `SESSION_SECRET`        | Session signing secret (server generates a random one if unset)     | —                |
 | `AUTH_MODE`             | `local` \| `proxy` \| `both`                                        | `local`          |
 | `TRUSTED_PROXY_IPS`     | Comma-separated trusted proxy IPs (used by `proxy`/`both`)          | `127.0.0.1`      |
 | `GOOGLE_ROUTES_API_KEY` | Google Maps Routing key; server-side only, never sent to the client | —                |
+| `PHOTON_URL`            | Photon geocoding endpoint (server-side only; may be self-hosted)    | `https://photon.komoot.io/api` |
+| `TILE_URL`              | Public OSM-compliant map tile URL template                          | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
+| `GEOCODE_USER_AGENT`    | Server-side `User-Agent` for Nominatim requests                     | `VanExplorer/2.0 (self-hosted road-trip app)` |
 
 ## System & Auth
 
 | Method | Path               | Auth   | Request                                                        | Response                                        |
 | ------ | ------------------ | ------ | -------------------------------------------------------------- | ----------------------------------------------- |
 | GET    | `/api/health`      | public | —                                                              | `status: "ok"`, `db: "ok"`                      |
-| GET    | `/api/config`      | public | —                                                              | `env`, `appVersion` (never secrets or API keys) |
-| POST   | `/api/auth/login`  | public | `username`, `password`                                         | `token`, `user_id`, `role`                      |
+| GET    | `/api/config`      | public | —                                                              | `env`, `appVersion`, `tileUrl` (never secrets or API keys) |
+| POST   | `/api/auth/login`  | public | `username`, `password`                                         | `token`, `user_id`, `role` (also sets session cookie) |
 | POST   | `/api/auth/logout` | auth   | (session)                                                      | `success`                                       |
 | GET    | `/api/auth/me`     | auth   | —                                                              | `user_id`, `username`, `display_name`, `role`   |
 | POST   | `/api/users`       | parent | `username`, `display_name`, `role` (parent\|child), `password` | `user_id`                                       |
@@ -35,12 +37,16 @@ a parent via `POST /api/users` or provisioned in `proxy` mode.
 
 ## Authentication & Errors
 
-- Session/Token: `POST /api/auth/login` stores a token in `sessions` (`token` UNIQUE, `expires_at`), sets an `HttpOnly`, `SameSite=Lax` session cookie (so browser requests and `<img src>` tags authenticate automatically), and also accepts `Authorization: Bearer <token>`.
+- Session/Token: `POST /api/auth/login` stores a token in `sessions` (`token` UNIQUE, `expires_at`), sets an `HttpOnly`, `SameSite=Lax` session cookie with `Max-Age` (~7 days), `Secure` in production (so browser requests and `<img src>` tags authenticate automatically), and also returns a Bearer token (`Authorization: Bearer <token>` is accepted on subsequent requests). Failed logins are throttled per username+IP (5 failures per 15 minutes), returning `429 {"error":"too_many_requests"}`.
 - `AUTH_MODE`: `local` = credentials only; `proxy` = identity must come from a trusted proxy
   (IPs in `TRUSTED_PROXY_IPS`); `both` = either source is accepted.
 - Errors are JSON: `401 {"error":"unauthorized"}`; `403 {"error":"forbidden","reason":"role|owner"}`;
   `404 {"error":"not_found"}` (also for rows not owned by the caller);
-  `400 {"error":"invalid","field":"<name>"}` on bad payloads.
+  `400 {"error":"invalid","field":"<name>"}` on bad payloads;
+  `429 {"error":"too_many_requests"}` (login throttle);
+  `502 {"error":"routing_provider_error"}` (routing provider failure);
+  `503 {"error":"routing_unavailable"}` (route, routing not configured);
+  `503 {"error":"geocoding_unavailable"}` (geocode, provider unreachable/malformed).
 
 ## Trip Definition
 
@@ -72,28 +78,59 @@ Nested definition CRUD (all `parent`; reorder = PATCH with new `sort_order`):
 
 Per spec-db §10: only stops hold choices — there is no POI choice-group route.
 
+## Geocode
+
+| Method | Path                    | Auth   | Request      | Response                                                                              |
+| ------ | ----------------------- | ------ | ------------ | ------------------------------------------------------------------------------------- |
+| GET    | `/api/geocode`          | parent | `q` (required, non-empty) | `{ results: [{ display_name, lat, lng, city, county, state }] }` (server-side Nominatim); `503 {"error":"geocoding_unavailable"}` |
+| GET    | `/api/geocode/suggest`  | parent | `q` (required, non-empty) | `{ results: [{ display_name, lat, lng, city, county, state }] }` (server-side Photon) |
+
+`q` validation is identical for both endpoints (`400 {"error":"invalid","field":"q"}` when
+missing/blank). Geocode requests are made server-side only using `GEOCODE_USER_AGENT` /
+`PHOTON_URL`.
+
+## Theme
+
+| Method | Path                       | Auth   | Request                        | Response                            |
+| ------ | -------------------------- | ------ | ------------------------------ | ----------------------------------- |
+| GET    | `/api/theme`               | public | —                              | `{ theme, presets, customPresets }` |
+| PUT    | `/api/theme`               | parent | theme object or `{ theme }`    | `{ theme }`                         |
+| POST   | `/api/theme/presets`       | parent | preset payload                 | `201 { preset, customPresets }`     |
+| DELETE | `/api/theme/presets/:id`   | parent | —                              | `200 { customPresets }`             |
+
+Theme objects contain `bgDark`, `secondary`, `accent`, `accentWarm`, `danger` (each a `#rrggbb`
+hex string), validated server-side on save.
+
 ## Images
 
 | Method | Path                    | Auth   | Request                                                                                                   | Response                                                |
 | ------ | ----------------------- | ------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| POST   | `/api/images`           | parent | multipart upload or `ext_url`; `stop_id` / `poi_id` / `choice_id` (exactly one, per images CHECK), `web?` | `image_id`, `width`, `height`, `content_type`           |
+| POST   | `/api/images`           | parent | multipart upload or `ext_url`; exactly one of `stop_id` / `poi_id` / `choice_id`, `web?` | `image_id`, `width`, `height`, `content_type`           |
 | GET    | `/api/images/:id`       | auth   | —                                                                                                         | full web-resized image bytes                            |
 | GET    | `/api/images/:id/meta`  | auth   | —                                                                                                         | image JSON metadata (incl. `owner`, refs, `created_at`) |
 | GET    | `/api/images/:id/thumb` | auth   | —                                                                                                         | thumbnail bytes (or generated on first request)         |
 | DELETE | `/api/images/:id`       | parent | —                                                                                                         | `success` (owner-only)                                  |
 
+Image validation & cascade rules:
+- `POST /api/images` requires exactly ONE of `stop_id` / `poi_id` / `choice_id`; zero or more than
+  one returns `400 {"error":"invalid","field":"target"}`.
+- `ext_url` must be an `https` URL; otherwise `400 {"error":"invalid","field":"ext_url"}`.
+- Undecodable uploads return `400 {"error":"invalid","field":"image"}`.
+- Deleting a trip, stop, POI or choice cascades its image rows (deleting a trip also removes the
+  associated image files from disk).
+
 ## Runs, State, Choices, Routing
 
 | Method | Path                                           | Auth   | Request                                                                                                                                                                       | Response                                                                                                                                                                                                               |
 | ------ | ---------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/trips/:id/runs`                          | parent | `title`?                                                                                                                                                                      | `run_id` — definition rows copied into `run_*` tables (snapshot); run starts `active`                                                                                                                                  |
-| GET    | `/api/runs/active`                             | auth   | —                                                                                                                                                                             | full hydrated active run: run_legs→run_stops (status, image), run_pois (returned in full incl. `name`/`trivia`/`description`; hiding hidden POIs is a client UI concern), run_choice_groups→run_choices, run_choice_states, run_discoveries, plus `time_references` |
-| PATCH  | `/api/runs/:id`                                | parent | `status` (active\|paused\|ended), `title`; mid-run edits: add/rename/reorder/skip `run_stops`/`run_legs` via `stops: [...]` (add/update/skip, `def` null = created in travel) | updated run summary                                                                                                                                                                                                    |
-| PATCH  | `/api/runs/:id/state`                          | auth   | `last_lat?`, `last_lng?`, `last_gps_at?`, `progress?`, `cur_leg?`, `cur_stop?`                                                                                                | updated state fields                                                                                                                                                                                                   |
+| POST   | `/api/trips/:id/runs`                          | parent | `title`?                                                                                                                                                                      | `run_id` — definition rows copied into `run_*` tables (snapshot); ends any existing active/paused run (only one active run at a time); new run starts `active` |
+| GET    | `/api/runs/active`                             | auth   | —                                                                                                                                                                             | full hydrated active run: run_legs→run_stops (status, image), run_pois (returned in full incl. `name`/`trivia`/`description`; `run_pois.status` is `hidden`\|`discovered`; hiding hidden POI data is a client UI concern), run_choice_groups→run_choices, run_choice_states, run_discoveries, plus `time_references` |
+| PATCH  | `/api/runs/:id`                                | parent | `status` (active\|paused\|ended), `title`; mid-run edits: add/rename/reorder/skip `run_stops`/`run_legs` via `stops: [...]` (add/update/skip, `def` null = created in travel) | updated run summary; stop edits validate fields (`400` with field `name`/`lat`/`lng`) and leg ownership (`400` with `field: leg_id`) |
+| PATCH  | `/api/runs/:id/state`                          | auth   | `last_lat?`, `last_lng?`, `last_gps_at?`, `progress?`, `cur_leg?`, `cur_stop?`                                                                                                | updated state fields; validates `cur_leg`/`cur_stop` belong to the run |
 | POST   | `/api/runs/:id/discoveries`                    | auth   | `run_poi_id`, `discovered_at?`, `note?`, `client_mutation_id`                                                                                                                 | stored `run_discoveries` row (POI set to `discovered`)                                                                                                                                                                 |
 | POST   | `/api/runs/:id/choice-groups/:groupId/select`  | auth   | `run_choice_id`, `client_mutation_id`                                                                                                                                         | stored `run_choice_states` row (`status` → `selected`)                                                                                                                                                                 |
 | POST   | `/api/runs/:id/choice-groups/:groupId/respond` | parent | `response`                                                                                                                                                                    | `run_choice_states` row (`status` → `responded`, `responded_at`)                                                                                                                                                       |
-| POST   | `/api/runs/:id/route`                          | auth   | `lat`, `lng`; `force` (accepted only for `parent`)                                                                                                                            | `route_geom`, `route_dist_m`, `route_dur_s`, `route_ver`, `frozen` (true if run not active OR routing provider fails and previous cached route is preserved)                                                           |
+| POST   | `/api/runs/:id/route`                          | auth   | `lat`, `lng`; `force` (accepted only for `parent`)                                                                                                                            | `route_geom`, `route_dist_m`, `route_dur_s`, `route_ver`, `frozen` (true if run not active OR routing provider fails and previous cached route is preserved); allowed for any authenticated member; errors `502 {"error":"routing_provider_error"}` / `503 {"error":"routing_unavailable"}` |
 
 ## Conventions & Invariants
 
