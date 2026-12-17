@@ -768,7 +768,7 @@ In particular:
 - Authentication credentials must not be embedded in trip data.
 - Parent-only mutations must be enforced server-side.
 - Child restrictions must not depend solely on hiding UI controls.
-- Trip ownership/access must be enforced by the server.
+- Parent-only fragments of the API must be enforced server-side. This is a single-family, trusted-homelab deployment: reads of trips, the active run, and its images are shared by all authenticated family members. Multi-family sharing remains future work (§22).
 
 ---
 

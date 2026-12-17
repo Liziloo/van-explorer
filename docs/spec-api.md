@@ -2,7 +2,7 @@
 
 Contract for `server/routes/*` against `docs/spec-db.md` (v2). Auth levels: `public` = no
 session; `auth` = any valid session (parent or child); `parent` = `users.role = 'parent'`.
-Authorization is enforced server-side on every route; parent definition mutations act only on rows owned by the caller, while in V2 single-family mode any authenticated parent or child can read the active run and its images (multi-family trip sharing, spec-db §22, is future work). Kid mutations carry
+Authorization is enforced server-side on every route; parent definition mutations act only on rows owned by the caller, while in V2 single-family mode any authenticated parent or child can read trips, the active run and its images, and `POST /api/runs/:id/route` is allowed for any authenticated user; hidden POI data is returned in full and hidden by the client UI until discovery (multi-family trip sharing, spec-db §22, is future work). Kid mutations carry
 `client_mutation_id` (stored UNIQUE on `run_discoveries` / `run_choice_states`): resending
 the same id returns the stored result (idempotent).
 
@@ -97,7 +97,7 @@ Per spec-db §10: only stops hold choices — there is no POI choice-group route
 
 ## Conventions & Invariants
 
-- **Ownership**: parent edits/deletes require trips.owner/images.owner; in V2 single-family mode, authenticated child sessions can read the active run, view its images, and submit run state/discoveries/choices, but can never mutate definitions.
+- **Ownership**: parent edits/deletes require trips.owner/images.owner; in V2 single-family mode any authenticated user can read trips, the active run and its images, and submit run state/discoveries/choices, and `POST /api/runs/:id/route` is allowed for any authenticated user, but only parents can mutate definitions; hidden POI data is returned in full and hidden by the client UI until discovery.
 - **History**: all choice/discovery state lives on `run_*` tables; parent edits during a run
   create new `run_*` rows (`def` FK NULL) and never rewrite already-saved state.
 - **Route cache**: `route_ver` increments per recompute; results served from `route_cache`

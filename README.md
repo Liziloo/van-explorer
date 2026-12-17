@@ -4,7 +4,7 @@ Van Explorer is a child-facing trip exploration interface designed for family ro
 
 Adults plan the trip using their preferred planning tools and load the route data into Van Explorer. The application then presents a safe, curiosity-driven dashboard for young passengers.
 
-V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite database (`better-sqlite3`). Trips, stops, POIs, choices, images, and active trip-run state are now stored in the database and served through a single-origin API instead of static JSON files. Parents create and edit trips through the parent interface (`src/parent/`); children use the read/explore interface and can submit choices and discoveries, which are persisted server-side. Parent/child authorization is enforced server-side — hiding UI controls is not the enforcement mechanism. See `docs/architecture.md`, `docs/spec-api.md`, and `docs/spec-db.md` for the full design.
+V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite database (`better-sqlite3`). Trips, stops, POIs, choices, images, and active trip-run state are now stored in the database and served through a single-origin API instead of static JSON files. Parents create and edit trips through the parent interface (`src/parent/`); children use the read/explore interface and can submit choices and discoveries, which are persisted server-side. Parent-only definition mutations are enforced server-side — hiding UI controls is not the enforcement mechanism. This is a single-family, trusted-homelab deployment: any authenticated member of the family may read trips, the active run, and its images; hidden POI names/details are hidden only in the UI until discovered. See `docs/architecture.md`, `docs/spec-api.md`, and `docs/spec-db.md` for the full design.
 
 ## Key Features
 
@@ -159,7 +159,7 @@ curl http://localhost:3000/api/health
 
 ### Authentication: local, proxy (`AUTH_MODE=proxy`), and both
 
-Authentication establishes identity; authorization (`parent` vs `child`, plus trip/image ownership) is always enforced server-side (`server/middleware/auth.js`, `requireAuth` / `requireParent`). A child can read the active run, view its images, and submit run state/choices/discoveries, but can never mutate trip definitions.
+Authentication establishes identity; parent-only definition mutations are enforced server-side (`server/middleware/auth.js`, `requireAuth` / `requireParent`). This is a single-family, trusted-homelab deployment: any authenticated member of the family may read trips, the active run, and its images; hidden POI names/details are hidden only in the UI until discovered. A child can read the active run, view its images, and submit run state/choices/discoveries, but can never mutate trip definitions.
 
 - **`AUTH_MODE=local` (default):** Username/password only. `POST /api/auth/login` sets an `HttpOnly`, `SameSite=Lax` `van_session` cookie (Bearer tokens are also accepted). Users are created with `npm run create-user` or by a parent via `POST /api/users`.
 - **`AUTH_MODE=proxy`:** Identity comes from a trusted reverse proxy / forward-auth layer (e.g. Authelia `forwardAuth` or an Authentik proxy provider) instead of passwords:
