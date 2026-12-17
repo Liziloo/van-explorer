@@ -232,4 +232,52 @@ export function createImageService(db, { uploadDir = config.uploadDir } = {}) {
   }
 }
 
+/**
+ * Collect the stored image filenames for every image attached to a trip —
+ * whether directly on a stop, on a trip POI, or on a choice inside a stop's
+ * choice group. Used to clean up files on disk after a trip delete has
+ * cascaded the image rows.
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @param {number} tripId
+ * @returns {Array<{ web: string | null, thumb: string | null }>}
+ */
+export function collectTripImageFiles(db, tripId) {
+  return db.prepare(`
+    SELECT i.web AS web, i.thumb AS thumb
+    FROM images i
+    LEFT JOIN stops s ON i.stop_id = s.id
+    LEFT JOIN legs l ON s.leg_id = l.id
+    LEFT JOIN pois p ON i.poi_id = p.id
+    LEFT JOIN choices c ON i.choice_id = c.id
+    LEFT JOIN choice_groups g ON c.group_id = g.id
+    LEFT JOIN stops cs ON g.stop_id = cs.id
+    LEFT JOIN legs cl ON cs.leg_id = cl.id
+    WHERE l.trip_id = ? OR p.trip_id = ? OR cl.trip_id = ?
+  `).all(tripId, tripId, tripId);
+}
+
+/**
+ * Best-effort removal of image files from `uploadDir`. Missing files (ENOENT)
+ * are ignored so cleanup is idempotent; any other filesystem error propagates
+ * to the caller (which decides whether to swallow it).
+ *
+ * @param {string} uploadDir
+ * @param {Array<{ web?: string | null, thumb?: string | null }>} rows
+ * @returns {Promise<void>}
+ */
+export async function removeImageFiles(uploadDir, rows) {
+  for (const row of rows ?? []) {
+    for (const name of [row.web, row.thumb]) {
+      if (!name) continue;
+      const filePath = path.join(uploadDir, path.basename(name));
+      try {
+        await fs.unlink(filePath);
+      } catch (err) {
+        if (err.code !== 'ENOENT') throw err;
+      }
+    }
+  }
+}
+
 export default createImageService;

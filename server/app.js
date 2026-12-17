@@ -125,7 +125,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
     app.use(authenticateRequest);
     app.use(createAuthRouter(db));
     app.use(createImageRouter(db, { uploadDir }));
-    app.use(createTripRouter(db));
+    app.use(createTripRouter(db, { uploadDir }));
     app.use(createTripContentRouter(db));
     app.use(createRunRouter(db, { routeService: routeService ?? createRouteService(db) }));
     app.use(createThemeRouter(db));

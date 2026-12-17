@@ -33,6 +33,8 @@ import {
   duplicateTrip,
 } from '../repositories/trip_content_repository.js';
 import { createGeocodeService } from '../services/geocode_service.js';
+import { collectTripImageFiles, removeImageFiles } from '../services/image_service.js';
+import config from '../config.js';
 
 /**
  * Parse a numeric route parameter as a positive integer.
@@ -54,10 +56,10 @@ function parseIdParam(value, field) {
  * Build the trip router.
  *
  * @param {import('better-sqlite3').Database} db
- * @param {{ geocodeService?: { searchAddress: (query: string) => Promise<Array<object>> } }} [options]
+ * @param {{ geocodeService?: { searchAddress: (query: string) => Promise<Array<object>> }, uploadDir?: string }} [options]
  * @returns {import('express').Router}
  */
-export function createTripRouter(db, { geocodeService } = {}) {
+export function createTripRouter(db, { geocodeService, uploadDir } = {}) {
   const router = Router();
   const { requireAuth, requireParent } = createAuthMiddleware(db);
   const geocode = geocodeService ?? createGeocodeService();
@@ -132,7 +134,7 @@ export function createTripRouter(db, { geocodeService } = {}) {
   });
 
   // -------------------------------------------------------- DELETE /api/trips/:id
-  router.delete('/api/trips/:id', requireParent, (req, res, next) => {
+  router.delete('/api/trips/:id', requireParent, async (req, res, next) => {
     let id;
     try {
       id = parseIdParam(req.params.id, 'id');
@@ -140,7 +142,14 @@ export function createTripRouter(db, { geocodeService } = {}) {
       return next(err);
     }
     try {
+      // Capture the image filenames before the delete cascades the rows.
+      const files = collectTripImageFiles(db, id);
       deleteTrip(db, id, req.user.user_id);
+      try {
+        await removeImageFiles(uploadDir ?? config.uploadDir, files);
+      } catch {
+        // Best-effort cleanup: a filesystem error must not fail the delete.
+      }
       res.json({ success: true });
     } catch (err) {
       next(err);
