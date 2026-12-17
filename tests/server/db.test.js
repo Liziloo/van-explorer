@@ -107,6 +107,48 @@ describe('images CHECK constraint', () => {
       `).run(userId, stopId, poiId);
     }, /CHECK constraint failed/);
   });
+
+  it('rejects a row with no location FK (stop_id, poi_id and choice_id all NULL)', () => {
+    const { lastInsertRowid: userId } = db
+      .prepare('INSERT INTO users (username, display_name, role, created_at) VALUES (?, ?, ?, ?)')
+      .run('check_test_user_null', 'Check Test User Null', 'parent', '2025-01-01T00:00:00Z');
+
+    assert.throws(() => {
+      db.prepare(`
+        INSERT INTO images (owner, file, content_type, width, height, created_at)
+        VALUES (?, 'no_target.jpg', 'image/jpeg', 800, 600, '2025-01-01T00:00:00Z')
+      `).run(userId);
+    }, /CHECK constraint failed/);
+  });
+
+  it('deletes the image row when its target stop is deleted', () => {
+    const { lastInsertRowid: userId } = db
+      .prepare('INSERT INTO users (username, display_name, role, created_at) VALUES (?, ?, ?, ?)')
+      .run('cascade_test_user', 'Cascade Test User', 'parent', '2025-01-01T00:00:00Z');
+
+    const { lastInsertRowid: tripId } = db
+      .prepare('INSERT INTO trips (owner, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(userId, 'Cascade Trip', 'desc', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z');
+
+    const { lastInsertRowid: legId } = db
+      .prepare('INSERT INTO legs (trip_id, name) VALUES (?, ?)')
+      .run(tripId, 'Cascade Leg');
+
+    const { lastInsertRowid: stopId } = db
+      .prepare('INSERT INTO stops (leg_id, name, lat, lng, description) VALUES (?, ?, ?, ?, ?)')
+      .run(legId, 'Cascade Stop', 40.0, -73.0, 'A stop');
+
+    const { lastInsertRowid: imageId } = db
+      .prepare(`
+        INSERT INTO images (owner, stop_id, file, content_type, width, height, created_at)
+        VALUES (?, ?, 'cascade.jpg', 'image/jpeg', 800, 600, '2025-01-01T00:00:00Z')
+      `).run(userId, stopId);
+
+    db.prepare('DELETE FROM stops WHERE id = ?').run(stopId);
+
+    const row = db.prepare('SELECT id FROM images WHERE id = ?').get(imageId);
+    assert.equal(row, undefined, 'expected the image row to be deleted with its stop');
+  });
 });
 
 describe('GET /api/health', () => {
