@@ -132,6 +132,16 @@ export function updateRunState(db, runId, payload = {}) {
   if (p.last_gps_at !== undefined && (typeof p.last_gps_at !== 'string' || p.last_gps_at.trim().length === 0)) {
     throw ApiError.badRequest('last_gps_at', 'last_gps_at must be a non-empty string');
   }
+  if (Object.prototype.hasOwnProperty.call(p, 'cur_leg') && p.cur_leg !== null) {
+    const ok = Number.isInteger(p.cur_leg)
+      && !!db.prepare('SELECT id FROM run_legs WHERE id = ? AND run_id = ?').get(p.cur_leg, runId);
+    if (!ok) throw ApiError.badRequest('cur_leg', 'cur_leg must be a leg of this run');
+  }
+  if (Object.prototype.hasOwnProperty.call(p, 'cur_stop') && p.cur_stop !== null) {
+    const ok = Number.isInteger(p.cur_stop)
+      && !!db.prepare('SELECT id FROM run_stops WHERE id = ? AND run_id = ?').get(p.cur_stop, runId);
+    if (!ok) throw ApiError.badRequest('cur_stop', 'cur_stop must be a stop of this run');
+  }
 
   const sets = [];
   const params = [];

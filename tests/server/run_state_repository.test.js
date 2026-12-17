@@ -162,6 +162,41 @@ describe('updateRunState', () => {
     assert.equal(res.last_lng, -74.1);
     assert.equal(res.last_gps_at, '2026-01-01T00:00:00.000Z');
   });
+
+  it('rejects unknown cur_leg / cur_stop with 400 (no 500) and accepts null', () => {
+    const { runId } = seed();
+
+    assert.throws(
+      () => updateRunState(db, runId, { cur_leg: 999999 }),
+      (err) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 400);
+        assert.equal(err.field, 'cur_leg');
+        return true;
+      }
+    );
+
+    assert.throws(
+      () => updateRunState(db, runId, { cur_stop: 999999 }),
+      (err) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 400);
+        assert.equal(err.field, 'cur_stop');
+        return true;
+      }
+    );
+
+    const runLegId = db.prepare('SELECT id FROM run_legs WHERE run_id = ?').get(runId).id;
+    const runStopId = db.prepare('SELECT id FROM run_stops WHERE run_id = ?').get(runId).id;
+
+    let res = updateRunState(db, runId, { cur_leg: runLegId, cur_stop: runStopId });
+    assert.equal(res.cur_leg, runLegId);
+    assert.equal(res.cur_stop, runStopId);
+
+    res = updateRunState(db, runId, { cur_leg: null, cur_stop: null });
+    assert.equal(res.cur_leg, null);
+    assert.equal(res.cur_stop, null);
+  });
 });
 
 describe('recordDiscovery', () => {
