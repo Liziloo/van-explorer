@@ -190,13 +190,15 @@ export function renderTripEditor(container, tripId, { onBack } = {}) {
         const body = {
             name: nameInput.value.trim(),
             description: descInput.value.trim(),
-            sort_order: sortOrderRaw === '' ? null : Number(sortOrderRaw),
         };
+        if (sortOrderRaw !== '') {
+            body.sort_order = Number(sortOrderRaw);
+        }
         if (!body.name) {
             showError(formError, 'Name is required.');
             return;
         }
-        if (body.sort_order != null && !Number.isFinite(body.sort_order)) {
+        if (sortOrderRaw !== '' && !Number.isFinite(body.sort_order)) {
             showError(formError, 'Sort order must be a number.');
             return;
         }
