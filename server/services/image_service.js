@@ -129,8 +129,8 @@ export function createImageService(db, { uploadDir = config.uploadDir } = {}) {
     } catch {
       parsed = null;
     }
-    if (!parsed || !['http:', 'https:'].includes(parsed.protocol)) {
-      throw ApiError.badRequest('ext_url', 'must be an http(s) URL');
+    if (!parsed || parsed.protocol !== 'https:') {
+      throw ApiError.badRequest('ext_url', 'must be an https URL');
     }
     assertImageTargetOwner(db, ownerId, target);
 

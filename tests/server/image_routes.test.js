@@ -307,6 +307,19 @@ describe('image_routes', () => {
       assert.ok(res.body.image_id > 0);
       assert.equal(res.body.content_type, 'image/external');
     });
+
+    it('returns 400 for an http (non-https) external URL', async () => {
+      const token = await login('imgparent', 'parentpw123');
+
+      const res = await request(app)
+        .post('/api/images')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ext_url: 'http://example.com/photo.jpg', poi_id: poiId });
+
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error, 'invalid');
+      assert.equal(res.body.field, 'ext_url');
+    });
   });
 
   // ------------------------------------------------------ DELETE /api/images/:id
