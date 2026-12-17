@@ -32,6 +32,7 @@
  */
 import { apiGet } from './services/api_client.js';
 import { loadAndApplyTheme } from './services/theme_client.js';
+import { loadMapConfig } from './services/map_config.js';
 import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 import { renderTripList } from './parent/trip_list.js';
 import { renderTripEditor } from './parent/trip_editor.js';
@@ -475,6 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Fire-and-forget: loadAndApplyTheme swallows offline errors internally,
     // so it must never block the auth bootstrap below.
     loadAndApplyTheme().catch((e) => console.warn('loadAndApplyTheme failed:', e));
+    loadMapConfig().catch((e) => console.warn('loadMapConfig failed:', e));
     setupServiceWorker();
     bootstrap().catch((e) => {
         console.error('Bootstrap failed:', e);

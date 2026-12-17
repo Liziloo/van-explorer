@@ -47,6 +47,7 @@ const APP_SHELL = [
   './src/services/discovery_service.js',
   './src/services/geographic_service.js',
   './src/services/location_service.js',
+  './src/services/map_config.js',
   './src/services/map_service.js',
   './src/services/offline_store.js',
   './src/services/route_service.js',

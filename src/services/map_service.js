@@ -1,4 +1,5 @@
 import { showLocationCard } from '../ui/location_card.js';
+import { getTileConfig } from './map_config.js';
 
 let currentVanCoords = null;
 
@@ -17,9 +18,8 @@ export function initMap(containerId, center) {
     // Use Cincinnati coordinates as default to avoid flickering to London
     const defaultCoords = [39.2031, -84.5120];
     const map = L.map(containerId).setView(defaultCoords, 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+    const tile = getTileConfig();
+    L.tileLayer(tile.url, { attribution: tile.attribution }).addTo(map);
     return map;
 }
 

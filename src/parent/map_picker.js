@@ -1,5 +1,6 @@
 // map_picker.js — Leaflet coordinate picker modal (parent side)
 import { apiGet } from "../services/api_client.js";
+import { getTileConfig } from "../services/map_config.js";
 import { attachAddressSearch } from "./address_search.js";
 
 const DEFAULT_CENTER = [39.2031, -84.5120];
@@ -64,9 +65,10 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
 
   const center = isFiniteNumber(start[0]) ? start : DEFAULT_CENTER;
   const map = L.map(mapEl, { center: center, zoom: 13 });
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const tile = getTileConfig();
+  L.tileLayer(tile.url, {
     maxZoom: 19,
-    attribution: "&copy; OpenStreetMap contributors",
+    attribution: tile.attribution,
   }).addTo(map);
 
   const marker = L.marker(center, { draggable: true }).addTo(map);
