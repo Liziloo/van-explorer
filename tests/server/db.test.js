@@ -55,6 +55,18 @@ describe('foreign keys', () => {
         .run(99999, 'orphan trip', 'test', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z');
     }, /FOREIGN KEY constraint failed/);
   });
+
+  it('restores PRAGMA foreign_keys after migrate() on a fresh database', () => {
+    // Use a dedicated :memory: DB so the shared `db` is not disturbed.
+    const fresh = openDb(':memory:');
+    try {
+      migrate(fresh);
+      const fk = fresh.pragma('foreign_keys', { simple: true });
+      assert.equal(fk, 1, 'expected PRAGMA foreign_keys to be restored to ON (1) after migrate()');
+    } finally {
+      fresh.close();
+    }
+  });
 });
 
 describe('images CHECK constraint', () => {

@@ -39,12 +39,23 @@ export function migrate(db) {
   const record = db.prepare('INSERT INTO _migrations (filename) VALUES (?)');
   const pending = files.filter((f) => !applied.has(f));
 
-  for (const file of pending) {
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
-    db.transaction(() => {
-      db.exec(sql);
-      record.run(file);
-    })();
+  // Disable FK enforcement while applying migrations: this is the standard
+  // SQLite procedure for table rebuilds (e.g. changing CHECK constraints via
+  // create-new/copy/drop/rename), which would otherwise fail mid-migration
+  // because PRAGMA foreign_keys cannot be toggled inside a transaction.
+  // migrate() is not called concurrently, so the temporary OFF is safe.
+  const fkWasOn = db.pragma('foreign_keys', { simple: true });
+  db.pragma('foreign_keys = OFF');
+  try {
+    for (const file of pending) {
+      const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
+      db.transaction(() => {
+        db.exec(sql);
+        record.run(file);
+      })();
+    }
+  } finally {
+    db.pragma('foreign_keys = ' + (fkWasOn ? 'ON' : 'OFF'));
   }
   return pending;
 }
