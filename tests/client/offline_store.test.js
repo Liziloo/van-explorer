@@ -186,6 +186,19 @@ test('saveActiveRun rejects null/undefined with a TypeError', async () => {
   assert.equal(await store.loadActiveRun(), null, 'rejected saves store nothing');
 });
 
+test('clearAll clears the active run and all queued mutations', async () => {
+  const store = makeStore();
+  await store.saveActiveRun({ id: 'run-1' });
+  await store.enqueueMutation({ type: 'choice', choiceId: 'a' });
+  await store.enqueueMutation({ type: 'choice', choiceId: 'b' });
+
+  await store.clearAll();
+
+  assert.equal(await store.loadActiveRun(), null);
+  assert.deepEqual(await store.listMutations(), []);
+  assert.equal(await store.countMutations(), 0);
+});
+
 test('clearActiveRun removes the saved run', async () => {
   const store = makeStore();
   await store.saveActiveRun({ id: 'run-1' });

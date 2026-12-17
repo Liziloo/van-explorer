@@ -101,6 +101,10 @@ export function createOfflineStore(indexedDBImpl = globalThis.indexedDB) {
     const c = await withStore(OUTBOX, 'readonly', (s) => (s.count ? s.count() : s.getAll()));
     return typeof c === 'number' ? c : Array.isArray(c) ? c.length : 0;
   }
-  return { saveActiveRun, loadActiveRun, clearActiveRun, enqueueMutation, listMutations, removeMutation, countMutations };
+  async function clearAll() {
+    await clearActiveRun();
+    await withStore(OUTBOX, 'readwrite', (s) => (s.clear ? s.clear() : s.delete(1)), true);
+  }
+  return { saveActiveRun, loadActiveRun, clearActiveRun, clearAll, enqueueMutation, listMutations, removeMutation, countMutations };
 }
 export default createOfflineStore;
