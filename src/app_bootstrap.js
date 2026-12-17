@@ -206,7 +206,7 @@ async function enterChildView() {
     // Lazy-load the child app so the child map stack is not a startup
     // dependency of the login/parent flow.
     const { startChildApp } = await import('./main.js');
-    await startChildApp();
+    await startChildApp({ isParent: currentUser && currentUser.role === 'parent', onOpenParent: () => navigate('#/parent') });
 }
 
 /**

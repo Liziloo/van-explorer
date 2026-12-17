@@ -122,7 +122,7 @@ function renderRibbonMilestones(data, legFractions) {
     }
 }
 
-async function runChildApp() {
+async function runChildApp(options = {}) {
     let map;
     let runReady = false;
     let lastCoords = null;
@@ -140,7 +140,7 @@ async function runChildApp() {
     try {
         const run = await fetchActiveRunData();
         if (!run) {
-            renderNoActiveRun(document.getElementById('map') || document.body);
+            renderNoActiveRun(document.getElementById('map') || document.body, { isParent: options.isParent === true, onOpenParent: options.onOpenParent });
             return;
         }
 
@@ -661,10 +661,10 @@ let childAppPromise = null;
  *
  * @returns {Promise<void>}
  */
-export function startChildApp() {
+export function startChildApp(options = {}) {
     if (childAppStarted) return childAppPromise;
     childAppStarted = true;
-    childAppPromise = runChildApp().catch((e) => {
+    childAppPromise = runChildApp(options).catch((e) => {
         // Reset the guard so a later retry works after the error clears.
         childAppStarted = false;
         childAppPromise = null;
