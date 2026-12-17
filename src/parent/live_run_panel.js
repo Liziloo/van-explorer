@@ -17,6 +17,8 @@
 
 import { apiGet, apiPatch, apiPost } from '../services/api_client.js';
 import { escapeHtml, errorText } from '../auth/auth_ui.js';
+import { attachAddressSearch } from './address_search.js';
+import { openCoordinatePicker } from './map_picker.js';
 
 const STATUS_LABEL = { active: 'Active', paused: 'Paused', ended: 'Ended' };
 const STOP_TYPES = ['destination', 'overnight', 'break', 'planned_stop', 'optional_stop'];
@@ -71,9 +73,12 @@ function panelHtml(run) {
             <h3>Add Unplanned Stop</h3>
             <form class="lvr-add__form" novalidate>
                 <label>Leg <select name="leg_id">${legs.map((l) => `<option value="${l.id}"${l.id === run.cur_leg_id ? ' selected' : ''}>${escapeHtml(l.name || 'Leg')}</option>`).join('')}</select></label>
+                <label>Search address <input type="search" name="addr_query" placeholder="Search address or place…" autocomplete="off"></label>
+                <div class="lvr-add__results"></div>
                 <label>Name <input name="name" required></label>
                 <label>Latitude <input type="number" step="any" name="lat" required></label>
                 <label>Longitude <input type="number" step="any" name="lng" required></label>
+                <button type="button" class="lvr-btn" data-pick>Pick on Map</button>
                 <label>Stop type <select name="stop_type">${typeOpts}</select></label>
                 <button type="submit" class="lvr-btn lvr-btn--primary">Add Stop</button>
             </form>
@@ -106,6 +111,20 @@ export async function renderLiveRunPanel(container, opts = {}) {
     }
 
     container.innerHTML = panelHtml(run);
+
+    const addForm = container.querySelector('.lvr-add__form');
+    const addrInput = addForm && addForm.querySelector('[name="addr_query"]');
+    const addrResults = container.querySelector('.lvr-add__results');
+    const suggestions = (addForm && addrInput && addrResults)
+        ? attachAddressSearch({
+            input: addrInput,
+            resultsEl: addrResults,
+            onPick: (result) => {
+                addForm.elements.lat.value = result.lat;
+                addForm.elements.lng.value = result.lng;
+            },
+        })
+        : null;
 
     // --- Choice groups: status, picked choice label, and respond form ---
     const groups = (run.legs || []).flatMap((leg) => (leg.run_stops || [])
@@ -167,6 +186,16 @@ export async function renderLiveRunPanel(container, opts = {}) {
     });
 
     container.onclick = async (event) => {
+        const pickBtn = event.target.closest('[data-pick]');
+        if (pickBtn && pickBtn.closest('.lvr-add__form')) {
+            const pickedForm = pickBtn.closest('.lvr-add__form');
+            openCoordinatePicker({
+                lat: pickedForm.elements.lat.value !== '' ? Number(pickedForm.elements.lat.value) : null,
+                lng: pickedForm.elements.lng.value !== '' ? Number(pickedForm.elements.lng.value) : null,
+                onPick: (p) => { pickedForm.elements.lat.value = p.lat; pickedForm.elements.lng.value = p.lng; },
+            });
+            return;
+        }
         const btn = event.target.closest('button[data-back], button[data-status], button[data-skip]');
         if (!btn) return;
         btn.disabled = true;
@@ -185,7 +214,7 @@ export async function renderLiveRunPanel(container, opts = {}) {
         }
     };
 
-    const form = container.querySelector('.lvr-add__form');
+    const form = addForm;
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const submit = form.querySelector('[type="submit"]');
@@ -210,6 +239,7 @@ export async function renderLiveRunPanel(container, opts = {}) {
                 action: 'add', leg_id: legId, name, lat, lng,
                 stop_type: form.elements.stop_type.value || null,
             }] });
+            if (suggestions) suggestions.clear();
             renderLiveRunPanel(container, opts);
         } catch (err) { bad(errorText(err)); }
     });
