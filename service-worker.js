@@ -13,9 +13,12 @@
 //   - On activate, delete every cache that is not the current one.
 //
 // CACHE_NAME is stamped at build time by `npm run build`
-// (server/scripts/stamp_sw.js) with the package.json version +
-// timestamp + source hash, so each deploy gets a fresh cache.
-const CACHE_NAME = 'van-explorer-v1.0.0-1797531092721-f45a3991';
+// (server/scripts/stamp_sw.js) with the package.json version + a
+// deterministic content hash of the worker source and every APP_SHELL
+// file, so each deploy gets a fresh cache. The value committed here is
+// only a placeholder: the service worker is registered in production
+// only, and the Docker build stamps the real value into the image.
+const CACHE_NAME = 'van-explorer-dev';
 
 const APP_SHELL = [
   './',
