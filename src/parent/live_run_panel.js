@@ -31,8 +31,7 @@ const noRunHtml = `
 function panelHtml(run) {
     const progress = Number.isFinite(run.progress) ? Math.round(run.progress * 100) : 0;
     const legs = Array.isArray(run.legs) ? run.legs : [];
-    const stops = legs.flatMap((leg) => (leg.run_stops || []).map((s) => s))
-        .sort((a, b) => a.sort_order - b.sort_order);
+    const stops = legs.flatMap((leg) => (leg.run_stops || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id)));
     const typeOpts = ['<option value="">—</option>', ...STOP_TYPES.map((t) => `<option value="${t}">${t}</option>`)].join('');
 
     const stopRows = stops.map((s) => `
