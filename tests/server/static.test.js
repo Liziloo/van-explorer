@@ -109,4 +109,15 @@ describe('static front end', () => {
     assert.ok(connectSrc);
     assert.doesNotMatch(connectSrc, /https:\/\/unpkg\.com/);
   });
+
+  it('GET / sets restrictive CSP directives for plugins, base URI, framing and forms', async () => {
+    const res = await request(app).get('/');
+    assert.equal(res.status, 200);
+    const csp = res.headers['content-security-policy'];
+    assert.ok(csp, 'expected a content-security-policy header');
+    assert.match(csp, /object-src 'none'/);
+    assert.match(csp, /base-uri 'self'/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /form-action 'self'/);
+  });
 });
