@@ -44,6 +44,7 @@ function stopForm(legs, editing) {
     const typeOpts = [`<option value="">—</option>`, ...TYPES.map((t) => `<option value="${t}" ${editing?.stop_type === t ? 'selected' : ''}>${t}</option>`)].join('');
     const v = (name) => (editing ? escapeHtml(editing[name] ?? '') : '');
     return `<form class="pe-form__inner" novalidate ${editing ? `data-edit-id="${editing.id}"` : ''}>
+        <h4 class="pe-form__title">${editing ? 'Edit Stop' : 'Add Stop'}${editing ? ` — ${escapeHtml(editing.name || '')}` : ''}</h4>
         <label>Leg <select name="leg_id" ${editing ? 'disabled' : ''}>${legOpts}</select></label>
         <label>Name <input name="name" value="${v('name')}" required></label>
         <label>Type <select name="stop_type">${typeOpts}</select></label>
@@ -96,18 +97,22 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
 
     const addPanel = container.querySelector('.pe-add');
     const toggleBtn = container.querySelector('[data-toggle]');
+    const updateToggle = () => { toggleBtn.textContent = addPanel.hidden ? '+ Add Stop' : 'Close'; };
     let form = addPanel.querySelector('form');
+    updateToggle();
     const openForm = (editing) => {
         form.outerHTML = stopForm(trip.legs, editing);
         form = addPanel.querySelector('form');
         addPanel.hidden = false;
+        addPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        updateToggle();
         form.querySelector('[name=name]').focus();
     };
 
     container.addEventListener('click', async (event) => {
         const status = (msg) => { const s = container.querySelector('.pe-status'); s.textContent = msg; s.hidden = !msg; };
-        if (event.target.closest('[data-toggle]')) { addPanel.hidden ? openForm(null) : (addPanel.hidden = true); return; }
-        if (event.target.closest('[data-cancel]')) { addPanel.hidden = true; return; }
+        if (event.target.closest('[data-toggle]')) { if (addPanel.hidden) { openForm(null); } else { addPanel.hidden = true; updateToggle(); } return; }
+        if (event.target.closest('[data-cancel]')) { addPanel.hidden = true; updateToggle(); return; }
         if (event.target.closest('[data-pick]')) {
             openCoordinatePicker({
                 lat: form.elements.lat.value !== '' ? Number(form.elements.lat.value) : null,
@@ -159,6 +164,7 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
             if (form.dataset.editId) await apiPatch(`/api/stops/${form.dataset.editId}`, read.payload);
             else await apiPost(`/api/legs/${read.legId}/stops`, read.payload);
             addPanel.hidden = true;
+            updateToggle();
             refresh();
         } catch (err) {
             error(form, errorText(err));
