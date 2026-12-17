@@ -31,6 +31,18 @@ const STATE_THROTTLE_MS = 25000;
 const DEFAULT_POLL_INTERVAL_MS = 45000;
 
 /**
+ * Generate a client mutation id. Uses crypto.randomUUID() when available, and
+ * falls back to a time + random based id on non-secure origins (plain-HTTP LAN)
+ * where crypto.randomUUID is undefined.
+ * @param {Crypto} [cryptoObj]
+ * @returns {string}
+ */
+export function newMutationId(cryptoObj = globalThis.crypto) {
+  if (cryptoObj && typeof cryptoObj.randomUUID === 'function') return cryptoObj.randomUUID();
+  return 'mut-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+/**
  * Default outbox sync service: dispatches queued mutations through
  * api_client.js, keyed on the mutation method.
  */
@@ -69,7 +81,7 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService
   let pollTimer = null;
 
   async function sendDiscovery(poiId) {
-    const clientMutationId = crypto.randomUUID();
+    const clientMutationId = newMutationId();
     return syncService.executeOrQueue({
       method: 'POST',
       url: '/api/runs/' + runId + '/discoveries',
@@ -82,7 +94,7 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService
   }
 
   async function sendChoiceSelection(groupId, choiceId) {
-    const clientMutationId = crypto.randomUUID();
+    const clientMutationId = newMutationId();
     return syncService.executeOrQueue({
       method: 'POST',
       url: '/api/runs/' + runId + '/choice-groups/' + groupId + '/select',
