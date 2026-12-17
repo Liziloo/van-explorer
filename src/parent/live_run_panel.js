@@ -70,6 +70,7 @@ function panelHtml(run) {
         <section class="lvr-add">
             <h3>Add Unplanned Stop</h3>
             <form class="lvr-add__form" novalidate>
+                <label>Leg <select name="leg_id">${legs.map((l) => `<option value="${l.id}"${l.id === run.cur_leg_id ? ' selected' : ''}>${escapeHtml(l.name || 'Leg')}</option>`).join('')}</select></label>
                 <label>Name <input name="name" required></label>
                 <label>Latitude <input type="number" step="any" name="lat" required></label>
                 <label>Longitude <input type="number" step="any" name="lng" required></label>
@@ -200,8 +201,9 @@ export async function renderLiveRunPanel(container, opts = {}) {
         if (form.elements.lat.value === '' || !Number.isFinite(lat) || lat < -90 || lat > 90) return bad('Latitude must be between -90 and 90.');
         if (form.elements.lng.value === '' || !Number.isFinite(lng) || lng < -180 || lng > 180) return bad('Longitude must be between -180 and 180.');
         const legs = Array.isArray(run.legs) ? run.legs : [];
-        const legId = Number.isInteger(run.cur_leg_id) ? run.cur_leg_id : (legs[0] ? legs[0].id : undefined);
-        if (legId === undefined) return bad('This run has no leg to attach the stop to.');
+        if (!legs.length) return bad('This run has no leg to attach the stop to.');
+        const legId = Number(form.elements.leg_id.value);
+        if (!Number.isInteger(legId) || legId <= 0) return bad('Please choose a leg for the new stop.');
         submit.disabled = true;
         try {
             await apiPatch(`/api/runs/${run.id}`, { stops: [{
