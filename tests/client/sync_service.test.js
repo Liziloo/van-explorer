@@ -75,6 +75,7 @@ test('createSyncService requires a sendFn and a full outbox store', () => {
     () => createSyncService({ store: { enqueueMutation: async () => {} }, sendFn: async () => {} }),
     TypeError,
   );
+});
 
 // ---------------------------------------------------------------------------
 // Offline enqueue (executeOrQueue)
@@ -279,6 +280,4 @@ test('the scheduled retry timer fires another flush attempt', async () => {
   } finally {
     timers.restore();
   }
-});
-
 });

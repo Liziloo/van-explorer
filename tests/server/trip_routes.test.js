@@ -80,11 +80,15 @@ test('POST /api/trips creates a trip (201)', async () => {
   assert.ok(res.body.trip_id);
 });
 
-test('GET /api/trips lists trips for the owner', async () => {
+test('GET /api/trips lists trips for any authenticated user (single-family mode)', async () => {
   const res = await request(app).get('/api/trips').set('Authorization', 'Bearer ' + parent1Token);
   assert.equal(res.status, 200);
   assert.ok(Array.isArray(res.body));
   assert.ok(res.body.some((t) => t.id === tripId));
+
+  const childRes = await request(app).get('/api/trips').set('Authorization', 'Bearer ' + child1Token);
+  assert.equal(childRes.status, 200);
+  assert.ok(childRes.body.some((t) => t.id === tripId));
 });
 
 test('GET /api/trips/:id returns fully hydrated structure', async () => {
@@ -226,6 +230,7 @@ test('missing required field returns 400 with field', async () => {
 test('unauthenticated requests are rejected (401)', async () => {
   const res = await request(app).get('/api/trips');
   assert.equal(res.status, 401);
+});
 
 test('GET /api/geocode rejects child role (403)', async () => {
   const res = await request(app).get('/api/geocode?q=Chicago').set('Authorization', 'Bearer ' + child1Token);
@@ -241,7 +246,6 @@ test('GET /api/geocode with missing/empty q returns 400', async () => {
 
   const blank = await request(app).get('/api/geocode?q=%20%20').set('Authorization', 'Bearer ' + parent1Token);
   assert.equal(blank.status, 400);
-});
 });
 
 test('GET /api/geocode/suggest rejects child role (403)', async () => {
