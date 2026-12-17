@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "node server/scripts/stamp_sw.js",
-    "test": "node --test tests/data_loader.test.js tests/server/*.test.js tests/shared/*.test.js tests/client/*.test.js",
+    "test": "node --test tests/server/*.test.js tests/shared/*.test.js tests/client/*.test.js",
     "test:server": "node --test tests/server/*.test.js",
     "dev:server": "node --watch server/index.js",
     "create-user": "node server/scripts/create_user.js",

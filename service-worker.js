@@ -15,7 +15,7 @@
 // CACHE_NAME is stamped at build time by `npm run build`
 // (server/scripts/stamp_sw.js) with the package.json version +
 // timestamp + source hash, so each deploy gets a fresh cache.
-const CACHE_NAME = 'van-explorer-v1.0.0-1797438385084-8174c882';
+const CACHE_NAME = 'van-explorer-v1.0.0-1797522355975-a8e58f4a';
 
 const APP_SHELL = [
   './',
@@ -25,12 +25,8 @@ const APP_SHELL = [
   './styles/parent.css',
   './src/app_bootstrap.js',
   './src/main.js',
-  './src/data_loader.js',
   './src/auth/auth_ui.js',
   './src/model/Constants.js',
-  './src/model/Location.js',
-  './src/model/Trip.js',
-  './src/model/TripSchema.js',
   './src/parent/choice_editor.js',
   './src/parent/image_picker.js',
   './src/parent/leg_editor.js',
