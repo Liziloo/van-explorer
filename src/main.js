@@ -283,7 +283,6 @@ async function runChildApp(options = {}) {
             milestonesRendered = true;
         }
 
-        console.log("Main: total routePoints count:", routePoints ? routePoints.length : 0);
         // updateMapView with first leg's points
         const firstLeg = data.trip.legs[currentLegIndex];
         const firstLegPoints = firstLeg ? firstLeg.points : null;
@@ -398,9 +397,6 @@ async function runChildApp(options = {}) {
                     currentLegIndex = newLegIdx;
                     const legNew = data.trip.legs[currentLegIndex];
                     const legPointsNew = legNew ? legNew.points : null;
-                    console.log("Main: routePoints sample:", routePoints[0]);
-                    console.log("Main: routePoints count:", routePoints ? routePoints.length : 0);
-                    console.log("Main: Passing routePoints to updateMapView (leg change)", routePoints ? routePoints.length : 0);
                     updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, legPointsNew, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
                 }
                 if (map) { refreshPoiMarkers(map, data, currentLegIndex, discoveredIds, userChoices, loc, handlePoiDiscovery, onSelectChoice); }
@@ -429,7 +425,6 @@ async function runChildApp(options = {}) {
                 const kidStr = formatKidTime(secondsRemaining, data.timeReferences);
 
                 const ctx = getGeographicContext(loc.latitude, loc.longitude, currentLeg, data);
-                console.log("Progress:", progress.toFixed(3), "Town:", ctx.town);
 
                 const isArrivalMode = remainingDistanceMeters < 5000;
                 // Auto‑open stop card when arriving
@@ -480,12 +475,6 @@ async function runChildApp(options = {}) {
                     ).catch(err => console.warn('Reroute check failed:', err));
                 }
 
-                const ki = data.pois.find(p => p.id === 'poi-kings-island');
-                if (ki) {
-                    const dLat = Math.abs(loc.latitude - ki.location.latitude);
-                    const dLng = Math.abs(loc.longitude - ki.location.longitude);
-                    console.log(`Dist to KI: Lat ${dLat.toFixed(3)}, Lng ${dLng.toFixed(3)} (Radius: 0.15)`);
-                }
                 } catch (updateError) {
                     console.error('Location update error:', updateError);
                 }
@@ -580,8 +569,6 @@ if (USE_REAL_GPS) {
 } else {
     initMockTracking();
 }
-
-        console.log('Van Explorer: Phase 4 & 5 (Mock) started');
 
         // Add event listeners inside try block to access local variables
         const findBtn = document.getElementById('find-me');

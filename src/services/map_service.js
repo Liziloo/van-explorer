@@ -138,7 +138,6 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
     });
 
     // Draw the road line for this leg using legPoints
-    console.log("MapService: Received legPoints count:", legPoints ? legPoints.length : 0);
     if (legPoints && legPoints.length > 0) {
         // Remove previous leg route line if exists
         if (currentLegRoute) {
@@ -154,7 +153,6 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             if (p.lat !== undefined) return [p.lat, p.lng];
             return p;
         });
-        console.log("MapService: Drawing polyline with", leafletPoints.length, "points");
         let routeColor = '#7678ed';
         try {
             routeColor = getComputedStyle(document.documentElement).getPropertyValue('--ve-secondary').trim() || routeColor;
@@ -201,7 +199,6 @@ export function markAsDiscovered(poiId) {
 }
 
 export function updateVanMarker(map, coords) {
-    console.log('Map: Drawing van at', coords);
     const latlng = [coords.latitude, coords.longitude];
     // Ensure we only move the existing van marker, not remove other layers
     if (vanMarker) {

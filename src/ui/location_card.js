@@ -167,7 +167,6 @@ export function showLocationCard(poi, discoveredIds, userChoices, currentLocatio
             // Log selection
             const choiceId = btn.dataset.choiceId;
             const choiceName = btn.dataset.choiceName;
-            console.log(`Child selected: ${choiceName} (id: ${choiceId})`);
             // Show a small "Great choice!" message below this group
             const existingMsg = container.querySelector('.great-choice');
             if (existingMsg) existingMsg.remove();
