@@ -163,10 +163,33 @@ function renderTripCard(ul, trip, handlers) {
 
     runBtn.addEventListener('click', async () => {
         clearError();
-        if (!window.confirm(`Start a run for "${name}"?`)) {
+        setButtonsDisabled(true);
+        runBtn.textContent = 'Checking…';
+        let activeRun = null;
+        try {
+            activeRun = await apiGet('/api/runs/active');
+        } catch (err) {
+            if (err && err.status === 404) {
+                activeRun = null;
+            } else {
+                showError(err);
+                setButtonsDisabled(false);
+                runBtn.textContent = 'Start Trip Run';
+                return;
+            }
+        }
+        let confirmMessage;
+        if (activeRun) {
+            const activeTitle = (activeRun.title && String(activeRun.title).trim()) || `Run #${activeRun.id}`;
+            confirmMessage = `WARNING: "${activeTitle}" is currently ${activeRun.status || 'active'}.\n\nStarting a run for "${name}" will END "${activeTitle}" and discard its live progress.\n\nEnd "${activeTitle}" and start "${name}"?`;
+        } else {
+            confirmMessage = `Start a run for "${name}"?`;
+        }
+        if (!window.confirm(confirmMessage)) {
+            setButtonsDisabled(false);
+            runBtn.textContent = 'Start Trip Run';
             return;
         }
-        setButtonsDisabled(true);
         runBtn.textContent = 'Starting…';
         try {
             await apiPost(`/api/trips/${trip.id}/runs`, {});

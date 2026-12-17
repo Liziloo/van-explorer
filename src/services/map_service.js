@@ -12,6 +12,8 @@ let ghostRoute = null;
 const poiMarkers = {};
 let markers = [];
 let vanMarker = null;
+let lastVanCoords = null;
+let vanFacingEast = true;
 
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
@@ -54,6 +56,23 @@ function discoveredIcon() {
 
 function mysteryIcon() {
     return L.divIcon({ className: 'mystery-icon', html: '❓', iconSize: [60, 60], iconAnchor: [30, 30] });
+}
+
+function vanIcon(facingEast = true) {
+    return L.divIcon({
+        className: 'van-marker-icon',
+        html: `<span class="van-marker-glyph${facingEast ? ' van-marker-glyph--east' : ''}">🚐</span>`,
+        iconSize: [48, 48],
+        iconAnchor: [24, 24]
+    });
+}
+
+function stopIcon(stop) {
+    let emoji = '📍';
+    if (stop.type === 'destination') emoji = '🏁';
+    else if (stop.type === 'overnight') emoji = '🏨';
+    else if (stop.type === 'break') emoji = '☕';
+    return L.divIcon({ className: 'stop-marker-icon', html: emoji, iconSize: [40, 40], iconAnchor: [20, 20] });
 }
 
 export function refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null) {
@@ -130,7 +149,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
     data.stops.forEach(stop => {
         if (!stop) return;
         const coords = [stop.location.latitude, stop.location.longitude];
-        const marker = L.marker(coords).addTo(map);
+        const marker = L.marker(coords, { icon: stopIcon(stop), title: stop.name || 'Stop' }).addTo(map);
         marker.on('click', () => {
             showLocationCard(stop, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice);
         });
@@ -198,14 +217,23 @@ export function markAsDiscovered(poiId) {
     marker.setIcon(discoveredIcon());
 }
 
-export function updateVanMarker(map, coords) {
+export function updateVanMarker(map, coords, targetLng = null) {
     const latlng = [coords.latitude, coords.longitude];
+    if (lastVanCoords && Math.abs(coords.longitude - lastVanCoords.longitude) > 1e-5) {
+        vanFacingEast = coords.longitude > lastVanCoords.longitude;
+    } else if (Number.isFinite(targetLng) && Math.abs(targetLng - coords.longitude) > 1e-5) {
+        vanFacingEast = targetLng > coords.longitude;
+    }
+    lastVanCoords = { latitude: coords.latitude, longitude: coords.longitude };
     // Ensure we only move the existing van marker, not remove other layers
     if (vanMarker) {
         vanMarker.setLatLng(latlng);
+        vanMarker.setIcon(vanIcon(vanFacingEast));
     } else {
         vanMarker = L.marker(latlng, {
-            zIndexOffset: 1000
+            icon: vanIcon(vanFacingEast),
+            zIndexOffset: 1000,
+            title: 'Our Van'
         }).addTo(map);
     }
 }

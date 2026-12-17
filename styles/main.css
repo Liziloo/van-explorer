@@ -22,14 +22,16 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     top: 0;
     left: 0;
     width: 100%;
-    flex: 0 0 100px;
+    flex: 0 0 112px;
+    box-sizing: border-box;
+    padding-top: 32px;
     background: var(--ve-bg-dark);
     border-bottom: 4px solid var(--ve-accent);
     z-index: 1500;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    overflow: visible;
+    overflow: hidden;
 }
 
 .ribbon-track {
@@ -64,18 +66,21 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 
 .milestone-high .milestone-stem {
-    height: 15px;
+    height: 10px;
 }
 
 .milestone-low .milestone-stem {
-    height: 50px;
+    height: 30px;
 }
 
 .milestone-label {
     color: var(--ve-accent);
+    background: rgba(15, 12, 50, 0.72);
+    padding: 1px 6px;
+    border-radius: 6px;
     font-weight: bold;
-    font-size: 14px;
-    text-shadow: 3px 3px 5px rgba(0,0,0,1);
+    font-size: 13px;
+    text-shadow: none;
     white-space: nowrap;
 }
 
@@ -95,16 +100,24 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .van-icon {
     position: absolute;
-    top: -22px;
-    transform: translateX(-100%);
-    font-size: 40px;
+    top: -24px;
+    transform: translateX(-50%) scaleX(-1);
+    font-size: 38px;
     transition: left 0.5s ease;
     z-index: 10;
     filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+    line-height: 1;
+}
+.map-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    width: 100%;
 }
 #map {
     flex: 1;
-    height: auto;
+    height: 100%;
     width: 100%;
     background-color: #91b971;
     background-image:
@@ -114,14 +127,14 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 }
 .dashboard-overlay { 
     position: relative; bottom: auto; width: 100%; background: var(--ve-bg-dark); 
-    color: var(--ve-text-on-dark); padding: 5px; z-index: 1000; text-align: center; border-top: 5px solid var(--ve-accent);
+    color: var(--ve-text-on-dark); padding: 8px 12px; z-index: 1000; text-align: center; border-top: 5px solid var(--ve-accent);
     flex: 0 0 auto;
     max-height: none;
     overflow-y: visible;
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto auto;
-    gap: 5px;
+    gap: 6px;
 }
 .location-card {
     position: fixed; top: 10%; left: 10%; right: 10%; bottom: 10%;
@@ -302,7 +315,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .dashboard-section {
     margin: 0;
-    padding: 2px;
+    padding: 6px 10px;
 }
 
 .dashboard-section h2 {
@@ -312,7 +325,7 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
 
 .dashboard-section.next-stop h2,
 .dashboard-section.how-long h2 {
-    font-size: 1.8rem;
+    font-size: clamp(1.05rem, 2vw, 1.55rem);
 }
 .arrival-mode {
     background: var(--ve-success) !important;
@@ -343,9 +356,9 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     text-align: right;
 }
 .controls-container {
-    position: fixed;
-    top: 120px;
-    right: 20px;
+    position: absolute;
+    top: 12px;
+    right: 12px;
     display: flex;
     flex-direction: column;
     gap: 15px;
@@ -396,6 +409,31 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     justify-content: center;
     align-items: center;
     pointer-events: auto;
+}
+
+.van-marker-icon {
+    font-size: 30px;
+    background: #ffffff;
+    border: 3px solid var(--ve-bg-dark, #3d348b);
+    border-radius: 999px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.van-marker-glyph { display: inline-block; line-height: 1; }
+.van-marker-glyph--east { transform: scaleX(-1); }
+
+.stop-marker-icon {
+    font-size: 24px;
+    background: var(--ve-accent, #f7b801);
+    border: 2px solid #ffffff;
+    border-radius: 999px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }
 
 .gps-status { padding: 8px 12px; text-align: center; font-weight: 700; background: #fff3cd; color: #664d03; }

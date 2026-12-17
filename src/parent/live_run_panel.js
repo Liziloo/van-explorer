@@ -33,12 +33,16 @@ const noRunHtml = `
 function panelHtml(run) {
     const progress = Number.isFinite(run.progress) ? Math.round(run.progress * 100) : 0;
     const legs = Array.isArray(run.legs) ? run.legs : [];
-    const stops = legs.flatMap((leg) => (leg.run_stops || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id)));
+    const multiLeg = legs.length > 1;
+    const stops = legs.flatMap((leg) => (leg.run_stops || []).slice()
+        .sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id))
+        .map((s) => ({ ...s, _legName: leg.name || 'Leg' })));
     const typeOpts = ['<option value="">—</option>', ...STOP_TYPES.map((t) => `<option value="${t}">${t}</option>`)].join('');
 
     const stopRows = stops.map((s) => `
         <li class="lvr-stop lvr-stop--${escapeHtml(s.status || 'planned')}" data-stop="${s.id}">
             <span class="lvr-stop__name"><strong>${escapeHtml(s.name)}</strong>
+            ${multiLeg ? `<span class="lvr-stop__leg">[${escapeHtml(s._legName)}]</span>` : ''}
             ${s.stop_type ? `<em>(${escapeHtml(s.stop_type)})</em>` : ''}</span>
             <span class="lvr-stop__status">${escapeHtml(s.status || 'planned')}</span>
             ${s.status !== 'skipped' && s.status !== 'completed'
@@ -73,6 +77,7 @@ function panelHtml(run) {
             <h3>Add Unplanned Stop</h3>
             <form class="lvr-add__form" novalidate>
                 <label>Leg <select name="leg_id">${legs.map((l) => `<option value="${l.id}"${l.id === run.cur_leg_id ? ' selected' : ''}>${escapeHtml(l.name || 'Leg')}</option>`).join('')}</select></label>
+                <label>Position <select name="position"></select></label>
                 <label>Search address <input type="search" name="addr_query" placeholder="Search address or place…" autocomplete="off"></label>
                 <div class="lvr-add__results"></div>
                 <label>Name <input name="name" required></label>
@@ -125,6 +130,28 @@ export async function renderLiveRunPanel(container, opts = {}) {
             },
         })
         : null;
+
+    const legSelect = addForm && addForm.elements.leg_id;
+    const positionSelect = addForm && addForm.elements.position;
+    const populatePositions = (legId) => {
+        if (!positionSelect) return;
+        const leg = (Array.isArray(run.legs) ? run.legs : []).find((l) => l.id === legId);
+        const legStops = (leg?.run_stops || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id));
+        if (legStops.length === 0) {
+            positionSelect.innerHTML = '<option value="0" selected>1 — First stop</option>';
+            return;
+        }
+        let opts = `<option value="0">1 — Before ${escapeHtml(legStops[0].name)}</option>`;
+        for (let i = 0; i < legStops.length; i++) {
+            const isLast = i === legStops.length - 1;
+            opts += `<option value="${i + 1}"${isLast ? ' selected' : ''}>${i + 2} — After ${escapeHtml(legStops[i].name)}${isLast ? ' (end)' : ''}</option>`;
+        }
+        positionSelect.innerHTML = opts;
+    };
+    if (legSelect) {
+        populatePositions(Number(legSelect.value));
+        legSelect.addEventListener('change', () => populatePositions(Number(legSelect.value)));
+    }
 
     // --- Choice groups: status, picked choice label, and respond form ---
     const groups = (run.legs || []).flatMap((leg) => (leg.run_stops || [])
@@ -233,12 +260,31 @@ export async function renderLiveRunPanel(container, opts = {}) {
         if (!legs.length) return bad('This run has no leg to attach the stop to.');
         const legId = Number(form.elements.leg_id.value);
         if (!Number.isInteger(legId) || legId <= 0) return bad('Please choose a leg for the new stop.');
+        const leg = legs.find((l) => l.id === legId);
+        const legStops = (leg?.run_stops || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id));
+        const rawPos = Number(form.elements.position.value);
+        const insertIdx = Number.isInteger(rawPos)
+            ? Math.max(0, Math.min(rawPos, legStops.length))
+            : legStops.length;
+        const edits = [];
+        for (let i = 0; i < insertIdx; i++) {
+            if (legStops[i].sort_order !== i) {
+                edits.push({ action: 'update', stop_id: legStops[i].id, sort_order: i });
+            }
+        }
+        edits.push({
+            action: 'add', leg_id: legId, name, lat, lng,
+            stop_type: form.elements.stop_type.value || null,
+            sort_order: insertIdx,
+        });
+        for (let i = insertIdx; i < legStops.length; i++) {
+            if (legStops[i].sort_order !== i + 1) {
+                edits.push({ action: 'update', stop_id: legStops[i].id, sort_order: i + 1 });
+            }
+        }
         submit.disabled = true;
         try {
-            await apiPatch(`/api/runs/${run.id}`, { stops: [{
-                action: 'add', leg_id: legId, name, lat, lng,
-                stop_type: form.elements.stop_type.value || null,
-            }] });
+            await apiPatch(`/api/runs/${run.id}`, { stops: edits });
             if (suggestions) suggestions.clear();
             renderLiveRunPanel(container, opts);
         } catch (err) { bad(errorText(err)); }

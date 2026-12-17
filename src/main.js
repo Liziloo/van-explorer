@@ -370,7 +370,21 @@ async function runChildApp(options = {}) {
                         progress = 0;
                     }
                 }
-                updateVanMarker(map, loc);
+                // Look ahead along the route (next point, else this leg's end stop) so the
+                // van marker can face its direction of travel.
+                let nextLng = null;
+                const nextPoint = routePoints && index !== undefined ? routePoints[index + 1] : null;
+                if (nextPoint) {
+                    nextLng = nextPoint.lng !== undefined ? nextPoint.lng : (Array.isArray(nextPoint) ? nextPoint[1] : nextPoint.longitude);
+                }
+                if (!Number.isFinite(nextLng)) {
+                    const legForLookahead = data.trip.legs[currentLegIndex];
+                    const legEndStop = legForLookahead ? data.stops.find(s => s.id === legForLookahead.endStopId) : null;
+                    if (legEndStop && legEndStop.location) {
+                        nextLng = legEndStop.location.longitude;
+                    }
+                }
+                updateVanMarker(map, loc, nextLng);
                 // Auto-follow
                 if (isTrackingVan) {
                     map.setView([loc.latitude, loc.longitude], 15);
