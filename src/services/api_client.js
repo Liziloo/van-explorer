@@ -78,7 +78,7 @@ async function parseResponse(res) {
     return text;
 }
 
-async function request(store, method, path, body, { json = true, multipart = false } = {}) {
+async function request(store, method, path, body, { json = true, multipart = false, signal } = {}) {
     const options = {
         method,
         credentials: 'same-origin',
@@ -87,11 +87,17 @@ async function request(store, method, path, body, { json = true, multipart = fal
     if (body != null) {
         options.body = multipart ? body : JSON.stringify(body);
     }
+    if (signal) {
+        options.signal = signal;
+    }
 
     let res;
     try {
         res = await fetch(path, options);
     } catch (err) {
+        if (err && err.name === 'AbortError') {
+            throw err;
+        }
         // Network-level failure (offline, server down). Keep the original for
         // debugging but surface a stable message.
         const netError = new ApiClientError(0, { error: 'network_error' });
@@ -118,7 +124,7 @@ function createApiClient(options = {}) {
         get token() {
             return store.token;
         },
-        get: (path, body) => request(store, 'GET', path, body ?? undefined),
+        get: (path, options) => request(store, 'GET', path, undefined, options ?? {}),
         post: (path, body) => request(store, 'POST', path, body ?? undefined),
         patch: (path, body) => request(store, 'PATCH', path, body ?? undefined),
         del: (path, body) => request(store, 'DELETE', path, body ?? undefined),
@@ -129,8 +135,8 @@ function createApiClient(options = {}) {
 const client = createApiClient();
 
 /** GET a JSON endpoint. Resolves with the parsed JSON body (or null for 204). */
-export function apiGet(path) {
-    return client.get(path);
+export function apiGet(path, options) {
+    return client.get(path, options);
 }
 
 /** POST a JSON body (or nothing) to an endpoint. */
