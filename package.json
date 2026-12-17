@@ -2,8 +2,7 @@
   "name": "van-explorer",
   "version": "2.0.0-rc.4",
   "type": "module",
-  "description": "Van Explorer is a child-facing trip exploration interface designed for family road trips. Built using HTML, CSS, vanilla JavaScript, and Leaflet, it transforms long car rides into interactive journeys. By rendering the full route, tracking real-time vehicle progress, and offering interactive points of interest (POIs), Van Explorer gives children geographic context, age-appropriate insights, and familiar time comparisons to answer \"Are we there yet?\" before it gets asked.",
-  "main": "index.js",
+  "description": "Child-facing trip exploration interface for family road trips: Express + SQLite server with a vanilla JS/Leaflet client.",
   "directories": {
     "test": "tests"
   },
@@ -16,9 +15,21 @@
     "import:v1": "node server/scripts/import_v1_trip.js",
     "start": "node server/index.js"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "van-explorer",
+    "road-trip",
+    "family",
+    "leaflet",
+    "express",
+    "sqlite",
+    "geolocation",
+    "pwa"
+  ],
+  "author": "Liz Casler Loomans <162842106+Liziloo@users.noreply.github.com>",
   "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "devDependencies": {
     "http-server": "^14.1.1",
     "live-server": "^1.2.0",

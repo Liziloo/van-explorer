@@ -157,3 +157,7 @@ data/*.db*
 data/uploads/
 
 2026-12-16_AI_Review_Report.md
+
+FIX_PLAN.md
+.clineignore
+.clinerules
