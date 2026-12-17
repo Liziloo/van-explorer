@@ -2,12 +2,15 @@ services:
   app:
     build: .
     # Load runtime configuration (PORT, DB_PATH, UPLOAD_DIR,
-    # SESSION_SECRET, GOOGLE_ROUTES_API_KEY, ...) from .env.
-    # Copy .env.example to .env first: cp .env.example .env
+    # GOOGLE_ROUTES_API_KEY, PHOTON_URL, TILE_URL, GEOCODE_USER_AGENT, ...)
+    # from .env. Copy .env.example to .env first: cp .env.example .env
     env_file:
       - .env
     environment:
       NODE_ENV: production
+    # When running behind a reverse proxy with AUTH_MODE=proxy|both, bind the
+    # port to localhost only so clients cannot bypass the proxy and forge
+    # identity headers: use "127.0.0.1:3000:3000" instead of "3000:3000".
     ports:
       - "3000:3000"
     volumes:
