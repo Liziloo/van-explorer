@@ -332,6 +332,29 @@ function showRoleBarFor(user) {
  */
 async function handleLogout() {
     await requestLogout();
+    // Best-effort: drop this session's cached active run / queued mutations.
+    try {
+        const { createOfflineStore } = await import('./services/offline_store.js');
+        await createOfflineStore().clearAll();
+    } catch {
+        // ignore cleanup failures (IndexedDB unavailable, etc.)
+    }
+    // Best-effort: drop cached /api/images responses so the next user can't
+    // be served the previous session's images.
+    try {
+        if (typeof caches !== 'undefined') {
+            for (const name of await caches.keys()) {
+                const cache = await caches.open(name);
+                for (const req of await cache.keys()) {
+                    if (new URL(req.url).pathname.startsWith('/api/images/')) {
+                        await cache.delete(req);
+                    }
+                }
+            }
+        }
+    } catch {
+        // ignore cleanup failures (Cache Storage unavailable, etc.)
+    }
     authenticated = false;
     currentUser = null;
     paintRoleBar = null;
