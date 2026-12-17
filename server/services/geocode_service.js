@@ -5,6 +5,7 @@
 // request per second by spacing upstream calls at least 1100 ms apart.
 
 import { ApiError } from '../app.js';
+import config from '../config.js';
 
 const MIN_DELAY_MS = 1100;
 const MAX_CACHE_ENTRIES = 200;
@@ -13,6 +14,23 @@ const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Map one raw Photon GeoJSON feature to the shape the client consumes. */
+function normalizePhotonFeature(f) {
+  const coords = f.geometry.coordinates;
+  const p = f.properties || {};
+  const streetLine = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const parts = [p.name, streetLine, p.postcode, p.city, p.state, p.country]
+    .filter((v, i, a) => v && a.indexOf(v) === i);
+  return {
+    display_name: parts.join(', '),
+    lat: Number(coords[1]),
+    lng: Number(coords[0]),
+    city: p.city || p.locality || p.district || '',
+    county: p.county || '',
+    state: p.state || '',
+  };
 }
 
 /** Map one raw Nominatim result to the shape the client consumes. */
@@ -30,11 +48,15 @@ function normalizeResult(r) {
 /**
  * Factory for the geocode service.
  *
- * @param {{ fetchFn?: typeof fetch, userAgent?: string }} [options]
- * @returns {{ searchAddress: (query: string) => Promise<Array<object>> }}
+ * @param {{ fetchFn?: typeof fetch, userAgent?: string, photonUrl?: string }} [options]
+ * @returns {{ searchAddress: (query: string) => Promise<Array<object>>, suggestAddress: (query: string) => Promise<Array<object>> }}
  */
 export function createGeocodeService(
-  { fetchFn = fetch, userAgent = 'VanExplorer/2.0 (self-hosted road-trip app)' } = {},
+  {
+    fetchFn = fetch,
+    userAgent = 'VanExplorer/2.0 (self-hosted road-trip app)',
+    photonUrl = config.photonUrl,
+  } = {},
 ) {
   const cache = new Map();
   // Promise queue serializing upstream calls; `lastCallAt` marks the start
@@ -111,7 +133,51 @@ export function createGeocodeService(
     return run;
   }
 
-  return { searchAddress };
+  /**
+   * Type-ahead address suggestions via Photon (no 1100 ms queue; Photon is a
+   * search-as-you-type API and is cached aggressively in memory).
+   *
+   * @param {string} query
+   * @returns {Promise<Array<{ display_name: string, lat: number, lng: number, city: string, county: string, state: string }>>}
+   * @throws {ApiError} 400 blank/over-long query, 503 upstream Photon failure
+   */
+  async function suggestAddress(query) {
+    if (typeof query !== 'string' || query.trim().length === 0) {
+      throw ApiError.badRequest('q', 'q must be a non-empty string');
+    }
+    const trimmed = query.trim();
+    if (trimmed.length > MAX_QUERY_LENGTH) {
+      throw ApiError.badRequest('q', `q must be at most ${MAX_QUERY_LENGTH} characters`);
+    }
+
+    const key = 'photon:' + trimmed.toLowerCase();
+    const cached = cacheGet(key);
+    if (cached !== undefined) return cached;
+
+    const url = `${photonUrl.replace(/\/+$/, '')}?q=${encodeURIComponent(trimmed)}&limit=5&lang=en`;
+    let data;
+    try {
+      const response = await fetchFn(url, {
+        headers: { 'User-Agent': userAgent, 'Accept-Language': 'en' },
+      });
+      if (!response.ok) throw new Error(`Photon responded ${response.status}`);
+      data = await response.json();
+    } catch {
+      throw new ApiError(503, 'geocoding_unavailable');
+    }
+    if (!data || !Array.isArray(data.features)) {
+      throw new ApiError(503, 'geocoding_unavailable');
+    }
+
+    const results = data.features
+      .map(normalizePhotonFeature)
+      .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng))
+      .slice(0, 5);
+    cacheSet(key, results);
+    return results;
+  }
+
+  return { searchAddress, suggestAddress };
 }
 
 export default createGeocodeService;

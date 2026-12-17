@@ -52,6 +52,9 @@ const config = {
 
   // Server-side only; never expose via /api/config or any client bundle.
   googleRoutesApiKey: process.env.GOOGLE_ROUTES_API_KEY || '',
+
+  // Server-side only; can point at a self-hosted Photon instance.
+  photonUrl: envString('PHOTON_URL', 'https://photon.komoot.io/api'),
 };
 
 export default config;

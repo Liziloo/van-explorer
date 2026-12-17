@@ -56,7 +56,7 @@ function parseIdParam(value, field) {
  * Build the trip router.
  *
  * @param {import('better-sqlite3').Database} db
- * @param {{ geocodeService?: { searchAddress: (query: string) => Promise<Array<object>> }, uploadDir?: string }} [options]
+ * @param {{ geocodeService?: { searchAddress: (query: string) => Promise<Array<object>>, suggestAddress: (query: string) => Promise<Array<object>> }, uploadDir?: string }} [options]
  * @returns {import('express').Router}
  */
 export function createTripRouter(db, { geocodeService, uploadDir } = {}) {
@@ -73,6 +73,21 @@ export function createTripRouter(db, { geocodeService, uploadDir } = {}) {
         return next(ApiError.badRequest('q', 'q must be a non-empty string'));
       }
       const results = await geocode.searchAddress(q);
+      res.status(200).json({ results });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // -------------------------------------------------- GET /api/geocode/suggest
+  // Parent-only type-ahead address suggestions (server-side Photon via geocode service).
+  router.get('/api/geocode/suggest', requireParent, async (req, res, next) => {
+    try {
+      const q = req.query.q;
+      if (typeof q !== 'string' || q.trim().length === 0) {
+        return next(ApiError.badRequest('q', 'q must be a non-empty string'));
+      }
+      const results = await geocode.suggestAddress(q);
       res.status(200).json({ results });
     } catch (err) {
       next(err);

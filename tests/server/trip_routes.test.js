@@ -244,3 +244,13 @@ test('GET /api/geocode with missing/empty q returns 400', async () => {
 });
 });
 
+test('GET /api/geocode/suggest rejects child role (403)', async () => {
+  const res = await request(app).get('/api/geocode/suggest?q=Chicago').set('Authorization', 'Bearer ' + child1Token);
+  assert.equal(res.status, 403);
+});
+
+test('GET /api/geocode/suggest with no q returns 400', async () => {
+  const missing = await request(app).get('/api/geocode/suggest').set('Authorization', 'Bearer ' + parent1Token);
+  assert.equal(missing.status, 400);
+});
+
