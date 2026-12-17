@@ -1,5 +1,6 @@
 // map_picker.js — Leaflet coordinate picker modal (parent side)
 import { apiGet } from "../services/api_client.js";
+import { attachAddressSearch } from "./address_search.js";
 
 const DEFAULT_CENTER = [39.2031, -84.5120];
 
@@ -79,9 +80,22 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
   }
   updateReadout();
 
+  const suggestions = attachAddressSearch({
+    input: searchInput,
+    resultsEl,
+    onPick: (result) => {
+      selectedPlace = { city: result.city || "", county: result.county || "", state: result.state || "" };
+      position.lat = result.lat;
+      position.lng = result.lng;
+      marker.setLatLng([result.lat, result.lng]);
+      map.setView([result.lat, result.lng], 14);
+      updateReadout();
+    },
+  });
+
   async function runSearch() {
     const q = searchInput.value.trim();
-    resultsEl.replaceChildren();
+    suggestions.clear();
     if (!q) return;
     let results = [];
     try {
@@ -120,6 +134,7 @@ export function openCoordinatePicker({ lat, lng, onPick }) {
   });
 
   function close() {
+    suggestions.clear();
     map.remove();
     overlay.remove();
   }
