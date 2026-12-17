@@ -40,6 +40,41 @@ import { renderLiveRunPanel } from './parent/live_run_panel.js';
 import { renderThemeEditor } from './parent/theme_editor.js';
 
 // ---------------------------------------------------------------------------
+// Cached user (offline reload fallback)
+// ---------------------------------------------------------------------------
+
+const CACHED_USER_KEY = 'van_explorer_cached_user';
+
+function saveCachedUser(u) {
+    try {
+        if (u && typeof u === 'object') {
+            localStorage.setItem(CACHED_USER_KEY, JSON.stringify(u));
+        }
+    } catch {
+        // Best-effort: storage may be unavailable.
+    }
+}
+
+function loadCachedUser() {
+    try {
+        const raw = localStorage.getItem(CACHED_USER_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function clearCachedUser() {
+    try {
+        localStorage.removeItem(CACHED_USER_KEY);
+    } catch {
+        // Best-effort: storage may be unavailable.
+    }
+}
+
+// ---------------------------------------------------------------------------
 // DOM helpers
 // ---------------------------------------------------------------------------
 
@@ -333,6 +368,7 @@ function showRoleBarFor(user) {
  */
 async function handleLogout() {
     await requestLogout();
+    clearCachedUser();
     // Best-effort: drop this session's cached active run / queued mutations.
     try {
         const { createOfflineStore } = await import('./services/offline_store.js');
@@ -435,17 +471,31 @@ export async function setupServiceWorker() {
  */
 export async function bootstrap() {
     let me;
+    let offlineFallback = false;
     try {
         me = await apiGet('/api/auth/me');
+        saveCachedUser(me);
     } catch (e) {
-        // 401 (expected when logged out) or any other failure: show the login
-        // screen rather than a blank page — the user can retry by reloading.
-        console.warn('Auth check failed (status %s):', (e && e.status) || 'unknown', e);
-        authenticated = false;
-        currentUser = null;
-        hideLogin();
-        showLoginScreen();
-        return 'login';
+        const offline = !e || !e.status || e.status === 0;
+        if (offline) {
+            const cachedUser = loadCachedUser();
+            if (cachedUser && typeof cachedUser === 'object' && cachedUser.role) {
+                me = cachedUser;
+                offlineFallback = true;
+            }
+        } else if (e?.status === 401 || e?.status === 403) {
+            clearCachedUser();
+        }
+        if (!me) {
+            // 401 (expected when logged out) or any other failure: show the login
+            // screen rather than a blank page — the user can retry by reloading.
+            console.warn('Auth check failed (status %s):', (e && e.status) || 'unknown', e);
+            authenticated = false;
+            currentUser = null;
+            hideLogin();
+            showLoginScreen();
+            return 'login';
+        }
     }
 
     hideLogin();
@@ -454,6 +504,15 @@ export async function bootstrap() {
     ensureHashListener();
 
     if (me && me.role === 'parent') {
+        if (offlineFallback && (window.location.hash || '') === '#/child') {
+            showRoleBarFor(me);
+            // showRoleBarFor enters Parent View for parents; keep the child
+            // route on an offline reload and enter Child View instead.
+            window.history.replaceState(null, '', '#/child');
+            repaintRoleBar('child');
+            await enterChildView();
+            return 'child';
+        }
         showRoleBarFor(me);
         return 'parent';
     }

@@ -67,10 +67,12 @@ export function createSyncService({ store, sendFn, onStatusChange } = {}) {
       let result;
       try { result = await send(item); }
       catch (err) {
-        if (!isClientError(errorStatus(err))) { scheduleRetry(); return { flushed, remaining: items.length - flushed }; }
+        const st = errorStatus(err);
+        if (st === 401 || st === 403 || !isClientError(st)) { scheduleRetry(); return { flushed, remaining: items.length - flushed }; }
         await remove(item); flushed += 1; continue; // 4xx: permanent, drop it
       }
-      if (isRetryable(statusOf(result))) { scheduleRetry(); return { flushed, remaining: items.length - flushed }; }
+      const st = statusOf(result);
+      if (isRetryable(st) || st === 401 || st === 403) { scheduleRetry(); return { flushed, remaining: items.length - flushed }; }
       await remove(item); flushed += 1; // 2xx (or resolved 4xx / status-less success)
     }
     retryAttempt = 0;

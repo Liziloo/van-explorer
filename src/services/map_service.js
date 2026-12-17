@@ -9,6 +9,11 @@ export function setCurrentVanCoords(coords) {
 
 let currentLegRoute = null;
 let ghostRoute = null;
+// Latest state handed to map rendering, so marker click handlers (which are
+// bound once at creation time) always read the freshest discovery/choice
+// state instead of the stale closure values captured on first render.
+let latestDiscoveredIds = null;
+let latestUserChoices = null;
 const poiMarkers = {};
 let markers = [];
 let vanMarker = null;
@@ -79,6 +84,8 @@ export function refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoice
     if (!map || !data) return;
     const leg = data.trip?.legs?.[legIndex];
     if (!leg) return;
+    latestDiscoveredIds = discoveredIds;
+    latestUserChoices = userChoices;
     const wanted = new Set();
     for (const poiId of (leg.poiIds || [])) {
         const poi = data.pois.find(p => p.id === poiId);
@@ -96,7 +103,7 @@ export function refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoice
         // Discovery itself is gated by distance in showLocationCard.
         const marker = L.marker([poi.location.latitude, poi.location.longitude], isDiscovered ? { icon: discoveredIcon() } : { icon: mysteryIcon(), title: 'Mystery Spot' }).addTo(map);
         marker.on('click', () => {
-            showLocationCard(poi, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice);
+            showLocationCard(poi, latestDiscoveredIds ?? discoveredIds, latestUserChoices ?? userChoices, currentVanCoords, onDiscover, onSelectChoice);
         });
         poiMarkers[poi.id] = marker;
         markers.push(marker);
@@ -111,10 +118,12 @@ export function refreshPoiMarkers(map, data, legIndex, discoveredIds, userChoice
     }
 }
 
-export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null) {
+export function updateMapView(map, data, legIndex, discoveredIds, routePoints, legPoints, userChoices = {}, currentLocation = null, onDiscover = null, onSelectChoice = null, shouldFitBounds = true) {
     clearMarkers(map);
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
+    latestDiscoveredIds = discoveredIds;
+    latestUserChoices = userChoices;
 
     const startStop = data.stops.find(s => s.id === leg.startStopId);
     const endStop = data.stops.find(s => s.id === leg.endStopId);
@@ -151,7 +160,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
         const coords = [stop.location.latitude, stop.location.longitude];
         const marker = L.marker(coords, { icon: stopIcon(stop), title: stop.name || 'Stop' }).addTo(map);
         marker.on('click', () => {
-            showLocationCard(stop, discoveredIds, userChoices, currentVanCoords, onDiscover, onSelectChoice);
+            showLocationCard(stop, latestDiscoveredIds ?? discoveredIds, latestUserChoices ?? userChoices, currentVanCoords, onDiscover, onSelectChoice);
         });
         markers.push(marker);
     });
@@ -188,7 +197,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
     }
 
     // Zoom to leg bounds — this is the ONLY zoom control
-    if (startStop && endStop) {
+    if (shouldFitBounds && startStop && endStop) {
         const bounds = L.latLngBounds(
             [startStop.location.latitude, startStop.location.longitude],
             [endStop.location.latitude, endStop.location.longitude]

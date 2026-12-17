@@ -110,9 +110,12 @@ export function createStop(db, legId, ownerId, data) {
   if (!leg) throw ApiError.notFound();
   assertTripOwner(db, leg.trip_id, ownerId);
   const v = validateStopInput(data);
+  const nextOrder = v.sort_order === undefined
+    ? db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM stops WHERE leg_id = ?').get(legId).n
+    : v.sort_order;
   const info = db.prepare(
     'INSERT INTO stops (leg_id, name, lat, lng, city, county, state, stop_type, description, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(legId, v.name, v.lat, v.lng, v.city ?? null, v.county ?? null, v.state ?? null, v.stop_type ?? null, v.description, v.sort_order ?? 0);
+  ).run(legId, v.name, v.lat, v.lng, v.city ?? null, v.county ?? null, v.state ?? null, v.stop_type ?? null, v.description, v.sort_order ?? nextOrder);
   return db.prepare('SELECT * FROM stops WHERE id = ?').get(info.lastInsertRowid);
 }
 

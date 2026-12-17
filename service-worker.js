@@ -27,6 +27,7 @@ const APP_SHELL = [
   './src/main.js',
   './src/auth/auth_ui.js',
   './src/model/Constants.js',
+  './src/parent/address_search.js',
   './src/parent/choice_editor.js',
   './src/parent/image_picker.js',
   './src/parent/leg_editor.js',

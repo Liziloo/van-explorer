@@ -25,6 +25,12 @@ let userChoices = {};
 let milestonesRendered = false;
 let isTrackingVan = false;
 let lastAutoOpenedStopId = null;
+// True while the simulated Demo Mode tracker is driving location updates.
+// Demo Mode must never write runtime state or trigger reroutes on the server.
+let isDemoMode = false;
+// Per-leg progress fractions, (re)built by recomputeRouteMetrics() in
+// runChildApp() and kept current by onRouteUpdated.
+let legFractions = [];
 // Set in runChildApp() once the active run loads (see createRunSync below).
 let runSync = null;
 
@@ -35,6 +41,11 @@ function setGpsWaiting(visible) {
 
 function handlePoiDiscovery(poi) {
     discoveredIds.add(poi.id);
+    if (isDemoMode) {
+        // Demo Mode is local-only: never push simulated discoveries to the server.
+        markAsDiscovered(poi.id);
+        return;
+    }
     localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
     markAsDiscovered(poi.id);
     if (runSync) {
@@ -43,6 +54,11 @@ function handlePoiDiscovery(poi) {
 }
 
 function onSelectChoice(groupId, choiceId) {
+    if (isDemoMode) {
+        // Demo Mode is local-only: keep the choice in the UI state only.
+        userChoices[groupId] = choiceId;
+        return;
+    }
     if (runSync) {
         runSync.sendChoiceSelection(groupId, choiceId).catch(err => console.warn('Choice sync failed:', err));
     }
@@ -136,13 +152,64 @@ async function runChildApp(options = {}) {
         const run = await fetchActiveRunData();
         if (!run) {
             renderNoActiveRun(document.getElementById('map') || document.body, { isParent: options.isParent === true, onOpenParent: options.onOpenParent });
-            return;
+            return 'no_run';
         }
 
         const normalized = normalizeRunToTripView(run);
         const data = normalized.data;
         discoveredIds = normalized.discoveredIds;
         userChoices = normalized.userChoices;
+
+        // Rebuild every route-derived metric in one place: per-leg point
+        // slices, ribbon legFractions, and cumulative distances for dead
+        // reckoning. Called at initial setup and again whenever the route is
+        // rerouted or the leg structure changes.
+        const recomputeRouteMetrics = () => {
+            // Slice the whole-run route into per-leg points.
+            let legStartIdx = 0;
+            for (const leg of data.trip.legs) {
+                const endStop = data.stops.find(s => s.id === leg.endStopId);
+                let endIdx = routePoints.length - 1;
+                if (endStop) {
+                    let bestDist = Infinity;
+                    for (let i = legStartIdx; i < routePoints.length; i++) {
+                        const pt = routePoints[i];
+                        const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
+                        const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
+                        const d = haversine(endStop.location.latitude, endStop.location.longitude, ptLat, ptLng);
+                        if (d < bestDist) { bestDist = d; endIdx = i; }
+                    }
+                }
+                leg.points = routePoints.slice(legStartIdx, endIdx + 1);
+                legStartIdx = endIdx;
+            }
+
+            // Rebuild legFractions from the per-leg point counts.
+            legFractions = [];
+            let cumulativePoints = 0;
+            const totalPointsAll = routePoints ? routePoints.length : 0;
+            for (let i = 0; i < data.trip.legs.length; i++) {
+                const legPointsEach = data.trip.legs[i].points;
+                const legPointCount = legPointsEach ? legPointsEach.length : 0;
+                cumulativePoints += legPointCount;
+                legFractions.push(totalPointsAll > 0 ? cumulativePoints / totalPointsAll : 1);
+            }
+
+            // Rebuild cumulative distances along routePoints for dead reckoning.
+            cumulativeDistances = [0];
+            if (routePoints && routePoints.length > 0) {
+                for (let i = 1; i < routePoints.length; i++) {
+                    const prev = routePoints[i - 1];
+                    const curr = routePoints[i];
+                    const prevLat = prev.lat !== undefined ? prev.lat : (Array.isArray(prev) ? prev[0] : prev.latitude);
+                    const prevLng = prev.lng !== undefined ? prev.lng : (Array.isArray(prev) ? prev[1] : prev.longitude);
+                    const currLat = curr.lat !== undefined ? curr.lat : (Array.isArray(curr) ? curr[0] : curr.latitude);
+                    const currLng = curr.lng !== undefined ? curr.lng : (Array.isArray(curr) ? curr[1] : curr.longitude);
+                    const dist = haversine(prevLat, prevLng, currLat, currLng);
+                    cumulativeDistances.push(cumulativeDistances[i - 1] + dist);
+                }
+            }
+        };
 
         // Poll for server-side run updates (parent edits, reroutes) and let
         // run_sync trigger a reroute on sustained deviation. Callbacks are
@@ -153,10 +220,35 @@ async function runChildApp(options = {}) {
                 try {
                     const next = normalizeRunToTripView(updatedRun);
                     if (!next) return;
-                    discoveredIds = next.discoveredIds;
-                    userChoices = next.userChoices;
+                    // Mutate the discovery/choice state in place: map_service
+                    // and marker click handlers hold references to these
+                    // objects, so reassigning them would leave stale state.
+                    for (const id of next.discoveredIds) discoveredIds.add(id);
+                    for (const k of Object.keys(userChoices)) delete userChoices[k];
+                    Object.assign(userChoices, next.userChoices);
+
+                    // Refresh stops/legs; only recompute the route metrics when
+                    // the leg structure (stop counts) actually changed.
+                    const legShape = (d) =>
+                        `${d.stops.length}|${d.trip.legs.map(l => `${l.startStopId}>${l.endStopId}`).join(',')}`;
+                    const prevShape = legShape(data);
+                    const prevLegPoints = data.trip.legs.map(l => l.points);
+                    data.stops = next.data.stops;
+                    data.trip.legs = next.data.trip.legs;
+                    if (legShape(data) !== prevShape) {
+                        recomputeRouteMetrics();
+                    } else {
+                        // Same structure: carry the existing per-leg slices over
+                        // to the freshly normalized leg objects.
+                        data.trip.legs.forEach((leg, i) => {
+                            if (prevLegPoints[i]) leg.points = prevLegPoints[i];
+                        });
+                    }
+
                     discoveredIds.forEach(id => markAsDiscovered(id));
-                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, undefined, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
+                    // shouldFitBounds=false: a background poll must never snap
+                    // the map back to the leg bounds while the child is panning.
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, data.trip.legs[currentLegIndex]?.points, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice, false);
                 } catch (err) {
                     console.warn('Run update handling failed:', err);
                 }
@@ -167,25 +259,11 @@ async function runChildApp(options = {}) {
                     const pts = decodePolyline(route?.route_geom);
                     if (!pts.length || !map) return;
                     routePoints = pts;
-                    // Re-slice the whole-run route into per-leg points.
-                    let legStartIdx = 0;
-                    for (const leg of data.trip.legs) {
-                        const endStop = data.stops.find(s => s.id === leg.endStopId);
-                        let endIdx = routePoints.length - 1;
-                        if (endStop) {
-                            let bestDist = Infinity;
-                            for (let i = legStartIdx; i < routePoints.length; i++) {
-                                const pt = routePoints[i];
-                                const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
-                                const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
-                                const d = haversine(endStop.location.latitude, endStop.location.longitude, ptLat, ptLng);
-                                if (d < bestDist) { bestDist = d; endIdx = i; }
-                            }
-                        }
-                        leg.points = routePoints.slice(legStartIdx, endIdx + 1);
-                        legStartIdx = endIdx;
-                    }
-                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, data.trip.legs[currentLegIndex]?.points, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice);
+                    recomputeRouteMetrics();
+                    renderRibbonMilestones(data, legFractions);
+                    // shouldFitBounds=false: a reroute refresh must not reset
+                    // the child's current pan/zoom position.
+                    updateMapView(map, data, currentLegIndex, discoveredIds, routePoints, data.trip.legs[currentLegIndex]?.points, userChoices, lastCoords, handlePoiDiscovery, onSelectChoice, false);
                 } catch (err) {
                     console.warn('Route update handling failed:', err);
                 }
@@ -202,6 +280,9 @@ async function runChildApp(options = {}) {
         const tripEndStop = data.stops.find(s => s.id === data.trip.destination) || data.stops[data.stops.length - 1];
 
 
+        // The child view can be re-entered (e.g. after a no-run state), so the
+        // map container must be emptied before Leaflet re-initializes on it.
+        document.getElementById('map')?.replaceChildren();
         const m = initMap('map', { latitude: 39.2031, longitude: -84.5120 });
         // legFractions will be computed after the route points are resolved
 
@@ -230,53 +311,10 @@ async function runChildApp(options = {}) {
             }));
         }
 
-        // Slice the whole-run route back into per-leg points (leg.points is
-        // still consumed by updateMapView / leg-change handling below).
-        {
-            let legStartIdx = 0;
-            for (const leg of data.trip.legs) {
-                const endStop = data.stops.find(s => s.id === leg.endStopId);
-                let endIdx = routePoints.length - 1;
-                if (endStop) {
-                    let bestDist = Infinity;
-                    for (let i = legStartIdx; i < routePoints.length; i++) {
-                        const pt = routePoints[i];
-                        const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
-                        const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
-                        const d = haversine(endStop.location.latitude, endStop.location.longitude, ptLat, ptLng);
-                        if (d < bestDist) { bestDist = d; endIdx = i; }
-                    }
-                }
-                leg.points = routePoints.slice(legStartIdx, endIdx + 1);
-                legStartIdx = endIdx;
-            }
-        }
-
-        // Compute legFractions based on cumulative point count
-        const legFractions = [];
-        let cumulativePoints = 0;
-        const totalPointsAll = routePoints ? routePoints.length : 0;
-        for (let i = 0; i < data.trip.legs.length; i++) {
-            const legPointsEach = data.trip.legs[i].points;
-            const legPointCount = legPointsEach ? legPointsEach.length : 0;
-            cumulativePoints += legPointCount;
-            legFractions.push(totalPointsAll > 0 ? cumulativePoints / totalPointsAll : 1);
-        }
-
-        // Compute cumulative distances along routePoints for dead reckoning
-        cumulativeDistances = [0];
-        if (routePoints && routePoints.length > 0) {
-            for (let i = 1; i < routePoints.length; i++) {
-                const prev = routePoints[i - 1];
-                const curr = routePoints[i];
-                const prevLat = prev.lat !== undefined ? prev.lat : (Array.isArray(prev) ? prev[0] : prev.latitude);
-                const prevLng = prev.lng !== undefined ? prev.lng : (Array.isArray(prev) ? prev[1] : prev.longitude);
-                const currLat = curr.lat !== undefined ? curr.lat : (Array.isArray(curr) ? curr[0] : curr.latitude);
-                const currLng = curr.lng !== undefined ? curr.lng : (Array.isArray(curr) ? curr[1] : curr.longitude);
-                const dist = haversine(prevLat, prevLng, currLat, currLng);
-                cumulativeDistances.push(cumulativeDistances[i - 1] + dist);
-            }
-        }
+        // Slice the whole-run route back into per-leg points, rebuild
+        // legFractions and cumulativeDistances (all consumed by updateMapView,
+        // the ribbon milestones and dead reckoning below).
+        recomputeRouteMetrics();
 
         if (!milestonesRendered) {
             renderRibbonMilestones(data, legFractions);
@@ -472,8 +510,9 @@ async function runChildApp(options = {}) {
                 }
 
                 // Sync runtime state + sustained-deviation reroute (server-side).
-                // Never write GPS state or trigger reroutes from dead-reckoned estimates.
-                if (runSync && !isEstimate) {
+                // Never write GPS state or trigger reroutes from dead-reckoned
+                // estimates or from simulated Demo Mode positions.
+                if (runSync && !isEstimate && !isDemoMode) {
                     const gpsAtMs = loc.timestamp || Date.now();
                     runSync.syncRuntimeState({
                         last_lat: loc.latitude,
@@ -543,6 +582,7 @@ const overlay = document.getElementById('gps-error-overlay');
 
 function initMockTracking() {
     USE_REAL_GPS = false;
+    isDemoMode = true;
     if (stopTracking) {
         stopTracking();
     }
@@ -572,9 +612,11 @@ if (USE_REAL_GPS) {
             if (error.code === 1 && overlay) {
                 overlay.style.display = 'flex';
             }
-            // Transient errors: start dead reckoning if possible, else show waiting state
+            // Transient errors: start dead reckoning if possible, else show waiting state.
+            // If dead reckoning is already ticking, repeated timeouts must not
+            // flash "Waiting for GPS" while the estimate keeps the van moving.
             if (error.code === 2 || error.code === 3) {
-                if (!startDeadReckoning()) {
+                if (deadReckoningTimerId === null && !startDeadReckoning()) {
                     setGpsWaiting(true);
                 }
             }
@@ -660,11 +702,21 @@ let childAppPromise = null;
 export function startChildApp(options = {}) {
     if (childAppStarted) return childAppPromise;
     childAppStarted = true;
-    childAppPromise = runChildApp(options).catch((e) => {
-        // Reset the guard so a later retry works after the error clears.
-        childAppStarted = false;
-        childAppPromise = null;
-        throw e;
-    });
+    childAppPromise = runChildApp(options)
+        .then((res) => {
+            // No active run: release the one-shot guard so returning to Child
+            // View after a run is started re-fetches /api/runs/active.
+            if (res === 'no_run') {
+                childAppStarted = false;
+                childAppPromise = null;
+            }
+            return res;
+        })
+        .catch((e) => {
+            // Reset the guard so a later retry works after the error clears.
+            childAppStarted = false;
+            childAppPromise = null;
+            throw e;
+        });
     return childAppPromise;
 }

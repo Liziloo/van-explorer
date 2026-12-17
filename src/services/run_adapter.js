@@ -77,10 +77,43 @@ export async function fetchActiveRunData() {
         setOfflineBannerVisible(false);
         return run;
     } catch (err) {
-        if (err && err.status === 404) return null;
+        if (err && err.status === 404) {
+            try { await getOfflineStore().clearActiveRun(); } catch {}
+            return null;
+        }
         if (err && (err.status === 0 || err.status >= 500)) {
             const cachedRun = await getOfflineStore().loadActiveRun();
             setOfflineBannerVisible(true);
+            if (cachedRun) {
+                const pending = await getOfflineStore().listMutations().catch(() => []);
+                for (const m of pending) {
+                    const url = m?.url || '';
+                    const body = m?.body || {};
+                    if (/\/discoveries$/.test(url) && body?.poi_id != null) {
+                        const poi = (cachedRun.pois || []).find((p) => p && p.id === body.poi_id);
+                        if (poi) poi.status = 'discovered';
+                        if (!Array.isArray(cachedRun.discoveries)) cachedRun.discoveries = [];
+                        cachedRun.discoveries.push({ poi_id: body.poi_id });
+                    }
+                    const match = /\/choice-groups\/(\d+)\/select$/.exec(url);
+                    if (match) {
+                        const groupId = Number(match[1]);
+                        if (!Array.isArray(cachedRun.choice_states)) cachedRun.choice_states = [];
+                        let state = cachedRun.choice_states.find((s) => s && s.group_id === groupId);
+                        if (state) {
+                            state.selected_choice_id = body.choice_id;
+                            state.status = 'selected';
+                        } else {
+                            state = {
+                                group_id: groupId,
+                                selected_choice_id: body.choice_id,
+                                status: 'selected',
+                            };
+                            cachedRun.choice_states.push(state);
+                        }
+                    }
+                }
+            }
             return cachedRun;
         }
         throw err;
@@ -97,7 +130,7 @@ export function normalizeRunToTripView(run) {
     const runLegs = Array.isArray(run.legs) ? run.legs : [];
     const runPois = Array.isArray(run.pois) ? run.pois : [];
 
-    const stops = runLegs.flatMap((leg) => (leg.run_stops || []).map((s) => ({
+    const stops = runLegs.flatMap((leg) => (leg.run_stops || []).filter((s) => s.status !== 'skipped').map((s) => ({
         ...s,
         kind: 'stop',
         type: s.stop_type || 'destination',
@@ -121,7 +154,7 @@ export function normalizeRunToTripView(run) {
     }));
 
     const legs = runLegs.map((leg) => {
-        const legStops = leg.run_stops || [];
+        const legStops = (leg.run_stops || []).filter((s) => s.status !== 'skipped');
         return {
             id: leg.id, name: leg.name ?? null,
             startStopId: legStops[0]?.id ?? null,

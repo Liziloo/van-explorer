@@ -87,22 +87,32 @@ async function request(store, method, path, body, { json = true, multipart = fal
     if (body != null) {
         options.body = multipart ? body : JSON.stringify(body);
     }
-    if (signal) {
-        options.signal = signal;
+    const timeoutController = (!signal && typeof AbortController !== 'undefined') ? new AbortController() : null;
+    let timedOut = false;
+    const timeoutId = timeoutController ? setTimeout(() => { timedOut = true; timeoutController.abort(); }, multipart ? 60000 : 15000) : null;
+    timeoutId?.unref?.();
+    const requestSignal = signal || (timeoutController ? timeoutController.signal : undefined);
+    if (requestSignal) {
+        options.signal = requestSignal;
     }
 
     let res;
     try {
         res = await fetch(path, options);
     } catch (err) {
-        if (err && err.name === 'AbortError') {
+        if (err && err.name === 'AbortError' && !timedOut) {
             throw err;
+        }
+        if (timedOut) {
+            throw new ApiClientError(0, { error: 'network_error' });
         }
         // Network-level failure (offline, server down). Keep the original for
         // debugging but surface a stable message.
         const netError = new ApiClientError(0, { error: 'network_error' });
         netError.cause = err;
         throw netError;
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId);
     }
 
     const data = await parseResponse(res);
