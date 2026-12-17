@@ -1,10 +1,32 @@
 # Van Explorer
 
+[![Tests](https://github.com/Liziloo/van-explorer/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Liziloo/van-explorer/actions/workflows/test.yml)
+
 Van Explorer is a child-facing trip exploration interface designed for family road trips. Built using HTML, CSS, vanilla JavaScript, and Leaflet, it transforms long car rides into interactive journeys. By rendering the full route, tracking real-time vehicle progress, and offering interactive points of interest (POIs), Van Explorer gives children geographic context, age-appropriate insights, and familiar time comparisons to answer "Are we there yet?" before it gets asked.
 
 Adults plan the trip using their preferred planning tools and load the route data into Van Explorer. The application then presents a safe, curiosity-driven dashboard for young passengers.
 
 V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite database (`better-sqlite3`). Trips, stops, POIs, choices, images, and active trip-run state are now stored in the database and served through a single-origin API instead of static JSON files. Parents create and edit trips through the parent interface (`src/parent/`); children use the read/explore interface and can submit choices and discoveries, which are persisted server-side. Parent-only definition mutations are enforced server-side — hiding UI controls is not the enforcement mechanism. This is a single-family, trusted-homelab deployment: any authenticated member of the family may read trips, the active run, and its images; hidden POI names/details are hidden only in the UI until discovered. See `docs/architecture.md`, `docs/spec-api.md`, and `docs/spec-db.md` for the full design.
+
+## Quick Start (Docker)
+
+```bash
+git clone https://github.com/Liziloo/van-explorer.git
+cd van-explorer
+cp .env.example .env    # optional: set GOOGLE_ROUTES_API_KEY, GEOCODE_USER_AGENT, PUID/PGID
+docker compose up -d
+docker compose exec van-explorer npm run create-user -- --username parent --password 'choose-a-password' --role parent
+```
+
+Open `http://localhost:3000`, sign in as that parent, and create a trip in the parent workspace — or load the included example:
+
+```bash
+docker compose exec van-explorer npm run import:v1 -- --file data/sample-trip.json --username parent
+```
+
+The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-explorer`). For a homelab server, HTTPS, reverse proxies, and proxy authentication, see [Docker / Homelab Deployment](#docker--homelab-deployment).
+
+> **HTTPS matters for real trips:** browsers only expose GPS — and the offline service worker / PWA install — on `https://` origins or `http://localhost`. On a phone hitting a plain-HTTP LAN address, GPS is unavailable; put the app behind HTTPS (reverse proxy with a real certificate, or e.g. Tailscale Serve) or use the manual Demo Mode for a simulated drive. Demo Mode is entered manually only and never writes discoveries to the server.
 
 ## Key Features
 
@@ -43,7 +65,7 @@ V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite d
 1. Clone the repository and install dependencies:
 
    ```bash
-   git clone https://github.com/your-username/van-explorer.git
+   git clone https://github.com/Liziloo/van-explorer.git
    cd van-explorer
    npm install
    ```
@@ -64,7 +86,7 @@ V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite d
 
    See [Creating users](#creating-users-npm-run-create-user) for options, child accounts, and exit codes.
 
-4. (Optional) Import an existing V1 trip JSON file:
+4. (Optional) Import an existing V1 trip JSON file — or skip this and create a trip from scratch in the parent workspace (**Create New Trip**):
 
    ```bash
    npm run import:v1 -- --file data/sample-trip.json --username parent
