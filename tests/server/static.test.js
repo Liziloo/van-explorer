@@ -60,6 +60,7 @@ describe('static front end', () => {
     const res = await request(app).get('/service-worker.js');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /javascript/);
+    assert.match(res.headers['cache-control'], /no-cache/);
   });
 
   it('GET /server/config.js returns 404 (server internals are not exposed)', async () => {

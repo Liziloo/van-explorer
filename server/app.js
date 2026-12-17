@@ -150,6 +150,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
       'Content-Security-Policy',
       "default-src 'self'; connect-src 'self' https://unpkg.com https://cdn.jsdelivr.net",
     );
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(projectRoot, 'service-worker.js'));
   });
 
