@@ -129,6 +129,8 @@ async function runChildApp() {
     let lastRouteIndex = null;
     let deadReckoningTimerId = null;
     let cumulativeDistances = [];
+    const DEAD_RECKONING_MAX_MS = 300000;
+    const RECENT_SPEED_MAX_AGE_MS = 120000;
 
     try {
         const run = await fetchActiveRunData();
@@ -304,6 +306,7 @@ async function runChildApp() {
         const totalPoints = routePoints ? routePoints.length : 0;
         const handleLocationUpdate = (loc) => {
                 try {
+                const isEstimate = loc.estimated === true;
                 let index = loc.index;
                 let totalPoints = loc.totalPoints;
                 let progress;
@@ -455,8 +458,13 @@ async function runChildApp() {
                     console.error("Dashboard element NOT FOUND in DOM");
                 }
 
+                if (!isEstimate && typeof setGpsWaiting === 'function') {
+                    setGpsWaiting(false);
+                }
+
                 // Sync runtime state + sustained-deviation reroute (server-side).
-                if (runSync) {
+                // Never write GPS state or trigger reroutes from dead-reckoned estimates.
+                if (runSync && !isEstimate) {
                     const gpsAtMs = loc.timestamp || Date.now();
                     runSync.syncRuntimeState({
                         last_lat: loc.latitude,
@@ -484,10 +492,17 @@ async function runChildApp() {
             };
 
 function startDeadReckoning() {
-    if (deadReckoningTimerId !== null) return;
-    if (estimatedSpeedMps === null || currentRouteIndex === null || cumulativeDistances.length === 0) return;
+    if (deadReckoningTimerId !== null) return false;
+    if (estimatedSpeedMps === null || currentRouteIndex === null || cumulativeDistances.length === 0) return false;
+    if (lastGpsTimestamp === null || Date.now() - lastGpsTimestamp > RECENT_SPEED_MAX_AGE_MS) return false;
     deadReckoningTimerId = setInterval(() => {
         const now = Date.now();
+        if (now - lastGpsTimestamp >= DEAD_RECKONING_MAX_MS) {
+            clearInterval(deadReckoningTimerId);
+            deadReckoningTimerId = null;
+            if (typeof setGpsWaiting === 'function') setGpsWaiting(true);
+            return;
+        }
         const elapsed = (now - lastGpsTimestamp) / 1000;
         if (elapsed < 0) return;
         const distance = estimatedSpeedMps * elapsed;
@@ -512,11 +527,13 @@ function startDeadReckoning() {
             longitude: ptLng,
             accuracy: 0,
             timestamp: now,
-            routeIndex: newIdx
+            routeIndex: newIdx,
+            estimated: true
         };
         currentRouteIndex = newIdx;
         handleLocationUpdate(syntheticLoc);
     }, 2000);
+    return true;
 }
 let stopTracking;
 const overlay = document.getElementById('gps-error-overlay');
