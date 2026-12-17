@@ -22,8 +22,8 @@ function assertChoiceTripOwner(db, choiceId, callerId) {
 
 export function assertImageTargetOwner(db, callerId, { stop_id, poi_id, choice_id }) {
   const provided = [stop_id, poi_id, choice_id].filter((v) => v != null);
-  if (provided.length > 1) throw ApiError.badRequest('target', 'at most one of stop_id, poi_id, choice_id may be set');
-  if (provided.length === 0) return;
+  if (provided.length > 1) throw ApiError.badRequest('target', 'exactly one of stop_id, poi_id, choice_id may be set');
+  if (provided.length === 0) throw ApiError.badRequest('target', 'exactly one of stop_id, poi_id, choice_id must be set');
   if (stop_id != null) return assertStopTripOwner(db, stop_id, callerId);
   if (poi_id != null) {
     const poi = db.prepare('SELECT * FROM pois WHERE id = ?').get(poi_id);

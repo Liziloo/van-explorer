@@ -14,6 +14,10 @@ let db;
 let app;
 let uploadDir;
 
+/** Seeded definition rows owned by imgparent, used as image targets. */
+let stopId;
+let poiId;
+
 /** A tiny 8x8 red PNG, generated once in setup via sharp. */
 let pngBuffer;
 
@@ -46,7 +50,19 @@ describe('image_routes', () => {
   before(async () => {
     db = openDb(':memory:');
     migrate(db);
-    seedUsers();
+    const { parent } = seedUsers();
+
+    // Seed a trip/leg/stop and a POI owned by imgparent for image targets.
+    const tripId = db.prepare(
+      "INSERT INTO trips (owner, name, description, sort_order, created_at, updated_at) VALUES (?, 'Image Trip', '', 0, '', '')"
+    ).run(parent.id).lastInsertRowid;
+    const legId = db.prepare("INSERT INTO legs (trip_id, name, sort_order) VALUES (?, 'Leg A', 0)").run(tripId).lastInsertRowid;
+    stopId = db.prepare(
+      "INSERT INTO stops (leg_id, name, lat, lng, description, sort_order) VALUES (?, 'Stop A', 40.0, -73.0, '', 0)"
+    ).run(legId).lastInsertRowid;
+    poiId = db.prepare(
+      "INSERT INTO pois (trip_id, leg_id, name, lat, lng, description, category, unlock_radius_m, sort_order) VALUES (?, ?, 'Poi A', 41.0, -74.0, '', 'other', 500, 0)"
+    ).run(tripId, legId).lastInsertRowid;
 
     uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'van-explorer-img-'));
     app = createApp({ db, uploadDir });
@@ -73,6 +89,7 @@ describe('image_routes', () => {
         .post('/api/images')
         .set('Authorization', `Bearer ${token}`)
         .field('ext_url', '')
+        .field('stop_id', String(stopId))
         .attach('image', pngBuffer, { filename: 'test.png', contentType: 'image/png' });
 
       assert.equal(res.status, 201);
@@ -93,6 +110,22 @@ describe('image_routes', () => {
     });
   });
 
+  // ------------------------------------------------------ POST /api/images (missing target)
+  describe('POST /api/images (missing target)', () => {
+    it('returns 400 when no target is provided', async () => {
+      const token = await login('imgparent', 'parentpw123');
+
+      const res = await request(app)
+        .post('/api/images')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('image', pngBuffer, { filename: 'no-target.png', contentType: 'image/png' });
+
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error, 'invalid');
+      assert.equal(res.body.field, 'target');
+    });
+  });
+
   // ------------------------------------------------------ POST /api/images (child blocked)
   describe('POST /api/images (child blocked)', () => {
     it('returns 403 for a child user', async () => {
@@ -102,6 +135,7 @@ describe('image_routes', () => {
         .post('/api/images')
         .set('Authorization', `Bearer ${token}`)
         .field('ext_url', '')
+        .field('stop_id', String(stopId))
         .attach('image', pngBuffer, { filename: 'test.png', contentType: 'image/png' });
 
       assert.equal(res.status, 403);
@@ -119,6 +153,7 @@ describe('image_routes', () => {
       const up = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${parentToken}`)
+        .field('stop_id', String(stopId))
         .attach('image', pngBuffer, { filename: 'child-read.png', contentType: 'image/png' });
       imageId = up.body.image_id;
       childToken = await login('imgchild', 'childpw123');
@@ -166,6 +201,7 @@ describe('image_routes', () => {
       const res = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${token}`)
+        .field('stop_id', String(stopId))
         .attach('image', Buffer.from('not an image'), {
           filename: 'malicious.txt',
           contentType: 'text/plain',
@@ -185,8 +221,8 @@ describe('image_routes', () => {
       const res = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${token}`)
-        .field('stop_id', '1')
-        .field('poi_id', '1')
+        .field('stop_id', String(stopId))
+        .field('poi_id', String(poiId))
         .attach('image', pngBuffer, { filename: 'fk-test.png', contentType: 'image/png' });
 
       assert.equal(res.status, 400);
@@ -203,7 +239,8 @@ describe('image_routes', () => {
       const res = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${token}`)
-        .field('ext_url', 'https://example.com/photo.jpg');
+        .field('ext_url', 'https://example.com/photo.jpg')
+        .field('poi_id', String(poiId));
 
       assert.equal(res.status, 201);
       assert.ok(res.body.image_id > 0);
@@ -221,7 +258,8 @@ describe('image_routes', () => {
       const create = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${parentToken}`)
-        .field('ext_url', extUrl);
+        .field('ext_url', extUrl)
+        .field('poi_id', String(poiId));
       const imageId = create.body.image_id;
 
       const childToken = await login('imgchild', 'childpw123');
@@ -231,6 +269,19 @@ describe('image_routes', () => {
 
       assert.equal(res.status, 302);
       assert.equal(res.headers.location, extUrl);
+    });
+
+    it('accepts a JSON ext_url body with a target', async () => {
+      const token = await login('imgparent', 'parentpw123');
+
+      const res = await request(app)
+        .post('/api/images')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ext_url: 'https://example.com/json.jpg', poi_id: poiId });
+
+      assert.equal(res.status, 201);
+      assert.ok(res.body.image_id > 0);
+      assert.equal(res.body.content_type, 'image/external');
     });
   });
 
@@ -242,6 +293,7 @@ describe('image_routes', () => {
       const up = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${token}`)
+        .field('stop_id', String(stopId))
         .attach('image', pngBuffer, { filename: 'delete-test.png', contentType: 'image/png' });
       const imageId = up.body.image_id;
 
@@ -265,6 +317,7 @@ describe('image_routes', () => {
       const up = await request(app)
         .post('/api/images')
         .set('Authorization', `Bearer ${parentToken}`)
+        .field('stop_id', String(stopId))
         .attach('image', pngBuffer, { filename: 'child-del.png', contentType: 'image/png' });
       const imageId = up.body.image_id;
 
