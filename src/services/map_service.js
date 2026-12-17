@@ -242,6 +242,7 @@ export function updateVanMarker(map, coords, targetLng = null) {
         vanMarker = L.marker(latlng, {
             icon: vanIcon(vanFacingEast),
             zIndexOffset: 1000,
+            interactive: false,
             title: 'Our Van'
         }).addTo(map);
     }
