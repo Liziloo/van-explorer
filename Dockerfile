@@ -5,9 +5,10 @@ ENV NODE_ENV=production
 WORKDIR /app
 
 # Install production dependencies only (devDependencies such as supertest
-# and live-server are not needed at runtime). better-sqlite3 and sharp
-# ship prebuilt binaries for Node 24 on slim/glibc, so no build tools
-# are required here.
+# and live-server are not needed at runtime). better-sqlite3 bundles
+# prebuilt binaries in its package and sharp uses @img/sharp-* optional
+# dependencies, so no build tools or install scripts are needed on
+# slim/glibc; the require-check below fails the build if that ever changes.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts \
     && node -e "const D=require('better-sqlite3'); new D(':memory:'); require('sharp')"
@@ -25,10 +26,11 @@ COPY shared ./shared
 COPY docker-entrypoint.sh ./
 
 # Stamp a production CACHE_NAME into service-worker.js and create the data
-# directory. The entrypoint fixes its ownership at startup, then drops root.
+# directory. The entrypoint (setpriv is part of the base image's essential
+# util-linux package) fixes the data directory ownership at startup and
+# drops root.
 RUN npm run build \
-    && mkdir -p data/uploads \
-    && setpriv --version
+    && mkdir -p data/uploads
 
 EXPOSE 3000
 

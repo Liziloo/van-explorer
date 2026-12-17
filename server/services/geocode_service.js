@@ -81,8 +81,17 @@ export function createGeocodeService(
   }
 
   async function fetchUpstream(trimmed) {
-    const wait = MIN_DELAY_MS - (Date.now() - lastCallAt);
-    if (lastCallAt > 0 && wait > 0) await sleep(wait);
+    if (lastCallAt > 0) {
+      // setTimeout can fire a fraction of a millisecond before Date.now()
+      // shows the full delay has elapsed, so re-check after waking and sleep
+      // the remainder. This guarantees the spacing invariant instead of
+      // relying on timer rounding.
+      let wait = MIN_DELAY_MS - (Date.now() - lastCallAt);
+      while (wait > 0) {
+        await sleep(wait);
+        wait = MIN_DELAY_MS - (Date.now() - lastCallAt);
+      }
+    }
     lastCallAt = Date.now();
 
     const url = `${NOMINATIM_SEARCH_URL}?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(trimmed)}`;

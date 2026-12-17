@@ -1,0 +1,22 @@
+# Files sent to the Docker daemon during builds are filtered here.
+# The Dockerfile only COPYs an explicit runtime allowlist, so nothing in
+# this list could enter the image anyway — but without a .dockerignore the
+# whole workspace (node_modules, local data/uploads, .env secrets, .git,
+# docs) is uploaded to the daemon on every build.
+.git
+.github
+.devcontainer
+.clinerules
+.clineignore
+node_modules
+data
+coverage
+tests
+docs
+.env
+.env.*
+.venv
+*.log
+*.md
+repomix-output.xml
+docker-compose.yml

@@ -87,7 +87,7 @@ V2 adds a server (`server/`, Node.js + Express) backed by a single-file SQLite d
 
 ### Configuration (`.env`)
 
-Copy `.env.example` to `.env` and adjust locally. Defaults are in `server/config.js`.
+Copy `.env.example` to `.env` and adjust locally. Defaults are in `server/config.js`; the Docker-only variables at the end of the table are read by `docker-entrypoint.sh` and `server/scripts/create_user.js`, not the server.
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -101,6 +101,10 @@ Copy `.env.example` to `.env` and adjust locally. Defaults are in `server/config
 | `PHOTON_URL` | Photon type-ahead suggestions base URL — point at a self-hosted Photon instance for heavier use | `https://photon.komoot.io/api` |
 | `TILE_URL` | OSM-compatible map tile URL template | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
 | `GEOCODE_USER_AGENT` | Upstream geocoder `User-Agent` header (Nominatim policy requires a contact URL/email here) | `VanExplorer/2.0 (self-hosted road-trip app)` |
+| `PUID` / `PGID` | Docker only: numeric user/group that owns `/app/data` after the entrypoint drops root; must not be `0` | `1000` / `1000` |
+| `INIT_PARENT_USERNAME` | Docker/CI only: username of the parent created at first container start (or passed to `import:v1`); no account is created when unset | _unset_ |
+| `INIT_PARENT_PASSWORD` | Docker/CI only: password for that bootstrap parent — remove it from `.env` after the first start | _unset_ |
+| `INIT_PARENT_DISPLAY_NAME` | Display name for the bootstrap parent | bootstrap username |
 
 ### Address Search, Geocoding, and Map Tiles
 
@@ -139,22 +143,28 @@ npm run import:v1 -- --file path/to/trip.json --username parent --time-metrics '
 
 ### Docker / Homelab Deployment
 
-The primary deployment is a homelab/container host, with the database and uploads persisted on the host under `./data`. The image (`Dockerfile`, `node:24-slim`) installs production dependencies only, copies an explicit runtime allowlist (`index.html`, `service-worker.js`, `server/`, `src/`, `styles/`, `shared/` — so `.env`, `.git`, and local data never enter the image), stamps a production service-worker cache name (`npm run build`), and runs as the unprivileged `node` user.
+The primary deployment is a homelab/container host, with the database and uploads persisted on the host under `./data`. The image (`Dockerfile`, `node:24-slim`) installs production dependencies only, copies an explicit runtime allowlist (`index.html`, `service-worker.js`, `server/`, `src/`, `styles/`, `shared/` — so `.env`, `.git`, and local data never enter the image; `.dockerignore` also keeps them out of the build context) and stamps a production service-worker cache name (`npm run build`). The container starts as root only so `docker-entrypoint.sh` can `chown` `/app/data` to `PUID:PGID` (default `1000:1000`, the image's `node` user) and then drops privileges with `setpriv` before running the server as that non-root user.
 
 ```bash
 cp .env.example .env
-# Edit .env: set NODE_ENV=production, GOOGLE_ROUTES_API_KEY if you want Google
-# route geometry, and optionally PHOTON_URL / GEOCODE_USER_AGENT / TILE_URL.
+# Edit .env: GOOGLE_ROUTES_API_KEY if you want Google route geometry, and
+# optionally PHOTON_URL / GEOCODE_USER_AGENT / TILE_URL / PUID / PGID.
+# Optional: set INIT_PARENT_USERNAME and INIT_PARENT_PASSWORD for first start.
 mkdir -p data/uploads
-docker compose up -d --build
-docker compose logs -f app
-docker compose exec app npm run create-user -- --username parent --password 's3cret' --role parent
-docker compose exec app npm run import:v1 -- --file data/sample-trip.json --username parent
+docker compose up -d
+# To build from source instead of pulling the published image, replace the
+# `image:` line in docker-compose.yml with `build: .` and run:
+#   docker compose up -d --build
+docker compose logs -f van-explorer
+# Skip this step if you set INIT_PARENT_USERNAME/INIT_PARENT_PASSWORD in .env:
+docker compose exec van-explorer npm run create-user -- --username parent --password 's3cret' --role parent
+docker compose exec van-explorer npm run import:v1 -- --file data/sample-trip.json --username parent
 curl http://localhost:3000/api/health
 ```
 
-- `docker-compose.yml` loads `.env` (`env_file`), forces `NODE_ENV=production`, maps `3000:3000`, bind-mounts `./data` to `/app/data` (matching the `DB_PATH`/`UPLOAD_DIR` defaults) so the SQLite file and uploaded images survive container rebuilds, sets `restart: unless-stopped`, and health-checks `GET /api/health` (public; returns 200 only when the database answers).
-- The host `./data` directory is bind-mounted over the image's data directory, so ensure it is writable by the container's `node` user before first start; fix ownership/permissions on the host if the app logs permission errors.
+- `docker-compose.yml` loads `.env` (`env_file`), forces `NODE_ENV=production` and pins `PORT=3000` (matching the published port and healthcheck), maps `3000:3000`, bind-mounts `./data` to `/app/data` (matching the `DB_PATH`/`UPLOAD_DIR` defaults) so the SQLite file and uploaded images survive container rebuilds, sets `restart: unless-stopped`, and health-checks `GET /api/health` (public; returns 200 only when the database answers).
+- The host `./data` directory is bind-mounted over the image's data directory. On startup the entrypoint runs `chown -R` on `/app/data` to `PUID:PGID` (default `1000:1000`; set `PUID`/`PGID` in `.env`, e.g. to your host user's `id -u`/`id -g`, if different). If the container is started with an explicit non-root `user:`, the chown step is skipped and the host directory must already be writable by that UID/GID.
+- First-run parent account: either set `INIT_PARENT_USERNAME` and `INIT_PARENT_PASSWORD` in `.env` — the entrypoint creates that parent on startup and ignores it if the user already exists — or leave them unset and run the `create-user` command above. Remove the `INIT_PARENT_*` lines from `.env` once the account exists.
 - Put the container behind your homelab reverse proxy / TLS terminator (and, for proxy auth, an Authelia/Authentik forward-auth layer — next section). Van Explorer itself does not require WireGuard or any van-specific hardware; reachability is entirely up to your network.
 - Back up the database on the **host** (the slim image has no `sqlite3` CLI):
 
@@ -244,7 +254,7 @@ van-explorer/
 ├── data/                    # Local persistent data (git-ignored DB/uploads): app.db, uploads/, sample-trip.json
 ├── docs/                    # architecture.md, spec-api.md, spec-db.md, build-plan.md
 ├── tests/                   # node --test suites: server/, client/, shared/, plus legacy root tests
-├── Dockerfile / docker-compose.yml
+├── Dockerfile / docker-compose.yml / docker-entrypoint.sh / .dockerignore
 ├── .env.example             # Copy to .env; never commit a real .env
 ├── .gitignore
 ├── LICENSE
