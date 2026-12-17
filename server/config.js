@@ -1,5 +1,4 @@
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
@@ -47,12 +46,6 @@ const config = {
   // no matter where it is launched from.
   dbPath: path.resolve(rootDir, envString('DB_PATH', './data/app.db')),
   uploadDir: path.resolve(rootDir, envString('UPLOAD_DIR', './data/uploads')),
-
-  // If SESSION_SECRET is unset, generate a random one for this process.
-  // (Sessions signed before a restart will be invalid — expected behaviour.)
-  sessionSecret:
-    envString('SESSION_SECRET', '') ||
-    crypto.randomBytes(32).toString('hex'),
 
   authMode,
   trustedProxyIps: parseTrustedProxyIps(envString('TRUSTED_PROXY_IPS', '127.0.0.1')),

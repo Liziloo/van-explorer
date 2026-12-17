@@ -97,7 +97,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-  app.use(cookieParser(config.sessionSecret));
+  app.use(cookieParser());
 
   // ---------------------------------------------------------------- routes
 
