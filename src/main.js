@@ -28,6 +28,11 @@ let lastAutoOpenedStopId = null;
 // Set in runChildApp() once the active run loads (see createRunSync below).
 let runSync = null;
 
+function setGpsWaiting(visible) {
+    const el = document.getElementById('gps-status');
+    if (el) el.hidden = !visible;
+}
+
 function handlePoiDiscovery(poi) {
     discoveredIds.add(poi.id);
     localStorage.setItem('van_explorer_discoveries', JSON.stringify([...discoveredIds]));
@@ -569,13 +574,10 @@ if (USE_REAL_GPS) {
             if (error.code === 1 && overlay) {
                 overlay.style.display = 'flex';
             }
-            // Transient errors: start dead reckoning if possible, else fall back to mock tracking
+            // Transient errors: start dead reckoning if possible, else show waiting state
             if (error.code === 2 || error.code === 3) {
-                if (estimatedSpeedMps !== null && cumulativeDistances.length > 0) {
-                    startDeadReckoning();
-                } else {
-                    // No previous speed estimate – switch to simulated tracking
-                    initMockTracking();
+                if (!startDeadReckoning()) {
+                    setGpsWaiting(true);
                 }
             }
         }
@@ -618,6 +620,23 @@ if (USE_REAL_GPS) {
         if (demoBtn) {
             demoBtn.addEventListener('click', () => {
                 document.getElementById('gps-error-overlay').style.display = 'none';
+                if (deadReckoningTimerId !== null) {
+                    clearInterval(deadReckoningTimerId);
+                    deadReckoningTimerId = null;
+                }
+                setGpsWaiting(false);
+                initMockTracking();
+            });
+        }
+
+        const demoStatusBtn = document.getElementById('gps-demo-status');
+        if (demoStatusBtn) {
+            demoStatusBtn.addEventListener('click', () => {
+                setGpsWaiting(false);
+                if (deadReckoningTimerId !== null) {
+                    clearInterval(deadReckoningTimerId);
+                    deadReckoningTimerId = null;
+                }
                 initMockTracking();
             });
         }

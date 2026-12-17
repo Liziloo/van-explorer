@@ -397,3 +397,6 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     align-items: center;
     pointer-events: auto;
 }
+
+.gps-status { padding: 8px 12px; text-align: center; font-weight: 700; background: #fff3cd; color: #664d03; }
+.gps-status[hidden] { display: none; }
