@@ -18,8 +18,10 @@ import { openCoordinatePicker } from '../parent/map_picker.js';
 
 const TYPES = ['destination', 'overnight', 'break', 'planned_stop', 'optional_stop'];
 
-function stopRow(stop, leg) {
+function stopRow(stop, leg, tripImages) {
     const n = leg.stops.length;
+    const choiceCount = (stop.choice_groups || []).length;
+    const imageCount = (tripImages || []).filter((img) => img.stop_id === stop.id).length;
     return `<li data-leg="${leg.id}" data-stop="${stop.id}">
         <strong>${escapeHtml(stop.name)}</strong>
         ${stop.stop_type ? `<em>(${escapeHtml(stop.stop_type)})</em>` : ''}
@@ -29,22 +31,26 @@ function stopRow(stop, leg) {
             <button type="button" data-edit="${stop.id}">Edit</button>
             <button type="button" data-del="${stop.id}">Delete</button>
         </span>
-        <div class="pe-stop-choices-slot" data-stop-id="${stop.id}"></div>
-        <div class="pe-stop-images-slot" data-stop-id="${stop.id}"></div></li>`;
+        <details class="pe-subcollapse"><summary>Choice groups (${choiceCount})</summary><div class="pe-stop-choices-slot" data-stop-id="${stop.id}"></div></details>
+        <details class="pe-subcollapse"><summary>Images (${imageCount})</summary><div class="pe-stop-images-slot" data-stop-id="${stop.id}"></div></details></li>`;
 }
 
-function legBlock(leg) {
+function legBlock(leg, tripImages) {
     const stops = (leg.stops || []).slice().sort((a, b) => a.sort_order - b.sort_order);
-    return `<div class="pe-leg"><h3>${escapeHtml(leg.name)}</h3>
-        <ol>${stops.map((s) => stopRow(s, leg)).join('') || '<li class="pe-leg__empty">No stops yet.</li>'}</ol></div>`;
+    return `<div class="pe-leg-panel" data-leg-panel="${leg.id}">
+        <div class="pe-leg-card__toolbar">
+            <button class="pe-btn pe-btn--primary pe-btn--sm" type="button" data-add-leg="${leg.id}">+ Add Stop to ${escapeHtml(leg.name)}</button>
+        </div>
+        <ol>${stops.map((s) => stopRow(s, leg, tripImages)).join('') || '<li class="pe-leg__empty">No stops yet.</li>'}</ol>
+    </div>`;
 }
 
-function stopForm(legs, editing) {
-    const legOpts = legs.map((l) => `<option value="${l.id}" ${(editing ? editing.leg_id : legs[0]?.id) === l.id ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('');
+function stopForm(legs, editing, defaultLegId = null) {
+    const legOpts = legs.map((l) => `<option value="${l.id}" ${(editing ? editing.leg_id : (defaultLegId ?? legs[0]?.id)) === l.id ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('');
     const typeOpts = [`<option value="">—</option>`, ...TYPES.map((t) => `<option value="${t}" ${editing?.stop_type === t ? 'selected' : ''}>${t}</option>`)].join('');
     const v = (name) => (editing ? escapeHtml(editing[name] ?? '') : '');
     return `<form class="pe-form__inner" novalidate ${editing ? `data-edit-id="${editing.id}"` : ''}>
-        <h4 class="pe-form__title">${editing ? 'Edit Stop' : 'Add Stop'}${editing ? ` — ${escapeHtml(editing.name || '')}` : ''}</h4>
+        <div class="pe-editor-modal__header"><h4 class="pe-form__title">${editing ? 'Edit Stop' : 'Add Stop'}${editing ? ` — ${escapeHtml(editing.name || '')}` : ''}</h4><button type="button" class="pe-editor-modal__close" data-cancel aria-label="Close">×</button></div>
         <label>Leg <select name="leg_id" ${editing ? 'disabled' : ''}>${legOpts}</select></label>
         <label>Name <input name="name" value="${v('name')}" required></label>
         <label>Type <select name="stop_type">${typeOpts}</select></label>
@@ -91,28 +97,52 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
     const error = (f, msg) => { const el = f.querySelector('.pe-form__error'); el.textContent = msg; el.hidden = !msg; };
 
     container.classList.add('pe-stop-editor');
-    container.innerHTML = `<p class="pe-status" role="status" hidden></p>${trip.legs.map(legBlock).join('')}
-        <button class="pe-btn" type="button" data-toggle>+ Add Stop</button>
-        <div class="pe-add" hidden>${stopForm(trip.legs, null)}</div>`;
+    let activeLegId = Number(container.dataset.activeLegId);
+    if (!trip.legs.some((l) => l.id === activeLegId)) activeLegId = trip.legs[0].id;
+    container.dataset.activeLegId = String(activeLegId);
 
-    const addPanel = container.querySelector('.pe-add');
-    const toggleBtn = container.querySelector('[data-toggle]');
-    const updateToggle = () => { toggleBtn.textContent = addPanel.hidden ? '+ Add Stop' : 'Close'; };
-    let form = addPanel.querySelector('form');
-    updateToggle();
-    const openForm = (editing) => {
-        form.outerHTML = stopForm(trip.legs, editing);
-        form = addPanel.querySelector('form');
-        addPanel.hidden = false;
-        addPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        updateToggle();
+    container.innerHTML = `<p class="pe-status" role="status" hidden></p>
+        <div class="pe-subtabs" role="tablist" aria-label="Legs">
+            ${trip.legs.map((l) => `<button type="button" class="pe-subtab" role="tab" data-subtab-leg="${l.id}" aria-selected="${l.id === activeLegId}">${escapeHtml(l.name)} <span class="pe-subtab__count">(${(l.stops || []).length})</span></button>`).join('')}
+        </div>
+        ${trip.legs.map((leg) => legBlock(leg, trip.images)).join('')}
+        <div class="pe-editor-modal" tabindex="-1" hidden><div class="pe-editor-modal__dialog" role="dialog" aria-modal="true">${stopForm(trip.legs, null)}</div></div>`;
+
+    function setActiveLeg(legId) {
+        activeLegId = legId;
+        container.dataset.activeLegId = String(legId);
+        for (const btn of container.querySelectorAll('[data-subtab-leg]')) {
+            const isActive = Number(btn.dataset.subtabLeg) === legId;
+            btn.classList.toggle('pe-subtab--active', isActive);
+            btn.setAttribute('aria-selected', String(isActive));
+        }
+        for (const panel of container.querySelectorAll('[data-leg-panel]')) {
+            panel.hidden = Number(panel.dataset.legPanel) !== legId;
+        }
+    }
+    setActiveLeg(activeLegId);
+
+    const modal = container.querySelector('.pe-editor-modal');
+    let form = modal.querySelector('form');
+    const openForm = (editing, defaultLegId = null) => {
+        form.outerHTML = stopForm(trip.legs, editing, defaultLegId);
+        form = modal.querySelector('form');
+        modal.hidden = false;
         form.querySelector('[name=name]').focus();
     };
+    const closeModal = () => { modal.hidden = true; };
+    modal.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modal.hidden) { event.preventDefault(); closeModal(); }
+    });
 
-    container.addEventListener('click', async (event) => {
+    container.onclick = async (event) => {
         const status = (msg) => { const s = container.querySelector('.pe-status'); s.textContent = msg; s.hidden = !msg; };
-        if (event.target.closest('[data-toggle]')) { if (addPanel.hidden) { openForm(null); } else { addPanel.hidden = true; updateToggle(); } return; }
-        if (event.target.closest('[data-cancel]')) { addPanel.hidden = true; updateToggle(); return; }
+        if (event.target === modal) { closeModal(); return; }
+        const legTab = event.target.closest('[data-subtab-leg]');
+        if (legTab) { setActiveLeg(Number(legTab.dataset.subtabLeg)); return; }
+        const addLegBtn = event.target.closest('[data-add-leg]');
+        if (addLegBtn) { openForm(null, Number(addLegBtn.dataset.addLeg)); return; }
+        if (event.target.closest('[data-cancel]')) { closeModal(); return; }
         if (event.target.closest('[data-pick]')) {
             openCoordinatePicker({
                 lat: form.elements.lat.value !== '' ? Number(form.elements.lat.value) : null,
@@ -150,9 +180,9 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
             if (!window.confirm(`Delete stop "${stopById(id)?.name || ''}"?`)) return;
             try { await apiDelete(`/api/stops/${id}`); refresh(); } catch (err) { status(errorText(err)); }
         }
-    });
+    };
 
-    container.addEventListener('submit', async (event) => {
+    container.onsubmit = async (event) => {
         if (event.target !== form) return;
         event.preventDefault();
         const read = readForm(form);
@@ -163,15 +193,14 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
         try {
             if (form.dataset.editId) await apiPatch(`/api/stops/${form.dataset.editId}`, read.payload);
             else await apiPost(`/api/legs/${read.legId}/stops`, read.payload);
-            addPanel.hidden = true;
-            updateToggle();
+            modal.hidden = true;
             refresh();
         } catch (err) {
             error(form, errorText(err));
         } finally {
             submit.disabled = false;
         }
-    });
+    };
 }
 
 export default renderStopEditor;
