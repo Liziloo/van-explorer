@@ -213,6 +213,30 @@ describe('image_routes', () => {
     });
   });
 
+  // ------------------------------------------------------ invalid image bytes
+  describe('POST /api/images (invalid image bytes)', () => {
+    it('returns 400 when an allowed MIME type contains invalid bytes', async () => {
+      const token = await login('imgparent', 'parentpw123');
+      const before = db.prepare('SELECT COUNT(*) AS count FROM images').get().count;
+
+      const res = await request(app)
+        .post('/api/images')
+        .set('Authorization', `Bearer ${token}`)
+        .field('stop_id', String(stopId))
+        .attach('image', Buffer.from('definitely not an image'), {
+          filename: 'bad.png',
+          contentType: 'image/png',
+        });
+
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error, 'invalid');
+      assert.equal(res.body.field, 'image');
+
+      const after = db.prepare('SELECT COUNT(*) AS count FROM images').get().count;
+      assert.equal(after, before, 'no images row created for the rejected upload');
+    });
+  });
+
   // ------------------------------------------------------ multiple FK targets
   describe('POST /api/images (multiple FK targets)', () => {
     it('returns 400 when both stop_id and poi_id are provided', async () => {

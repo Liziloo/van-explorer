@@ -70,16 +70,32 @@ export function createImageService(db, { uploadDir = config.uploadDir } = {}) {
     const webName = `${uuid}.web.webp`;
     const thumbName = `${uuid}.thumb.webp`;
 
-    const [webMetadata] = await Promise.all([
-      sharp(fileBuffer)
-        .resize({ width: WEB_MAX_WIDTH, withoutEnlargement: true })
-        .webp()
-        .toFile(path.join(uploadDir, webName)),
-      sharp(fileBuffer)
-        .resize({ width: THUMB_MAX_WIDTH, withoutEnlargement: true })
-        .webp()
-        .toFile(path.join(uploadDir, thumbName)),
-    ]);
+    let webMetadata;
+    try {
+      [webMetadata] = await Promise.all([
+        sharp(fileBuffer)
+          .resize({ width: WEB_MAX_WIDTH, withoutEnlargement: true })
+          .webp()
+          .toFile(path.join(uploadDir, webName)),
+        sharp(fileBuffer)
+          .resize({ width: THUMB_MAX_WIDTH, withoutEnlargement: true })
+          .webp()
+          .toFile(path.join(uploadDir, thumbName)),
+      ]);
+    } catch {
+      // Invalid bytes (or any sharp failure): best-effort remove partial files.
+      try {
+        await fs.rm(path.join(uploadDir, webName), { force: true });
+      } catch {
+        // ignore cleanup failure
+      }
+      try {
+        await fs.rm(path.join(uploadDir, thumbName), { force: true });
+      } catch {
+        // ignore cleanup failure
+      }
+      throw ApiError.badRequest('image', 'image could not be decoded');
+    }
 
     return insertImage(db, {
       owner: ownerId,
