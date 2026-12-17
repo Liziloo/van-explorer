@@ -217,14 +217,14 @@ export function renderTimeRefEditor(container, tripId) {
         event.preventDefault();
         submitForm(event.target.closest('form'));
     });
-    container.addEventListener('click', (event) => {
+    container.onclick = (event) => {
         if (event.target.closest('[data-cancel]')) {
             if (addPanel.querySelector('form')) {
                 addForm.reset();
             }
             toggleAdd(false);
         }
-    });
+    };
     toggleBtn.addEventListener('click', () => {
         toggleAdd(addPanel.hidden);
     });
