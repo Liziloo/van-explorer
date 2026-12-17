@@ -151,6 +151,49 @@ describe('images CHECK constraint', () => {
   });
 });
 
+describe('run_pois status CHECK constraint', () => {
+  function seedUserTripRun(username) {
+    const { lastInsertRowid: userId } = db
+      .prepare('INSERT INTO users (username, display_name, role, created_at) VALUES (?, ?, ?, ?)')
+      .run(username, 'Run Poi Test User', 'parent', '2025-01-01T00:00:00Z');
+
+    const { lastInsertRowid: tripId } = db
+      .prepare('INSERT INTO trips (owner, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(userId, 'Run Poi Trip', 'desc', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z');
+
+    const { lastInsertRowid: runId } = db
+      .prepare(
+        "INSERT INTO trip_runs (trip_id, user_id, status, title, started_at, progress, route_ver) VALUES (?, ?, 'active', ?, ?, 0, 0)"
+      )
+      .run(tripId, userId, 'Run Poi Run', '2025-01-01T00:00:00Z');
+
+    return { userId, tripId, runId };
+  }
+
+  it("rejects a run_pois row with status 'revealed'", () => {
+    const { runId } = seedUserTripRun('run_poi_revealed_user');
+
+    assert.throws(() => {
+      db.prepare(
+        "INSERT INTO run_pois (description, category, run_id, name, lat, lng, unlock_radius_m, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'revealed')"
+      ).run('A hidden POI', 'food', runId, 'POI A', 40.1, -73.1, 100);
+    }, /CHECK constraint failed/);
+  });
+
+  it("accepts a run_pois row with status 'hidden'", () => {
+    const { runId } = seedUserTripRun('run_poi_hidden_user');
+
+    const info = db
+      .prepare(
+        "INSERT INTO run_pois (description, category, run_id, name, lat, lng, unlock_radius_m, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'hidden')"
+      )
+      .run('A hidden POI', 'food', runId, 'POI A', 40.1, -73.1, 100);
+
+    const row = db.prepare('SELECT status FROM run_pois WHERE id = ?').get(info.lastInsertRowid);
+    assert.equal(row.status, 'hidden');
+  });
+});
+
 describe('GET /api/health', () => {
   it('returns 200 with db ok when the database is healthy', async () => {
     const app = createApp({ db });
