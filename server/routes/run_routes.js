@@ -167,6 +167,8 @@ export function createRunRouter(db, { routeService } = {}) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return next(ApiError.badRequest('lat', 'lat/lng must be finite numbers'));
     }
+    if (lat < -90 || lat > 90) return next(ApiError.badRequest('lat', 'lat must be between -90 and 90'));
+    if (lng < -180 || lng > 180) return next(ApiError.badRequest('lng', 'lng must be between -180 and 180'));
 
     // Only a parent may force a recompute inside the cooldown window.
     const isForce = force === true;

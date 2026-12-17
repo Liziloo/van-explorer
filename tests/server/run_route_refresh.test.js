@@ -152,5 +152,19 @@ describe('run route refresh (POST /api/runs/:id/route)', () => {
     assert.equal(stored.route_geom, 'geom-2', 'stored geometry untouched after provider failure');
     assert.equal(stored.route_ver, 2, 'stored version untouched after provider failure');
   });
+
+  it('out-of-range coordinates are rejected (400) without calling the provider', async () => {
+    const attemptsBefore = computeAttempts;
+
+    const resLat = await postRoute(parentToken, { lat: 999, lng: -74 });
+    assert.equal(resLat.status, 400, resLat.text);
+    assert.equal(resLat.body.field, 'lat');
+
+    const resLng = await postRoute(parentToken, { lat: 40, lng: 181 });
+    assert.equal(resLng.status, 400, resLng.text);
+    assert.equal(resLng.body.field, 'lng');
+
+    assert.equal(computeAttempts, attemptsBefore, 'provider must not be called for invalid coordinates');
+  });
 });
 
