@@ -1,28 +1,27 @@
 services:
-  app:
-    build: .
-    # Load runtime configuration (PORT, DB_PATH, UPLOAD_DIR,
-    # GOOGLE_ROUTES_API_KEY, PHOTON_URL, TILE_URL, GEOCODE_USER_AGENT, ...)
-    # from .env. Copy .env.example to .env first: cp .env.example .env
-    env_file:
-      - .env
-    environment:
-      NODE_ENV: production
-    # When running behind a reverse proxy with AUTH_MODE=proxy|both, bind the
-    # port to localhost only so clients cannot bypass the proxy and forge
-    # identity headers: use "127.0.0.1:3000:3000" instead of "3000:3000".
+  van-explorer:
+    image: ghcr.io/liziloo/van-explorer:2.0.0-rc.2
+    # To build from source instead, replace the image line with: build: .
+    restart: unless-stopped
+    # Behind a reverse proxy with AUTH_MODE=proxy|both, don't expose the port
+    # to users directly (for a proxy on the same host: "127.0.0.1:3000:3000").
     ports:
       - "3000:3000"
+    environment:
+      NODE_ENV: production
+      # Optional: enables route lines from Google Routes.
+      GOOGLE_ROUTES_API_KEY: ""
+      # Required by the Nominatim usage policy: your email or URL.
+      GEOCODE_USER_AGENT: "VanExplorer/2.0 (contact: you@example.com)"
+      # First run only: creates the parent login. Remove both afterward.
+      INIT_PARENT_USERNAME: parent
+      INIT_PARENT_PASSWORD: change-me
+    # Creates the parent account if it doesn't exist, then starts the server.
+    command: sh -c "node server/scripts/create_user.js; exec node server/index.js"
     volumes:
-      # Persistent SQLite database and uploaded images.
-      # Matches the DB_PATH (./data/app.db) and UPLOAD_DIR
-      # (./data/uploads) defaults in server/config.js.
+      # Database and uploads. The folder must be writable by UID 1000.
       - ./data:/app/data
-    restart: unless-stopped
     healthcheck:
-      # node:24-slim ships neither curl nor wget, so probe with Node's
-      # built-in fetch. GET /api/health is public and returns 200 only
-      # when the database answers (see server/app.js).
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
