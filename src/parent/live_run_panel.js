@@ -166,7 +166,7 @@ export async function renderLiveRunPanel(container, opts = {}) {
         }
     });
 
-    container.addEventListener('click', async (event) => {
+    container.onclick = async (event) => {
         const btn = event.target.closest('button[data-back], button[data-status], button[data-skip]');
         if (!btn) return;
         btn.disabled = true;
@@ -183,7 +183,7 @@ export async function renderLiveRunPanel(container, opts = {}) {
             btn.disabled = false;
             showError(errorText(err));
         }
-    });
+    };
 
     const form = container.querySelector('.lvr-add__form');
     form.addEventListener('submit', async (event) => {
