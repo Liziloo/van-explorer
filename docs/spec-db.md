@@ -10,14 +10,14 @@ van-explorer/
 ├── index.html, src/, styles/, service-worker.js # vanilla ES6 + Leaflet client (repo root)
 ├── server/ # Node+Express+better-sqlite3; serves /api/_ and the static frontend
 │ ├── config.js, app.js, index.js # config; routes+middleware wiring; entry/listen
-│ ├── db/migrations/ # 0001_init.sql, … sequential
+│ ├── db/migrations/ # 0001_init.sql, 0002_runs.sql, 0003_settings.sql, 0004_images_exact_target.sql, 0005_run_pois_status.sql
 │ ├── repositories/ # per-table data access
 │ ├── services/ # route, image, …
 │ ├── routes/ # /api/_ handlers
 │ ├── middleware/ # auth, errors
 │ └── scripts/ # seed/one-off utilities
 ├── shared/ # isomorphic: enum constants, validators, time-ref formatting
-└── tests/ # Jest: server API + shared (sqlite :memory:); no client framework
+└── tests/ # node --test: server API (supertest, sqlite :memory:), shared helpers, client modules
 
 ## 2. Definition Tables (editable plan, §6.1)
 
@@ -36,7 +36,7 @@ time_references(id, trip FK trips NULL, name, minutes INT, icon) # §17: configu
 images(id, owner FK users, stop FK stops NULL, poi FK pois NULL, choice FK choices NULL,
 file, web NULL, thumb NULL, ext_url NULL, content_type, width INT, height INT,
 created_at) # §11
-CHECK(at most one of stop|poi|choice set); multiple images/location = repeated rows.
+CHECK(exactly one of stop|poi|choice set); target FKs ON DELETE CASCADE (rows removed with their stop/poi/choice); multiple images/location = repeated rows.
 
 ## 3. Run Tables (one row-set per journey; copied from definition at run start, §7)
 
@@ -51,7 +51,7 @@ city NULL, county NULL, state NULL, stop_type NULL, image FK images NULL,
 sort_order, status [planned|active|completed|skipped])
 run_pois(id, description, category, run FK trip_runs, def FK pois NULL, leg FK run_legs NULL, name, lat R, lng R,
 trivia NULL, unlock_radius_m INT, image FK images NULL, sort_order,
-status [hidden|revealed|discovered])
+status [hidden|discovered])
 run_choice_groups(id, run FK trip_runs, stop FK run_stops, def FK choice_groups NULL,
 name, prompt_text NULL, is_active INT)
 run_choices(id, run FK trip_runs, group FK run_choice_groups, def FK choices NULL,
@@ -69,7 +69,7 @@ route_cache(id, cache_key TXT UNIQUE, geom TXT, dist_m INT, dur_s INT, created_a
 users.role: parent | child
 trip_runs.status: active | paused | ended
 run_stops.status: planned | active | completed | skipped
-run_pois.status: hidden | revealed | discovered
+run_pois.status: hidden | discovered
 run_choice_states.status: available | selected | responded # §9
 
 ## 5. Invariants
@@ -79,3 +79,6 @@ run_choice_states.status: available | selected | responded # §9
 - route_cache: one row per cache_key (trip/run/leg/segment scope); dist_m/dur_s in m/s (§15).
 - Parent/child authz enforced server-side; no Google keys in frontend (§26).
 - Trip sharing (§22) is future work; only owner FK for now.
+- Only one active/paused run exists at a time.
+- Images must have exactly one target (stop|poi|choice).
+- Hidden POI data is returned to authenticated clients and hidden by the UI until discovery (single-family trusted deployment).
