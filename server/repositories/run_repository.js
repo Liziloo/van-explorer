@@ -14,17 +14,18 @@ export function getRunById(db, runId) {
 /**
  * Start a new run from a trip definition: snapshot legs, stops, POIs, and
  * choice groups/choices into the run_* tables. Any existing active/paused
- * run for the trip is ended first. All writes happen in one transaction.
+ * run (any trip) is ended first, so there is at most one live run at a time.
+ * All writes happen in one transaction.
  */
 export function createRunFromTrip(db, tripId, callerId, title) {
   const trip = assertTripOwner(db, tripId, callerId);
   const ts = now();
 
   return db.transaction(() => {
-    // Only one live run at a time: end any existing active/paused runs.
+    // Single family: never more than one live run at a time (any trip).
     db.prepare(
-      "UPDATE trip_runs SET status = 'ended', ended_at = ? WHERE trip_id = ? AND status IN ('active', 'paused')"
-    ).run(ts, tripId);
+      "UPDATE trip_runs SET status = 'ended', ended_at = ? WHERE status IN ('active', 'paused')"
+    ).run(ts);
 
     const info = db.prepare(
       "INSERT INTO trip_runs (trip_id, user_id, status, title, started_at, progress, route_ver) VALUES (?, ?, 'active', ?, ?, 0, 0)"

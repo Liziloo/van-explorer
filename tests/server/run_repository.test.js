@@ -91,6 +91,27 @@ describe('createRunFromTrip', () => {
     assert.ok(first.ended_at);
     assert.equal(db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(secondRunId).status, 'active');
   });
+
+  it('ends a prior active run that belongs to a different trip', () => {
+    const { parent, trip } = seedTrip();
+    const otherTrip = createTrip(db, parent.id, { name: 'Mountain Run' });
+
+    const firstRunId = createRunFromTrip(db, trip.id, parent.id, 'Coast Run');
+    const secondRunId = createRunFromTrip(db, otherTrip.id, parent.id, 'Mountain Run');
+    assert.notEqual(secondRunId, firstRunId);
+
+    const first = db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(firstRunId);
+    assert.equal(first.status, 'ended');
+    assert.ok(first.ended_at);
+
+    const second = db.prepare('SELECT * FROM trip_runs WHERE id = ?').get(secondRunId);
+    assert.equal(second.status, 'active');
+
+    const hydrated = getActiveRunHydrated(db);
+    assert.ok(hydrated);
+    assert.equal(hydrated.id, secondRunId);
+    assert.equal(hydrated.trip_id, otherTrip.id);
+  });
 });
 
 describe('getActiveRunHydrated', () => {
