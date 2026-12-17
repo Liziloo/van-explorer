@@ -70,7 +70,6 @@ function isImageRequest(url) {
 }
 
 function isCacheFirstRequest(url, request) {
-  if (isImageRequest(url)) return true;
   if (url.origin !== self.location.origin) {
     return CDN_HOSTS.has(url.hostname) &&
       (request.destination === 'script' || request.destination === 'style');
@@ -90,11 +89,35 @@ async function cacheFirst(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  // Only cache successful (or opaque cross-origin) responses.
-  if (response && (response.ok || response.type === 'opaque')) {
-    await cache.put(request, response.clone());
+  // Only cache successful (or opaque cross-origin) responses; never cache
+  // redirected responses (cache.put rejects them), and ignore write errors.
+  if (response && ((response.ok && !response.redirected) || response.type === 'opaque')) {
+    try {
+      await cache.put(request, response.clone());
+    } catch {
+      /* ignore cache write errors */
+    }
   }
   return response;
+}
+
+async function networkFirstImage(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok && !response.redirected) {
+      try {
+        await cache.put(request, response.clone());
+      } catch {
+        /* ignore cache write errors */
+      }
+    }
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
+  }
 }
 
 self.addEventListener('install', (event) => {
@@ -134,6 +157,11 @@ self.addEventListener('fetch', (event) => {
   // (GET /api/images/* binaries are the sole, cache-first exception above.)
   if (url.origin === self.location.origin &&
       url.pathname.startsWith('/api/') && !isImageRequest(url)) {
+    return;
+  }
+
+  if (isImageRequest(url)) {
+    event.respondWith(networkFirstImage(request));
     return;
   }
 
