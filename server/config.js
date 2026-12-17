@@ -55,6 +55,11 @@ const config = {
 
   // Server-side only; can point at a self-hosted Photon instance.
   photonUrl: envString('PHOTON_URL', 'https://photon.komoot.io/api'),
+
+  // Public config value. Must be an OSM-compliant tile URL template; the
+  // default is the canonical tile.openstreetmap.org host (see the OSM tile
+  // usage policy).
+  tileUrl: envString('TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
 };
 
 export default config;

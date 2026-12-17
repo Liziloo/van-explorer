@@ -225,11 +225,15 @@ describe('auth_routes', () => {
 
   // ------------------------------------------------------------- GET /api/config
   describe('GET /api/config', () => {
-    it('returns 200 with env and appVersion (public, no auth needed)', async () => {
+    it('returns 200 with env, appVersion and tileUrl (public, no auth needed)', async () => {
       const res = await request(app).get('/api/config');
       assert.equal(res.status, 200);
       assert.ok('env' in res.body);
       assert.ok('appVersion' in res.body);
+      assert.equal(typeof res.body.tileUrl, 'string');
+      assert.ok(res.body.tileUrl.includes('{z}'));
+      assert.ok(!('googleRoutesApiKey' in res.body));
+      assert.ok(!('photonUrl' in res.body));
     });
   });
 

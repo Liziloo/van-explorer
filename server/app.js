@@ -118,9 +118,10 @@ export function createApp({ db, uploadDir, routeService } = {}) {
     }
   });
 
-  // GET /api/config — public; returns environment and app version
+  // GET /api/config — public; returns environment, app version and tile URL
+  // (never secrets or other server-side config values).
   app.get('/api/config', (req, res) => {
-    res.status(200).json({ env: config.env, appVersion });
+    res.status(200).json({ env: config.env, appVersion, tileUrl: config.tileUrl });
   });
 
   // --------------------------------------------------------- auth (db required)
