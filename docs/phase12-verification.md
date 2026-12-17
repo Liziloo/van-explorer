@@ -44,12 +44,11 @@ It does not change any product behavior; tick boxes and record evidence.
 
 ### Known behaviors to watch (record what you see; not automatic failures)
 
-1. **Dead-reckoning bound differs by path.** The reusable driver in
-   `src/services/location_service.js` stops advancing after 300 s
-   (`maxDurationMs`), but the child view's own dead reckoning in
-   `src/main.js` has **no time cap** — it advances until a valid GPS fix
-   arrives or the route end is reached. Scenario 3 records which behavior
-   the real build exhibits over a full 5 minutes at highway speed.
+1. **Dead-reckoning is capped at 300 s.** Both the reusable driver in
+   `src/services/location_service.js` (`maxDurationMs`) and the child
+   view's own dead reckoning in `src/main.js` cap estimation at 300 s.
+   Afterwards the child view shows "Waiting for GPS", and Demo Mode is
+   manual only (never entered automatically on GPS loss).
 2. **Only child run-sync mutations queue offline.** Discoveries, choice
    selections, and runtime-state PATCHes go through the IndexedDB outbox.
    Parent Manager edits made *while offline* (e.g. a mid-run stop add) are
@@ -121,13 +120,13 @@ feedback", "Read travel-time display"; Parent: "View child choice",
       the fixture POI and the choice-group stop; parent live panel open.
 
 ### Steps
-1. Approach the POI: every current-leg POI shows a generic ❓ marker (no
-   name) however far away it is; tapping it out of range shows the locked
-   card. Confirm **no trivia or description is visible yet** (the UI hides
-   hidden POI details; the server returns full POI data).
-2. Drive within `unlock_radius_m` (default 500 m); tap the ❓ marker to
-   complete the discovery (marker turns ⭐); open the imagery; watch
-   discovery feedback.
+1. Approach the POI: a generic marker with no name or details appears only
+   within `unlock_radius_m` (default 500 m); tapping it performs discovery
+   and reveals the name/details (works offline). Confirm **no toast or
+   label shows the name before discovery** (the UI hides the hidden POI
+   details; the server returns full POI data which the UI hides).
+2. Tap the marker to complete the discovery (marker turns ⭐); open the
+   imagery; watch discovery feedback.
 3. At a stop/leg, record the travel-time display (raw + kid-friendly units,
    e.g. "57 minutes ≈ 2 Bluey episodes", from configured time references).
 4. At the choice stop, select a choice as the child.
@@ -140,11 +139,11 @@ feedback", "Read travel-time display"; Parent: "View child choice",
    DevTools) with the **same** `client_mutation_id`.
 
 ### Expected
-- [ ] POI marker visible at any distance (❓ without a name; ⭐ after
-      discovery); out-of-range tap shows the locked card with no
-      trivia/description leak; in-range tap records the discovery and
-      shows imagery.
-- [ ] Trivia/description visible **only after** discovery.
+- [ ] Generic marker (no name/details) appears only within `unlock_radius_m`
+      (⭐ after discovery); tapping it performs discovery and reveals
+      name/details (works offline); no toast or label shows the name before
+      discovery; the server returns full POI data which the UI hides.
+- [ ] Name/trivia/description visible **only after** discovery.
 - [ ] Travel-time shows raw duration **and** kid-friendly comparison.
 - [ ] Choice persists server-side: parent sees `selected` + label unprompted;
       parent response reaches child; status `responded`.
@@ -183,8 +182,9 @@ accepted (coarse sources OK), stale fixes >120 s dropped._
    field pass*.
 3. Observe the full **5 minutes**: marker advancing along route at ~pre-drop
    speed? Progress/remaining updating? Any overlay, freeze, or jump to mock?
-   Note drift each minute. (Watch item: `location_service.js` caps at
-   300 s; `main.js` path is uncapped — record which this build does.)
+   Note drift each minute. (Both the reusable driver and the child view cap
+   dead reckoning at 300 s; after that "Waiting for GPS" is shown and Demo
+   Mode is manual only.)
 4. During the outage, exercise unrelated functions: POI card, stop card,
    already-loaded imagery, travel-time display.
 5. **Recover:** exit the outage / re-enable location. Note time to first new
@@ -194,9 +194,13 @@ accepted (coarse sources OK), stale fixes >120 s dropped._
    (accuracy hundreds–thousands of metres); tracking should continue.
 
 ### Expected
-- [ ] Marker **advances continuously** along the existing route; progress and
-      remaining distance/duration keep updating; no reset/disappearance; no
-      error overlay for codes 2/3.
+- [ ] Last known position is kept; marker **advances continuously** along the
+      existing route while a recent speed estimate exists, capped at 300 s;
+      progress and remaining distance/duration keep updating; no
+      reset/disappearance; no error overlay for codes 2/3.
+- [ ] Estimated positions are **not** synced as `last_gps_at`/`last_lat`/
+      `last_lng` and do **not** unlock discoveries; after the 300 s cap (or
+      with no recent speed) "Waiting for GPS" is shown.
 - [ ] Dead-reckoned distance plausible vs ground truth each minute (record
       drift; lag/lead OK, frozen/teleporting marker is not).
 - [ ] Already-loaded cards/imagery remain usable during the outage.
@@ -272,7 +276,8 @@ triggers only after staying **>1000 m** off-route for **≥120 s** while moving
 `POST /api/runs/:id/route`, additionally gated by a **5-min server cooldown**:
 inside the window the stored route is served unchanged (`frozen: true`, same
 `route_ver`, provider not called); only a parent `force: true` bypasses it
-(child force → 403)._
+(child force → 403). Child-triggered route refresh is allowed: `POST
+/api/runs/:id/route` returns 200 for the child session._
 
 ### Setup
 - [ ] Active run with stored route (`route_ver` + last-compute time noted).
@@ -326,7 +331,8 @@ is server-side only (key never in client); results cached in `route_cache`
 failure (non-OK/network → 502; key missing → 503): if a stored route exists it
 is preserved **untouched** and served `frozen: true` (same geometry/`route_ver`);
 with **no** stored route the request fails 503 `routing_unavailable` — never an
-empty route._
+empty route. Child-triggered route refresh is allowed: `POST
+/api/runs/:id/route` returns 200 for the child session._
 
 ### Setup
 - [ ] Run with a stored route; record `route_ver`, geometry hash, remaining

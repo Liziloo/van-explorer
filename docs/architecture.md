@@ -428,13 +428,19 @@ The application needs enough accuracy to determine the approximate geographic ar
 
 A temporary loss of GPS must not immediately discard the current position.
 
-When a valid recent GPS fix exists, the client may continue using dead reckoning.
+The client keeps the last known position.
+
+When a valid recent GPS fix exists and a recent speed estimate is available, the client may continue using dead reckoning.
 
 Dead reckoning should continue to use the most recently known route and estimated speed.
 
 When GPS resumes, the application should reconcile the dead-reckoned position with the new valid fix.
 
 A temporary GPS outage should not disable unrelated application functionality.
+
+When dead reckoning cannot run (e.g. no recent speed estimate, or the cap below is reached), the client shows "Waiting for GPS".
+
+Demo Mode is manual only; it is never entered automatically on GPS loss.
 
 ---
 
@@ -453,6 +459,8 @@ The client may estimate movement along the current route using:
 Dead reckoning is intended to bridge temporary GPS loss, not replace GPS indefinitely.
 
 The application should retain the last useful position for a limited period even when GPS is unavailable.
+
+Dead reckoning is used only when a recent speed estimate exists, is capped at 300 s, and estimated positions never unlock discoveries.
 
 ---
 
@@ -617,6 +625,8 @@ In particular:
 
 Bandwidth efficiency is a product requirement, not merely a van-server concern.
 
+Map tiles come from the configured OSM tile URL, honouring the OSM tile usage policy: attribution, HTTP caching, and no bulk/offline tile download.
+
 ---
 
 ## 20. Caching and Development
@@ -674,7 +684,7 @@ This permits:
 - Maintaining multiple unrelated trips
 - Eventually sharing trips with other users
 
-There is no assumption that multiple trips are simultaneously active for the same family.
+At most one run is active at a time; starting a new run ends any existing active/paused run.
 
 ---
 

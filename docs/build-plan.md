@@ -1,5 +1,7 @@
 # Van Explorer — Master Build Checklist (v2)
 
+## Implementation status note (2026-12-16): Phases 4-13 are largely implemented; checkboxes remain unticked pending rerunning the Phase 12 field verification after the review fixes. Do not tick boxes without recorded evidence.
+
 ## Phase 0 — Architecture
 
 ### Product and architecture
