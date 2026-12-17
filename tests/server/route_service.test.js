@@ -272,4 +272,45 @@ describe('computeRoute', () => {
       expectApiError(400, { field: 'stops' })
     );
   });
+
+  it('uses the 6th argument (remainingStops) instead of querying the DB', async () => {
+    // Seed only STOP_A so the DB fallback could never produce STOP_B.
+    const { runId, legId, userId } = seedRun({ extraStops: [] });
+    const calls = [];
+    const fetchFn = async (url, options) => {
+      calls.push({ url, options });
+      return okRoutesResponse();
+    };
+    const { computeRoute } = createRouteService(db, { apiKey: 'test-key-123', fetchFn });
+
+    await computeRoute(runId, legId, 7, String(userId), ORIGIN, [
+      { lat: STOP_A.lat, lng: STOP_A.lng },
+      { lat: STOP_B.lat, lng: STOP_B.lng },
+    ]);
+
+    assert.equal(calls.length, 1);
+    const body = JSON.parse(calls[0].options.body);
+    assert.deepEqual(body.destination.location.latLng, { latitude: STOP_B.lat, longitude: STOP_B.lng });
+    assert.deepEqual(body.intermediates, [
+      { location: { latLng: { latitude: STOP_A.lat, longitude: STOP_A.lng } } },
+    ]);
+  });
+
+  it('DB fallback excludes skipped stops', async () => {
+    const { runId, legId, userId } = seedRun({ extraStops: [STOP_B] });
+    db.prepare('UPDATE run_stops SET status = ? WHERE lat = ? AND lng = ?').run('skipped', STOP_B.lat, STOP_B.lng);
+    const calls = [];
+    const fetchFn = async (url, options) => {
+      calls.push({ url, options });
+      return okRoutesResponse();
+    };
+    const { computeRoute } = createRouteService(db, { apiKey: 'test-key-123', fetchFn });
+
+    await computeRoute(runId, legId, 7, String(userId), ORIGIN);
+
+    assert.equal(calls.length, 1);
+    const body = JSON.parse(calls[0].options.body);
+    assert.deepEqual(body.destination.location.latLng, { latitude: STOP_A.lat, longitude: STOP_A.lng });
+    assert.deepEqual(body.intermediates, []);
+  });
 });

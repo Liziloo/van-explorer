@@ -97,7 +97,12 @@ export function createRouteService(
 
   /**
    * Compute the driving route for a leg segment: current location (origin)
-   * to the leg's planned stops in order.
+   * to the remaining planned/active stops in journey order.
+   *
+   * When `remainingStops` is given (non-empty array of `{ lat, lng }` in
+   * journey order across all legs), those stops are used; otherwise the
+   * stops are loaded from the DB for the single leg `legId` (planned and
+   * active stops only).
    *
    * Serves `route_cache` when the quantized origin + stop coordinates are
    * already cached; otherwise calls the Google Routes API (DRIVE,
@@ -111,24 +116,29 @@ export function createRouteService(
    * @param {number}   segmentId
    * @param {string}   callerId
    * @param {{ lat: number, lng: number }} origin
+   * @param {Array<{ lat: number, lng: number }>} [remainingStops] Optional planned/active stops across all legs, in journey order
    * @returns {Promise<{ geom: string, dist_m: number, dur_s: number, points: Array<[number, number]>, cached: boolean }>}
    * @throws {ApiError} 404 unknown run, 400 bad coordinates, 503 no API key, 502 provider failure
    */
-  async function computeRoute(runId, legId, segmentId, callerId, origin) {
+  async function computeRoute(runId, legId, segmentId, callerId, origin, remainingStops) {
     const run = getRunById(db, runId);
 
     if (!Number.isFinite(origin?.lat) || !Number.isFinite(origin?.lng)) {
       throw ApiError.badRequest('origin', 'origin.lat/origin.lng must be numbers');
     }
 
-    const stops = db
-      .prepare(
-        'SELECT s.name, s.lat, s.lng FROM run_stops s ' +
-          'JOIN run_legs l ON l.id = s.leg_id ' +
-          'WHERE l.run_id = ? AND l.id = ? ORDER BY s.sort_order, s.id',
-      )
-      .all(runId, legId)
-      .map((s) => [s.lat, s.lng]);
+    const stops =
+      Array.isArray(remainingStops) && remainingStops.length > 0
+        ? remainingStops.map((s) => [s.lat, s.lng])
+        : db
+            .prepare(
+              'SELECT s.name, s.lat, s.lng FROM run_stops s ' +
+                'JOIN run_legs l ON l.id = s.leg_id ' +
+                "WHERE l.run_id = ? AND l.id = ? AND s.status IN ('planned', 'active') " +
+                'ORDER BY s.sort_order, s.id',
+            )
+            .all(runId, legId)
+            .map((s) => [s.lat, s.lng]);
 
     if (stops.length === 0) {
       throw ApiError.badRequest('stops', 'leg has no stops to route to');
