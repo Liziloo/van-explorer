@@ -70,7 +70,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
 
   // Security + parsing middleware (JSON bodies, urlencoded forms, cookies).
   // CSP is tuned so the vanilla front end works: 'self' scripts plus the CDN
-  // hosts index.html pulls Leaflet and Polyline from, inline + CDN styles,
+  // host index.html pulls Leaflet from, inline + CDN styles,
   // local/data/blob/external images (map tiles, favicons, POI photos), and
   // same-origin fetches.
   app.use(
@@ -80,7 +80,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
         useDefaults: false,
         directives: {
           'default-src': ["'self'"],
-          'script-src': ["'self'", 'https://unpkg.com', 'https://cdn.jsdelivr.net'],
+          'script-src': ["'self'", 'https://unpkg.com'],
           'style-src': ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
           'img-src': [
             "'self'",

@@ -1,4 +1,4 @@
-import { initMap, clearMarkers, drawLegMarkers, drawRoute, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
+import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
 import { fetchRunRoute } from './services/route_service.js';
 import { fetchActiveRunData, normalizeRunToTripView, decodePolyline, renderNoActiveRun } from './services/run_adapter.js';
@@ -58,11 +58,6 @@ function haversine(lat1, lon1, lat2, lon2) {
               Math.sin(dLon/2) * Math.sin(dLon/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
-}
-
-function getLegPoints(routePoints, leg, data) {
-    // After per‑leg fetching, each leg object has its own .points array
-    return (leg && leg.points) ? leg.points : null;
 }
 
 function renderRibbonMilestones(data, legFractions) {

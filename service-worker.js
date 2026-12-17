@@ -61,7 +61,7 @@ const APP_SHELL = [
 
 // CDN libraries used by index.html. Runtime-cached on first successful
 // fetch rather than precached, so a CDN outage cannot abort install.
-const CDN_HOSTS = new Set(['unpkg.com', 'cdn.jsdelivr.net']);
+const CDN_HOSTS = new Set(['unpkg.com']);
 const STATIC_EXTENSIONS = new Set([
   'js', 'css', 'html', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'woff', 'woff2',
 ]);

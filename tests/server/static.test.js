@@ -121,4 +121,21 @@ describe('static front end', () => {
     assert.match(csp, /frame-ancestors 'none'/);
     assert.match(csp, /form-action 'self'/);
   });
+
+  it('GET / does not load polyline-encoded or allow jsDelivr scripts', async () => {
+    const res = await request(app).get('/');
+    assert.equal(res.status, 200);
+    assert.doesNotMatch(res.text, /polyline-encoded/);
+    assert.doesNotMatch(res.text, /cdn\.jsdelivr\.net/);
+
+    const csp = res.headers['content-security-policy'];
+    assert.ok(csp, 'expected a content-security-policy header');
+    const scriptSrc = csp
+      .split(';')
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith('script-src'));
+    assert.ok(scriptSrc, 'expected a script-src directive');
+    assert.doesNotMatch(scriptSrc, /cdn\.jsdelivr\.net/);
+    assert.match(scriptSrc, /https:\/\/unpkg\.com/);
+  });
 });
