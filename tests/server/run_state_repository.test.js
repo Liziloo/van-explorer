@@ -18,6 +18,7 @@ import { createUser } from '../../server/repositories/user_repository.js';
 import { createTrip, createLeg, createStop, createPoi } from '../../server/repositories/trip_repository.js';
 import { createRunFromTrip } from '../../server/repositories/run_repository.js';
 import { updateRunLifecycle, updateRunState, recordDiscovery } from '../../server/repositories/run_state_repository.js';
+import { ApiError } from '../../server/app.js';
 
 let db;
 
@@ -79,6 +80,63 @@ describe('updateRunLifecycle — mid-run stop edits', () => {
     assert.equal(db.prepare('SELECT COUNT(*) c FROM stops').get().c, 1);
     assert.equal(db.prepare('SELECT name FROM stops WHERE id = ?').get(stop.id).name, 'Stop A');
     assert.equal(db.prepare('SELECT lat FROM stops WHERE id = ?').get(stop.id).lat, 40.0);
+  });
+
+  it("'add' with a leg_id from another run rejects with 400 leg_id and inserts no row", () => {
+    const { parent, trip, leg, runId } = seed();
+    const otherRunId = createRunFromTrip(db, trip.id, parent.id, 'Run Two');
+    const otherRunLegId = db.prepare('SELECT id FROM run_legs WHERE run_id = ? AND def_id = ?').get(otherRunId, leg.id).id;
+    const before = runStops(runId).length;
+
+    assert.throws(
+      () => updateRunLifecycle(db, runId, parent.id, {
+        stops: [{ action: 'add', leg_id: otherRunLegId, name: 'Wrong Run Stop', lat: 40.5, lng: -74.5 }],
+      }),
+      (err) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 400);
+        assert.equal(err.field, 'leg_id');
+        return true;
+      }
+    );
+    assert.equal(runStops(runId).length, before, 'no run_stops row inserted');
+  });
+
+  it("'add' with lat: 'abc' rejects with 400 lat and inserts no row", () => {
+    const { parent, runId, leg } = seed();
+    const runLegId = db.prepare('SELECT id FROM run_legs WHERE run_id = ? AND def_id = ?').get(runId, leg.id).id;
+    const before = runStops(runId).length;
+
+    assert.throws(
+      () => updateRunLifecycle(db, runId, parent.id, {
+        stops: [{ action: 'add', leg_id: runLegId, name: 'Bad Lat Stop', lat: 'abc', lng: -74.5 }],
+      }),
+      (err) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 400);
+        assert.equal(err.field, 'lat');
+        return true;
+      }
+    );
+    assert.equal(runStops(runId).length, before, 'no run_stops row inserted');
+  });
+
+  it("'update' with lat: 999 rejects with 400 lat without changing the row", () => {
+    const { parent, runId, stop } = seed();
+    const runStopId = db.prepare('SELECT id FROM run_stops WHERE run_id = ? AND def_id = ?').get(runId, stop.id).id;
+
+    assert.throws(
+      () => updateRunLifecycle(db, runId, parent.id, {
+        stops: [{ action: 'update', stop_id: runStopId, lat: 999 }],
+      }),
+      (err) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 400);
+        assert.equal(err.field, 'lat');
+        return true;
+      }
+    );
+    assert.equal(db.prepare('SELECT lat FROM run_stops WHERE id = ?').get(runStopId).lat, 40.0, 'row unchanged');
   });
 });
 

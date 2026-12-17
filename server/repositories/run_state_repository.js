@@ -1,4 +1,5 @@
 import { ApiError } from '../app.js';
+import { validateStopInput } from '../services/trip_validation.js';
 
 const now = () => new Date().toISOString();
 
@@ -70,17 +71,31 @@ export function updateRunLifecycle(db, runId, callerId, payload = {}) {
       }
 
       if (edit.action === 'add') {
+        const runLeg = db.prepare('SELECT id FROM run_legs WHERE id = ? AND run_id = ?').get(edit.leg_id, runId);
+        if (!runLeg) throw ApiError.badRequest('leg_id', 'leg_id does not belong to this run');
+
+        const input = { name: edit.name, lat: edit.lat, lng: edit.lng };
+        for (const f of ['city', 'county', 'state', 'stop_type', 'description', 'sort_order']) {
+          if (Object.prototype.hasOwnProperty.call(edit, f)) input[f] = edit[f];
+        }
+        const v = validateStopInput(input);
         db.prepare(
           "INSERT INTO run_stops (description, run_id, leg_id, def_id, name, lat, lng, city, county, state, stop_type, sort_order, status) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'planned')"
-        ).run(edit.description ?? '', runId, edit.leg_id, edit.name, edit.lat, edit.lng, edit.city ?? null, edit.county ?? null, edit.state ?? null, edit.stop_type ?? null, edit.sort_order ?? 0);
+        ).run(v.description, runId, edit.leg_id, v.name, v.lat, v.lng, v.city ?? null, v.county ?? null, v.state ?? null, v.stop_type ?? null, v.sort_order ?? 0);
         continue;
       }
 
       // action === 'update'
+      const partialInput = {};
+      for (const f of STOP_EDITABLE_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(edit, f)) partialInput[f] = edit[f];
+      }
+      if (Object.keys(partialInput).length === 0) continue;
+      const v = validateStopInput(partialInput, { partial: true });
       const upd = [];
       const up = [];
       for (const f of STOP_EDITABLE_FIELDS) {
-        if (Object.prototype.hasOwnProperty.call(edit, f)) { upd.push(`${f} = ?`); up.push(edit[f]); }
+        if (v[f] !== undefined) { upd.push(`${f} = ?`); up.push(v[f]); }
       }
       if (upd.length === 0) continue;
       up.push(edit.stop_id, runId);
