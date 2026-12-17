@@ -22,15 +22,15 @@ COPY src ./src
 COPY styles ./styles
 COPY shared ./shared
 
-# Stamp a production CACHE_NAME into service-worker.js, create the
-# data directory (mounted over by Compose), and hand the app to the
-# unprivileged `node` user.
+COPY docker-entrypoint.sh ./
+
+# Stamp a production CACHE_NAME into service-worker.js and create the data
+# directory. The entrypoint fixes its ownership at startup, then drops root.
 RUN npm run build \
     && mkdir -p data/uploads \
-    && chown -R node:node /app
+    && setpriv --version
 
 EXPOSE 3000
 
-USER node
-
-CMD ["npm", "start"]
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
+CMD ["node", "server/index.js"]

@@ -1,6 +1,6 @@
 services:
   van-explorer:
-    image: ghcr.io/liziloo/van-explorer:2.0.0-rc.2
+    image: ghcr.io/liziloo/van-explorer:2.0.0-rc.3
     # To build from source instead, replace the image line with: build: .
     restart: unless-stopped
     # Behind a reverse proxy with AUTH_MODE=proxy|both, don't expose the port
@@ -9,6 +9,9 @@ services:
       - "3000:3000"
     environment:
       NODE_ENV: production
+      # The user and group that will own the data files.
+      PUID: "1000"
+      PGID: "100"
       # Optional: enables route lines from Google Routes.
       GOOGLE_ROUTES_API_KEY: ""
       # Required by the Nominatim usage policy: your email or URL.
@@ -16,10 +19,8 @@ services:
       # First run only: creates the parent login. Remove both afterward.
       INIT_PARENT_USERNAME: parent
       INIT_PARENT_PASSWORD: change-me
-    # Creates the parent account if it doesn't exist, then starts the server.
-    command: sh -c "node server/scripts/create_user.js; exec node server/index.js"
     volumes:
-      # Database and uploads. The folder must be writable by UID 1000.
+      # Database and uploads.
       - ./data:/app/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
