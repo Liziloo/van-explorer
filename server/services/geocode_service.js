@@ -54,7 +54,7 @@ function normalizeResult(r) {
 export function createGeocodeService(
   {
     fetchFn = fetch,
-    userAgent = 'VanExplorer/2.0 (self-hosted road-trip app)',
+    userAgent = config.geocodeUserAgent,
     photonUrl = config.photonUrl,
   } = {},
 ) {

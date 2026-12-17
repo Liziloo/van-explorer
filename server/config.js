@@ -56,6 +56,11 @@ const config = {
   // Server-side only; can point at a self-hosted Photon instance.
   photonUrl: envString('PHOTON_URL', 'https://photon.komoot.io/api'),
 
+  // Server-side only User-Agent for Nominatim requests. Nominatim's usage
+  // policy asks for a valid contact (URL or email) here, so deployments
+  // should set GEOCODE_USER_AGENT to include their own contact info.
+  geocodeUserAgent: envString('GEOCODE_USER_AGENT', 'VanExplorer/2.0 (self-hosted road-trip app)'),
+
   // Public config value. Must be an OSM-compliant tile URL template; the
   // default is the canonical tile.openstreetmap.org host (see the OSM tile
   // usage policy).
