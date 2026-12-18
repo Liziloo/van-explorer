@@ -1,4 +1,4 @@
-import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToJourney, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
+import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToJourney, centerOnVan, isProgrammaticMapMove, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
 import { routePointLatLng, computeLegMetrics, progressAtDistance, closestRouteIndex, legIndexForProgress } from './services/route_progress.js';
 import { fetchRunRoute } from './services/route_service.js';
@@ -301,8 +301,14 @@ async function runChildApp(options = {}) {
 
         map = m;
 
-        // Add dragstart listener to stop auto-follow
+        // Stop Find Van auto-follow as soon as the user manipulates the map
+        // themselves (drag or any zoom gesture). App-initiated moves are
+        // ignored so fitBounds/leg changes don't cancel following.
         map.on('dragstart', () => { isTrackingVan = false; });
+        map.on('zoomstart', () => {
+            if (!isProgrammaticMapMove()) isTrackingVan = false;
+        });
+        map.on('boxzoomstart', () => { isTrackingVan = false; });
 
         // Mark already discovered POIs
         discoveredIds.forEach(id => markAsDiscovered(id));
@@ -400,9 +406,10 @@ async function runChildApp(options = {}) {
                     }
                 }
                 updateVanMarker(map, loc, nextLng);
-                // Auto-follow
+                // Auto-follow (app-initiated so zoom/drag listeners don't
+                // mistake it for the user taking over the map).
                 if (isTrackingVan) {
-                    map.setView([loc.latitude, loc.longitude], 15);
+                    centerOnVan(map, loc, 15);
                 }
                 lastCoords = loc;
                 setCurrentVanCoords(loc);
@@ -637,7 +644,7 @@ if (USE_REAL_GPS) {
         if (findBtn) {
             findBtn.addEventListener('click', () => {
                 if (lastCoords) {
-                    map.setView([lastCoords.latitude, lastCoords.longitude], 15);
+                    centerOnVan(map, lastCoords, 15);
                 }
                 // Enable auto-follow
                 isTrackingVan = true;
@@ -652,6 +659,9 @@ if (USE_REAL_GPS) {
                 // appears to do nothing.
                 isTrackingVan = false;
                 if (map && data) {
+                    // Make sure Leaflet has the current container size before
+                    // fitting, then frame the whole journey.
+                    map.invalidateSize();
                     fitToJourney(map, data, routePoints, lastCoords);
                 }
             });
