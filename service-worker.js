@@ -4,6 +4,10 @@
 //   - Precache only the core app shell: index.html, styles/, and every
 //     served src/ module (entry: src/app_bootstrap.js -> src/main.js).
 //     No static trip JSON: trip/run data comes from /api/* at runtime.
+//   - Network-first for page navigations (fresh index.html when online,
+//     cached shell as the offline fallback) so a new deploy is picked up
+//     as soon as the device is online instead of being pinned to an old
+//     cached page.
 //   - Cache-first for static assets (same-origin shell files, CDN
 //     Leaflet/Polyline scripts & styles) and for GET /api/images/*
 //     binary responses, so visited images work offline.
@@ -78,7 +82,6 @@ function isCacheFirstRequest(url, request) {
       (request.destination === 'script' || request.destination === 'style');
   }
   if (url.pathname.startsWith('/api/')) return false;
-  if (request.destination === 'document' || request.mode === 'navigate') return true;
   if (url.pathname === '/' || url.pathname === '/index.html' ||
       url.pathname.startsWith('/styles/') || url.pathname.startsWith('/src/')) {
     return true;
@@ -102,6 +105,27 @@ async function cacheFirst(request) {
     }
   }
   return response;
+}
+
+async function networkFirstShell(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok && !response.redirected) {
+      try {
+        await cache.put(request, response.clone());
+      } catch {
+        /* ignore cache write errors */
+      }
+    }
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request)
+      || await cache.match('./index.html')
+      || await cache.match('./');
+    if (cached) return cached;
+    throw err;
+  }
 }
 
 async function networkFirstImage(request) {
@@ -160,6 +184,11 @@ self.addEventListener('fetch', (event) => {
   // (GET /api/images/* binaries are the sole, cache-first exception above.)
   if (url.origin === self.location.origin &&
       url.pathname.startsWith('/api/') && !isImageRequest(url)) {
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirstShell(request));
     return;
   }
 

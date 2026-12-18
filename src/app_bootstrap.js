@@ -36,6 +36,7 @@
 import { apiGet } from './services/api_client.js';
 import { loadAndApplyTheme } from './services/theme_client.js';
 import { loadMapConfig } from './services/map_config.js';
+import { APP_VERSION } from './model/Constants.js';
 import { renderLoginView, renderSetupView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 import { renderTripList } from './parent/trip_list.js';
 import { renderTripEditor } from './parent/trip_editor.js';
@@ -463,6 +464,18 @@ async function handleLogout() {
  *
  * @returns {Promise<void>}
  */
+const SW_RESET_KEY = 'van_explorer_sw_version_reset';
+
+/** Unregister every service worker and delete all Cache Storage entries. */
+async function clearServiceWorkerState() {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+    if (typeof caches !== 'undefined') {
+        const cacheNames = await caches.keys();
+        await Promise.allSettled(cacheNames.map((name) => caches.delete(name)));
+    }
+}
+
 export async function setupServiceWorker() {
     if (!('serviceWorker' in navigator)) {
         return;
@@ -470,6 +483,22 @@ export async function setupServiceWorker() {
     try {
         const config = await apiGet('/api/config');
         if (config && config.env === 'production') {
+            const serverVersion = typeof config.appVersion === 'string' ? config.appVersion : '';
+            // Self-heal a stale cached shell: the modules running in this page
+            // can be from an older release than the server when a previous
+            // service worker cache was never replaced. Drop the worker +
+            // caches and reload once (sessionStorage-guarded so a persistent
+            // mismatch cannot reload-loop).
+            if (serverVersion && APP_VERSION && serverVersion !== APP_VERSION) {
+                let alreadyTried = null;
+                try { alreadyTried = sessionStorage.getItem(SW_RESET_KEY); } catch { /* ignore */ }
+                if (alreadyTried !== serverVersion) {
+                    try { sessionStorage.setItem(SW_RESET_KEY, serverVersion); } catch { /* ignore */ }
+                    await clearServiceWorkerState();
+                    window.location.reload();
+                    return;
+                }
+            }
             const hadController = !!navigator.serviceWorker.controller;
             let refreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -479,14 +508,13 @@ export async function setupServiceWorker() {
                 refreshing = true;
                 window.location.reload();
             });
-            await navigator.serviceWorker.register('./service-worker.js');
+            // Cache-bust the worker script with the server version and bypass
+            // the HTTP cache so a proxy/CDN can never pin an old worker.
+            const swUrl = `./service-worker.js?v=${encodeURIComponent(serverVersion || APP_VERSION)}`;
+            const registration = await navigator.serviceWorker.register(swUrl, { updateViaCache: 'none' });
+            try { await registration.update(); } catch { /* best-effort */ }
         } else {
-            const registrations = await navigator.serviceWorker.getRegistrations();
-            await Promise.allSettled(registrations.map((registration) => registration.unregister()));
-            if (typeof caches !== 'undefined') {
-                const cacheNames = await caches.keys();
-                await Promise.allSettled(cacheNames.map((name) => caches.delete(name)));
-            }
+            await clearServiceWorkerState();
         }
     } catch (e) {
         console.warn('Service worker setup failed:', e);

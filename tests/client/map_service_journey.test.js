@@ -57,7 +57,7 @@ test('fits the entire route geometry plus the van position', () => {
     assert.deepEqual(bounds.coords[2], [41.4087, -75.6621]);
     assert.deepEqual(bounds.coords[3], [42.4994, -70.8605]);
     assert.deepEqual(bounds.coords[4], [39.5, -83.0]);
-    assert.deepEqual(options, { padding: [70, 70], animate: true });
+    assert.deepEqual(options, { padding: [70, 70], animate: false });
     assert.equal(map.setViewCalls.length, 0);
 });
 

@@ -29,15 +29,28 @@ let mapResizeListeners = [];
 // moves for manual input and cancelling Find Van auto-follow.
 let programmaticMapMove = false;
 
-function runProgrammaticMove(action) {
+function runProgrammaticMove(map, action) {
     const previous = programmaticMapMove;
     programmaticMapMove = true;
     try {
+        // Leaflet silently ignores setView/fitBounds while a zoom transition
+        // is in flight (`_animatingZoom` early-returns true). Finish any
+        // in-progress transition first so the new app view always applies
+        // (e.g. Show Journey clicked right after a zoom gesture).
+        if (map && map._animatingZoom && typeof map._onZoomTransitionEnd === 'function') {
+            try { map._onZoomTransitionEnd(); } catch { /* ignore */ }
+        }
         return action();
     } finally {
         programmaticMapMove = previous;
     }
 }
+
+// App-initiated view changes never animate: an animated zoom fires zoomstart
+// asynchronously (requestAnimationFrame), after programmaticMapMove has been
+// reset, which would make the child view mistake it for a user gesture and
+// cancel Find Van auto-follow.
+const NO_ANIMATE = { animate: false };
 
 /** True while an app-initiated map move (setView/fitBounds) is running. */
 export function isProgrammaticMapMove() {
@@ -54,7 +67,7 @@ export function centerOnVan(map, coords, zoom = 15) {
     const lat = coords.latitude ?? coords.lat;
     const lng = coords.longitude ?? coords.lng;
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-    runProgrammaticMove(() => map.setView([lat, lng], zoom));
+    runProgrammaticMove(map, () => map.setView([lat, lng], zoom, NO_ANIMATE));
     return true;
 }
 
@@ -300,7 +313,7 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
             [startStop.location.latitude, startStop.location.longitude],
             [endStop.location.latitude, endStop.location.longitude]
         );
-        runProgrammaticMove(() => map.fitBounds(bounds, { padding: [70, 70], animate: true }));
+        runProgrammaticMove(map, () => map.fitBounds(bounds, { padding: [70, 70], animate: false }));
     }
 }
 
@@ -326,7 +339,7 @@ export function fitToLeg(map, data, legIndex) {
         [startStop.location.latitude, startStop.location.longitude],
         [endStop.location.latitude, endStop.location.longitude]
     );
-    runProgrammaticMove(() => map.fitBounds(bounds, { padding: [70, 70], animate: true }));
+    runProgrammaticMove(map, () => map.fitBounds(bounds, { padding: [70, 70], animate: false }));
 }
 
 /**
@@ -356,10 +369,10 @@ export function fitToJourney(map, data, routePoints = null, currentLocation = nu
     if (isValidLatLng(van)) coords.push(van);
     if (coords.length === 0) return false;
     if (coords.length === 1) {
-        runProgrammaticMove(() => map.setView(coords[0], 15));
+        runProgrammaticMove(map, () => map.setView(coords[0], 15, NO_ANIMATE));
         return true;
     }
-    runProgrammaticMove(() => map.fitBounds(L.latLngBounds(coords), { padding: [70, 70], animate: true }));
+    runProgrammaticMove(map, () => map.fitBounds(L.latLngBounds(coords), { padding: [70, 70], animate: false }));
     return true;
 }
 

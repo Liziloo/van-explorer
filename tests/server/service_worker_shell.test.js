@@ -51,4 +51,11 @@ describe('service worker APP_SHELL precache list', () => {
       );
     }
   });
+
+  test('page navigations are network-first with a cached-shell fallback', () => {
+    const content = fs.readFileSync(serviceWorkerPath, 'utf8');
+    assert.match(content, /request\.mode === 'navigate'/);
+    assert.match(content, /networkFirstShell\(request\)/);
+    assert.match(content, /async function networkFirstShell/);
+  });
 });
