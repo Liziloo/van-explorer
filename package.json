@@ -1,6 +1,6 @@
 {
   "name": "van-explorer",
-  "version": "2.0.0-rc.9",
+  "version": "2.0.0-rc.10",
   "type": "module",
   "description": "Child-facing trip exploration interface for family road trips: Express + SQLite server with a vanilla JS/Leaflet client.",
   "directories": {

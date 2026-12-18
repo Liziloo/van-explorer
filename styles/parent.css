@@ -1814,3 +1814,74 @@
 .pe-subtab__count { font-size: 0.78rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--pe-primary-dark) 16%, var(--pe-card)); color: var(--pe-primary); }
 .pe-subtab--active .pe-subtab__count { background: var(--pe-accent); color: #1c2b36; }
 .pe-leg-panel[hidden] { display: none; }
+
+/* ============================================ trip origin clarity */
+/* Make it obvious that the first stop of the first leg is the trip's
+   starting point for routes, live progress, and Demo Mode. */
+.pe-route-origin,
+.pe-leg-editor__origin-hint,
+.lvr-origin {
+    margin: 0 0 14px;
+    padding: 11px 13px;
+    border: 1px solid #f0d58a;
+    border-left: 5px solid var(--pe-accent-warm, #f18701);
+    border-radius: 8px;
+    background: #fff8e6;
+    font-size: 0.88rem;
+    line-height: 1.4;
+    color: var(--pe-text);
+}
+.pe-route-origin__line {
+    margin: 0 0 4px;
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+.pe-route-origin__hint {
+    margin: 0;
+    color: var(--pe-text-dim);
+}
+.pe-route-origin__warn {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--pe-danger-light, #fff0e5);
+    color: #b34700;
+    font-weight: 600;
+}
+.pe-stop-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+}
+.pe-stop-badge--start {
+    background: var(--pe-primary, #3d348b);
+    color: #ffffff;
+}
+.pe-leg__start-badge {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--pe-primary, #3d348b);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.pe-leg-editor__origin-warn {
+    display: block;
+    margin-top: 6px;
+    color: #b34700;
+    font-weight: 600;
+}
+.lvr-origin__warn {
+    color: #b34700;
+    font-weight: 600;
+}

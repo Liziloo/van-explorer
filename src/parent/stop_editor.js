@@ -15,15 +15,17 @@
 import { apiPost, apiPatch, apiDelete } from '../services/api_client.js';
 import { escapeHtml, errorText } from '../auth/auth_ui.js';
 import { openCoordinatePicker } from '../parent/map_picker.js';
+import { getTripOrigin } from './trip_origin.js';
 
 const TYPES = ['destination', 'overnight', 'break', 'planned_stop', 'optional_stop'];
 
-function stopRow(stop, leg, tripImages) {
+function stopRow(stop, leg, tripImages, isTripStart = false) {
     const n = leg.stops.length;
     const choiceCount = (stop.choice_groups || []).length;
     const imageCount = (tripImages || []).filter((img) => img.stop_id === stop.id).length;
     return `<li data-leg="${leg.id}" data-stop="${stop.id}">
         <strong>${escapeHtml(stop.name)}</strong>
+        ${isTripStart ? '<span class="pe-stop-badge pe-stop-badge--start" title="The trip starts here: routes, live progress and Demo Mode begin at this stop">START</span>' : ''}
         ${stop.stop_type ? `<em>(${escapeHtml(stop.stop_type)})</em>` : ''}
         <span>
             <button type="button" data-up="${stop.id}" ${n <= 1 ? 'disabled' : ''}>Up</button>
@@ -35,13 +37,14 @@ function stopRow(stop, leg, tripImages) {
         <details class="pe-subcollapse"><summary>Images (${imageCount})</summary><div class="pe-stop-images-slot" data-stop-id="${stop.id}"></div></details></li>`;
 }
 
-function legBlock(leg, tripImages) {
+function legBlock(leg, tripImages, origin) {
     const stops = (leg.stops || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    const isFirstLeg = origin?.firstLeg && leg.id === origin.firstLeg.id;
     return `<div class="pe-leg-panel" data-leg-panel="${leg.id}">
         <div class="pe-leg-card__toolbar">
             <button class="pe-btn pe-btn--primary pe-btn--sm" type="button" data-add-leg="${leg.id}">+ Add Stop to ${escapeHtml(leg.name)}</button>
         </div>
-        <ol>${stops.map((s) => stopRow(s, leg, tripImages)).join('') || '<li class="pe-leg__empty">No stops yet.</li>'}</ol>
+        <ol>${stops.map((s) => stopRow(s, leg, tripImages, isFirstLeg && origin.firstStop && s.id === origin.firstStop.id)).join('') || '<li class="pe-leg__empty">No stops yet.</li>'}</ol>
     </div>`;
 }
 
@@ -100,12 +103,18 @@ export function renderStopEditor(container, trip, { onChanged } = {}) {
     let activeLegId = Number(container.dataset.activeLegId);
     if (!trip.legs.some((l) => l.id === activeLegId)) activeLegId = trip.legs[0].id;
     container.dataset.activeLegId = String(activeLegId);
+    const origin = getTripOrigin(trip);
 
     container.innerHTML = `<p class="pe-status" role="status" hidden></p>
+        <div class="pe-route-origin" role="note">
+            <p class="pe-route-origin__line">🚐 Trip starts at: ${origin.firstStop ? `<strong>${escapeHtml(origin.firstStop.name)}</strong>` : '<strong>no stop yet</strong>'}</p>
+            <p class="pe-route-origin__hint">Every route, live GPS position, and Demo Mode begin at the <strong>first stop of the first leg</strong>. If you drive from home first, add your starting location (for example “Home”) as a stop on the first leg and move it to the top.</p>
+            ${origin.startsAtOvernight ? `<p class="pe-route-origin__warn" role="alert">This trip starts at an overnight stop (“${escapeHtml(origin.firstStop.name)}”). If you’re driving there from home, add your starting location (e.g. Home) as the first stop of the first leg.</p>` : ''}
+        </div>
         <div class="pe-subtabs" role="tablist" aria-label="Legs">
             ${trip.legs.map((l) => `<button type="button" class="pe-subtab" role="tab" data-subtab-leg="${l.id}" aria-selected="${l.id === activeLegId}">${escapeHtml(l.name)} <span class="pe-subtab__count">(${(l.stops || []).length})</span></button>`).join('')}
         </div>
-        ${trip.legs.map((leg) => legBlock(leg, trip.images)).join('')}
+        ${trip.legs.map((leg) => legBlock(leg, trip.images, origin)).join('')}
         <div class="pe-editor-modal" tabindex="-1" hidden><div class="pe-editor-modal__dialog" role="dialog" aria-modal="true">${stopForm(trip.legs, null)}</div></div>`;
 
     function setActiveLeg(legId) {

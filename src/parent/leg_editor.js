@@ -15,14 +15,16 @@
 
 import { apiPost, apiPatch, apiDelete } from '../services/api_client.js';
 import { escapeHtml, errorText } from '../auth/auth_ui.js';
+import { getTripOrigin, sortedLegs as sortTripLegs } from './trip_origin.js';
 
 function sortedLegs(trip) {
-    return [...(trip.legs || [])].sort((a, b) => (a.sort_order - b.sort_order));
+    return sortTripLegs(trip);
 }
 
-function legRow(leg) {
+function legRow(leg, isFirst = false) {
     return `
         <li class="pe-row" data-leg-id="${leg.id}">
+            ${isFirst ? '<span class="pe-leg__start-badge" title="The trip starts at the first stop of this leg">Starts here</span>' : ''}
             <input class="pe-input pe-leg__rename" type="text" value="${escapeHtml(leg.name)}" required />
             <button class="pe-btn pe-btn--primary pe-leg__save" type="button">Save</button>
             <button class="pe-btn pe-leg__up" type="button">Up</button>
@@ -53,6 +55,7 @@ export function renderLegEditor(container, trip, { onChanged } = {}) {
 
     container.innerHTML = `
         <div class="pe-leg-editor">
+            <p class="pe-leg-editor__origin-hint" role="note"></p>
             <ol class="pe-leg-editor__list"></ol>
             <form class="pe-form pe-leg-editor__add" novalidate>
                 <label class="pe-field"><span>Leg name</span>
@@ -64,11 +67,15 @@ export function renderLegEditor(container, trip, { onChanged } = {}) {
     `;
 
     const list = container.querySelector('.pe-leg-editor__list');
+    const originHint = container.querySelector('.pe-leg-editor__origin-hint');
     const addForm = container.querySelector('.pe-leg-editor__add');
     const addError = addForm.querySelector('.pe-form__error');
 
     function render() {
-        list.innerHTML = sortedLegs(trip).map(legRow).join('');
+        const origin = getTripOrigin(trip);
+        originHint.innerHTML = `🚐 The trip starts at the first stop of the first leg${origin.firstStop ? ` (currently: <strong>${escapeHtml(origin.firstStop.name)}</strong>)` : ' — that leg has no stops yet'}. Add your starting location (e.g. Home) there; routes, live progress, and Demo Mode all begin at that stop.`
+            + (origin.startsAtOvernight ? ' <span class="pe-leg-editor__origin-warn">That first stop is an overnight stop — if you drive from home first, add home as the first stop of this leg.</span>' : '');
+        list.innerHTML = sortedLegs(trip).map((leg, i) => legRow(leg, i === 0)).join('');
         list.querySelectorAll('.pe-row').forEach(wireRow);
     }
 

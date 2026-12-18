@@ -19,6 +19,7 @@ import { apiGet, apiPatch, apiPost } from '../services/api_client.js';
 import { escapeHtml, errorText } from '../auth/auth_ui.js';
 import { attachAddressSearch } from './address_search.js';
 import { openCoordinatePicker } from './map_picker.js';
+import { getTripOrigin } from './trip_origin.js';
 
 const STATUS_LABEL = { active: 'Active', paused: 'Paused', ended: 'Ended' };
 const STOP_TYPES = ['destination', 'overnight', 'break', 'planned_stop', 'optional_stop'];
@@ -33,6 +34,7 @@ const noRunHtml = `
 function panelHtml(run) {
     const progress = Number.isFinite(run.progress) ? Math.round(run.progress * 100) : 0;
     const legs = Array.isArray(run.legs) ? run.legs : [];
+    const origin = getTripOrigin(run);
     const multiLeg = legs.length > 1;
     const stops = legs.flatMap((leg) => (leg.run_stops || []).slice()
         .sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id))
@@ -61,6 +63,9 @@ function panelHtml(run) {
                 <span class="lvr-progress__num">${escapeHtml(progress)}%</span>
             </div>
         </div>
+        <p class="lvr-origin" role="note">🚐 Route starts at: ${origin.firstStop ? `<strong>${escapeHtml(origin.firstStop.name)}</strong>` : 'no stop yet'}
+            ${origin.startsAtOvernight ? `<span class="lvr-origin__warn">— that is an overnight stop. If you meant to start from home, end this run and add Home as the first stop of leg 1 in the Trip Editor.</span>` : ''}
+        </p>
         <div class="lvr-actions">
             ${run.status === 'active'
                 ? '<button type="button" class="lvr-btn lvr-btn--primary" data-status="paused">Pause</button>'

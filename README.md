@@ -347,6 +347,8 @@ Dead reckoning stops automatically when a new valid GPS fix arrives.
 
 The browser never calls Google directly. The client asks the server (`POST /api/runs/:id/route`), the server-side route service calls Google Routes with `GOOGLE_ROUTES_API_KEY`, caches the result in `route_cache`, and returns geometry/distance/duration. If routing is unavailable, the most recent cached route stays in use (`frozen: true`) instead of breaking the trip display.
 
+**Trip starting point:** a trip's route — and Demo Mode — begins at the **first stop of the first leg**. Add your starting location (for example, Home) as that stop and move it to the top of the first leg; otherwise the trip (and Demo Mode) will start at whatever stop is listed first (for example, the first overnight lodge). The trip editor and live-run panel flag the first stop as the starting point and warn when it is an overnight stop.
+
 ## Non-Goals
 
 - **No Automated Route Planning:** Van Explorer does not generate directions or replace standard turn-by-turn adult navigation systems (e.g., Google Maps or Apple Maps).
