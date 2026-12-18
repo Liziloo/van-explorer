@@ -15,7 +15,21 @@
     --ve-success: #24a148;
 }
 
-body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+html { height: 100%; }
+/* Use the dynamic viewport height on mobile: 100vh includes the area behind
+   the browser's URL bar/toolbar, which makes the body taller than the visible
+   screen and leaves the bottom of internal scroll containers unreachable. */
+body {
+    margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+    overflow: hidden; display: flex; flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+}
+/* Older iOS Safari (pre-15.4) has no dvh: -webkit-fill-available tracks the
+   visible viewport instead of the 100vh larger viewport. */
+@supports not (height: 100dvh) {
+    body { height: -webkit-fill-available; }
+}
 
 #progress-ribbon {
     position: relative;
@@ -114,11 +128,14 @@ body { margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Chalkboard SE', san
     min-height: 0;
     display: flex;
     width: 100%;
+    overflow: hidden;
 }
 #map {
-    flex: 1;
-    height: 100%;
-    width: 100%;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     background-color: #91b971;
     background-image:
         linear-gradient(rgba(255,255,255,.1) 2px, transparent 2px),

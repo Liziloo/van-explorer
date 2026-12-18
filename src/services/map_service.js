@@ -20,6 +20,20 @@ let vanMarker = null;
 let lastVanCoords = null;
 let vanFacingEast = true;
 
+let mapResizeObserver = null;
+let mapResizeListeners = [];
+
+function clearMapResizeHandlers() {
+    if (mapResizeObserver) {
+        try { mapResizeObserver.disconnect(); } catch { /* ignore */ }
+        mapResizeObserver = null;
+    }
+    for (const [target, type, handler] of mapResizeListeners) {
+        try { target.removeEventListener(type, handler); } catch { /* ignore */ }
+    }
+    mapResizeListeners = [];
+}
+
 export function initMap(containerId, center) {
     const coords = Array.isArray(center) ? center : [center.latitude, center.longitude];
     // Use Cincinnati coordinates as default to avoid flickering to London
@@ -27,6 +41,55 @@ export function initMap(containerId, center) {
     const map = L.map(containerId).setView(defaultCoords, 13);
     const tile = getTileConfig();
     L.tileLayer(tile.url, { attribution: tile.attribution }).addTo(map);
+
+    // Keep Leaflet's cached size in sync with mobile layout changes:
+    // browser toolbar show/hide, orientation changes, and the dashboard /
+    // GPS-status / offline-banner rows appearing or wrapping all resize the
+    // map container after Leaflet has initialised. Without invalidateSize()
+    // Leaflet keeps its old size and never requests tiles for newly revealed
+    // areas (leaving blank strips of map).
+    clearMapResizeHandlers();
+    let resizeScheduled = false;
+    const refreshSize = () => {
+        if (resizeScheduled) return;
+        resizeScheduled = true;
+        const run = () => {
+            resizeScheduled = false;
+            try {
+                map.invalidateSize();
+            } catch {
+                // Map was torn down; nothing to refresh.
+            }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(run);
+        } else {
+            run();
+        }
+    };
+
+    const container = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+        ? document.getElementById(containerId)
+        : null;
+    if (container && typeof ResizeObserver !== 'undefined') {
+        mapResizeObserver = new ResizeObserver(refreshSize);
+        mapResizeObserver.observe(container);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('orientationchange', refreshSize);
+        mapResizeListeners.push([window, 'orientationchange', refreshSize]);
+        const viewport = window.visualViewport;
+        if (viewport && typeof viewport.addEventListener === 'function') {
+            const onViewportResize = () => {
+                // Ignore pinch-zoom (scale != 1): Leaflet handles that itself.
+                if (viewport.scale && viewport.scale !== 1) return;
+                refreshSize();
+            };
+            viewport.addEventListener('resize', onViewportResize);
+            mapResizeListeners.push([viewport, 'resize', onViewportResize]);
+        }
+    }
+    refreshSize();
     return map;
 }
 

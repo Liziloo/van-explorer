@@ -247,7 +247,10 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     padding: 20px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
     background: var(--pe-bg);
     font-family: var(--pe-font);
     color: var(--pe-text);
@@ -700,6 +703,7 @@
 @media (max-width: 600px) {
     .parent-app {
         padding: 12px;
+        padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
     }
     .parent-app__panel {
         padding: 18px;

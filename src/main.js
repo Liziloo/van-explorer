@@ -1,5 +1,6 @@
 import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToJourney, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
+import { routePointLatLng, computeLegMetrics, progressAtDistance, closestRouteIndex, legIndexForProgress } from './services/route_progress.js';
 import { fetchRunRoute } from './services/route_service.js';
 import { fetchActiveRunData, normalizeRunToTripView, decodePolyline, renderNoActiveRun } from './services/run_adapter.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -145,8 +146,15 @@ async function runChildApp(options = {}) {
     let lastRouteIndex = null;
     let deadReckoningTimerId = null;
     let cumulativeDistances = [];
+    // Last trusted overall progress fraction (0..1). Used when a GPS fix is
+    // too far from the route to trust for progress/leg updates.
+    let lastProgress = 0;
     const DEAD_RECKONING_MAX_MS = 300000;
     const RECENT_SPEED_MAX_AGE_MS = 120000;
+    // Fixes farther than this from the route geometry are treated as
+    // off-route: they still move the van marker, but never update progress,
+    // the current leg, or the shared run state.
+    const OFF_ROUTE_TRUST_M = 5000;
 
     try {
         const run = await fetchActiveRunData();
@@ -165,50 +173,15 @@ async function runChildApp(options = {}) {
         // reckoning. Called at initial setup and again whenever the route is
         // rerouted or the leg structure changes.
         const recomputeRouteMetrics = () => {
-            // Slice the whole-run route into per-leg points.
-            let legStartIdx = 0;
-            for (const leg of data.trip.legs) {
-                const endStop = data.stops.find(s => s.id === leg.endStopId);
-                let endIdx = routePoints.length - 1;
-                if (endStop) {
-                    let bestDist = Infinity;
-                    for (let i = legStartIdx; i < routePoints.length; i++) {
-                        const pt = routePoints[i];
-                        const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
-                        const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
-                        const d = haversine(endStop.location.latitude, endStop.location.longitude, ptLat, ptLng);
-                        if (d < bestDist) { bestDist = d; endIdx = i; }
-                    }
-                }
-                leg.points = routePoints.slice(legStartIdx, endIdx + 1);
-                legStartIdx = endIdx;
-            }
-
-            // Rebuild legFractions from the per-leg point counts.
-            legFractions = [];
-            let cumulativePoints = 0;
-            const totalPointsAll = routePoints ? routePoints.length : 0;
-            for (let i = 0; i < data.trip.legs.length; i++) {
-                const legPointsEach = data.trip.legs[i].points;
-                const legPointCount = legPointsEach ? legPointsEach.length : 0;
-                cumulativePoints += legPointCount;
-                legFractions.push(totalPointsAll > 0 ? cumulativePoints / totalPointsAll : 1);
-            }
-
-            // Rebuild cumulative distances along routePoints for dead reckoning.
-            cumulativeDistances = [0];
-            if (routePoints && routePoints.length > 0) {
-                for (let i = 1; i < routePoints.length; i++) {
-                    const prev = routePoints[i - 1];
-                    const curr = routePoints[i];
-                    const prevLat = prev.lat !== undefined ? prev.lat : (Array.isArray(prev) ? prev[0] : prev.latitude);
-                    const prevLng = prev.lng !== undefined ? prev.lng : (Array.isArray(prev) ? prev[1] : prev.longitude);
-                    const currLat = curr.lat !== undefined ? curr.lat : (Array.isArray(curr) ? curr[0] : curr.latitude);
-                    const currLng = curr.lng !== undefined ? curr.lng : (Array.isArray(curr) ? curr[1] : curr.longitude);
-                    const dist = haversine(prevLat, prevLng, currLat, currLng);
-                    cumulativeDistances.push(cumulativeDistances[i - 1] + dist);
-                }
-            }
+            const metrics = computeLegMetrics(routePoints, data.stops, data.trip.legs);
+            cumulativeDistances = metrics.cumulativeDistances;
+            legFractions = metrics.legFractions;
+            data.trip.legs.forEach((leg, i) => {
+                const range = metrics.legRanges[i];
+                leg.points = (range && Array.isArray(routePoints))
+                    ? routePoints.slice(range.startIdx, range.endIdx + 1)
+                    : [];
+            });
         };
 
         // Poll for server-side run updates (parent edits, reroutes) and let
@@ -347,57 +320,60 @@ async function runChildApp(options = {}) {
                 let index = loc.index;
                 let totalPoints = loc.totalPoints;
                 let progress;
+                // False when a real GPS fix is too far from the route to be
+                // trusted for progress / leg selection / server sync.
+                let trustFixForProgress = true;
                 if (index !== undefined && loc.routeIndex === undefined) {
-                    // mock mode – progress based on index
-                    progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
+                    // mock mode – distance-based progress along the simulated route
+                    progress = Number.isFinite(loc.distanceFraction)
+                        ? Math.max(0, Math.min(1, loc.distanceFraction))
+                        : (totalPoints > 1 ? index / (totalPoints - 1) : 0);
                 } else if (loc.routeIndex !== undefined) {
                     // dead reckoning – use provided routeIndex
                     index = loc.routeIndex;
                     totalPoints = routePoints ? routePoints.length : 0;
-                    progress = totalPoints > 1 ? index / (totalPoints - 1) : 0;
+                    progress = progressAtDistance(cumulativeDistances, index);
                     currentRouteIndex = index;
                 } else {
-                    // real GPS – find closest route point
+                    // real GPS – find the closest point on the route, but only
+                    // trust it when the fix is actually near the route.
                     if (routePoints && routePoints.length > 0) {
-                        let closestIdx = 0;
-                        let minDist = Infinity;
-                        const locLat = loc.latitude;
-                        const locLng = loc.longitude;
-                        for (let i = 0; i < routePoints.length; i++) {
-                            const pt = routePoints[i];
-                            const ptLat = pt.lat !== undefined ? pt.lat : (Array.isArray(pt) ? pt[0] : pt.latitude);
-                            const ptLng = pt.lng !== undefined ? pt.lng : (Array.isArray(pt) ? pt[1] : pt.longitude);
-                            const d = haversine(locLat, locLng, ptLat, ptLng);
-                            if (d < minDist) {
-                                minDist = d;
-                                closestIdx = i;
-                            }
-                        }
-                        const totalPointsAll = routePoints.length;
+                        const match = closestRouteIndex(routePoints, loc.latitude, loc.longitude);
+                        const closestIdx = match.index >= 0 ? match.index : 0;
+                        const offRoute = !(match.distanceMeters <= OFF_ROUTE_TRUST_M);
                         index = closestIdx;
-                        totalPoints = totalPointsAll;
-                        progress = totalPointsAll > 1 ? closestIdx / (totalPointsAll - 1) : 0;
+                        totalPoints = routePoints.length;
 
-                        // Update speed estimate
-                        const now = loc.timestamp || Date.now();
-                        if (lastGpsTimestamp !== null && lastRouteIndex !== null) {
-                            const dist = cumulativeDistances[closestIdx] - cumulativeDistances[lastRouteIndex];
-                            const dt = (now - lastGpsTimestamp) / 1000;
-                            if (dt > 0 && dist >= 0) {
-                                const speed = dist / dt;
-                                const alpha = 0.3;
-                                if (estimatedSpeedMps === null) {
-                                    estimatedSpeedMps = speed;
-                                } else {
-                                    estimatedSpeedMps = alpha * speed + (1 - alpha) * estimatedSpeedMps;
+                        if (offRoute) {
+                            // A poor/cold/off-route fix must not jump the leg
+                            // or write bogus progress to the server: keep the
+                            // last trusted progress.
+                            trustFixForProgress = false;
+                            progress = lastProgress;
+                        } else {
+                            progress = progressAtDistance(cumulativeDistances, closestIdx);
+
+                            // Update speed estimate
+                            const now = loc.timestamp || Date.now();
+                            if (lastGpsTimestamp !== null && lastRouteIndex !== null) {
+                                const dist = cumulativeDistances[closestIdx] - cumulativeDistances[lastRouteIndex];
+                                const dt = (now - lastGpsTimestamp) / 1000;
+                                if (dt > 0 && dist >= 0) {
+                                    const speed = dist / dt;
+                                    const alpha = 0.3;
+                                    if (estimatedSpeedMps === null) {
+                                        estimatedSpeedMps = speed;
+                                    } else {
+                                        estimatedSpeedMps = alpha * speed + (1 - alpha) * estimatedSpeedMps;
+                                    }
                                 }
                             }
+                            currentRouteIndex = closestIdx;
+                            lastGpsTimestamp = now;
+                            lastRouteIndex = closestIdx;
                         }
-                        currentRouteIndex = closestIdx;
-                        lastGpsTimestamp = now;
-                        lastRouteIndex = closestIdx;
 
-                        // Stop dead reckoning if running
+                        // Stop dead reckoning if running (real fixes are flowing)
                         if (deadReckoningTimerId !== null) {
                             clearInterval(deadReckoningTimerId);
                             deadReckoningTimerId = null;
@@ -408,6 +384,7 @@ async function runChildApp(options = {}) {
                         progress = 0;
                     }
                 }
+                if (trustFixForProgress) lastProgress = progress;
                 // Look ahead along the route (next point, else this leg's end stop) so the
                 // van marker can face its direction of travel.
                 let nextLng = null;
@@ -436,13 +413,16 @@ async function runChildApp(options = {}) {
                     vanIcon.style.left = progressPercent + '%';
                 }
 
-                // Determine current leg using progress fraction
-                let newLegIdx = legs.length - 1;
-                for (let i = 0; i < legFractions.length; i++) {
-                    if (progress < legFractions[i]) {
-                        newLegIdx = i;
-                        break;
-                    }
+                // Determine current leg using progress fraction. An untrusted
+                // (off-route) fix never changes the leg, and a single fix can
+                // advance at most one leg forward / never move it backwards.
+                let newLegIdx = legIndexForProgress(progress, legFractions);
+                if (!trustFixForProgress) {
+                    newLegIdx = currentLegIndex;
+                } else if (newLegIdx < currentLegIndex) {
+                    newLegIdx = currentLegIndex;
+                } else if (newLegIdx > currentLegIndex + 1) {
+                    newLegIdx = currentLegIndex + 1;
                 }
 
                 if (newLegIdx !== currentLegIndex) {
@@ -511,17 +491,21 @@ async function runChildApp(options = {}) {
 
                 // Sync runtime state + sustained-deviation reroute (server-side).
                 // Never write GPS state or trigger reroutes from dead-reckoned
-                // estimates or from simulated Demo Mode positions.
+                // estimates, simulated Demo Mode positions, or untrusted
+                // off-route fixes (an off-route fix still feeds the deviation
+                // detector so a sustained detour can trigger a reroute).
                 if (runSync && !isEstimate && !isDemoMode) {
-                    const gpsAtMs = loc.timestamp || Date.now();
-                    runSync.syncRuntimeState({
-                        last_lat: loc.latitude,
-                        last_lng: loc.longitude,
-                        last_gps_at: new Date(gpsAtMs).toISOString(),
-                        progress,
-                        cur_leg: currentLeg?.id ?? null,
-                        cur_stop: targetStop?.id ?? null,
-                    }).catch(err => console.warn('State sync failed:', err));
+                    if (trustFixForProgress) {
+                        const gpsAtMs = loc.timestamp || Date.now();
+                        runSync.syncRuntimeState({
+                            last_lat: loc.latitude,
+                            last_lng: loc.longitude,
+                            last_gps_at: new Date(gpsAtMs).toISOString(),
+                            progress,
+                            cur_leg: currentLeg?.id ?? null,
+                            cur_stop: targetStop?.id ?? null,
+                        }).catch(err => console.warn('State sync failed:', err));
+                    }
                     runSync.checkDeviationAndReroute(
                         { ...loc, speedMps: estimatedSpeedMps ?? loc.speedMps ?? loc.speed },
                         routePoints,
@@ -586,17 +570,39 @@ function initMockTracking() {
     if (stopTracking) {
         stopTracking();
     }
-    // startTracking refuses to run without a known position (it must not
-    // fabricate one for automatic fallback). Manual Demo Mode is different:
-    // start from the last known coords, or from the route origin when no fix
-    // has ever arrived (e.g. GPS unavailable at first load).
-    const startPoint = lastCoords
-        ? { lat: lastCoords.latitude, lng: lastCoords.longitude }
-        : (Array.isArray(routePoints) && routePoints[0] ? { lat: routePoints[0].lat, lng: routePoints[0].lng } : null);
+    // Demo Mode is a deterministic simulation: always start at the beginning
+    // of the trip (route origin), never from a possibly stale/off-route GPS
+    // fix, and reset the leg/map view to match. startTracking refuses to run
+    // without a position, so derive the origin from the route geometry (or
+    // the first stop when geometry is unavailable).
+    lastCoords = null;
+    lastProgress = 0;
+    currentRouteIndex = 0;
+    isTrackingVan = false;
+    const originSource = tripStartStop?.location
+        || (Array.isArray(routePoints) && routePoints[0])
+        || data?.stops?.[0]?.location
+        || null;
+    const origin = routePointLatLng(originSource);
+    const startPoint = origin ? { lat: origin[0], lng: origin[1] } : null;
+
+    currentLegIndex = 0;
+    const startLoc = startPoint ? { latitude: startPoint.lat, longitude: startPoint.lng } : null;
+    setCurrentVanCoords(startLoc);
+    if (map && data) {
+        if (startLoc) updateVanMarker(map, startLoc, null);
+        updateMapView(
+            map, data, 0, discoveredIds, routePoints,
+            data.trip.legs[0]?.points, userChoices, startLoc,
+            handlePoiDiscovery, onSelectChoice
+        );
+    }
+
     stopTracking = startTracking(
         routePoints,
         handleLocationUpdate,
-        { speedMultiplier: 20 },
+        // Demo Mode runs the whole route: no dead-reckoning duration cap.
+        { speedMultiplier: 20, maxDurationMs: Number.POSITIVE_INFINITY },
         startPoint
     );
 }

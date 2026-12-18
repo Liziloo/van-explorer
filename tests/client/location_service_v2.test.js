@@ -418,3 +418,40 @@ test('integration: GPS recovery reconciles a dead-reckoned position to the real 
   assert.deepEqual(reconciled, { latitude: 0, longitude: 0.02, accuracy: 15, timestamp: T0 + 600 });
 });
 
+// ---------------------------------------------------------------------------
+// Distance-based progress + no-cap demo mode (startTracking)
+// ---------------------------------------------------------------------------
+
+test('startTracking emits a monotonically increasing distanceFraction ending at 1', (t) => {
+  const timers = enableFakeTimers(t);
+  const updates = [];
+  // 2 segments of 0.01 deg at 0.0005 step -> 20 + 20 interpolated steps + final point.
+  const stop = startTracking(ROUTE, (loc) => updates.push(loc), { maxDurationMs: 60_000 }, START);
+  timers.tick(200 * 41);
+
+  assert.equal(updates[0].distanceFraction, 0);
+  for (let i = 1; i < updates.length; i++) {
+    assert.ok(updates[i].distanceFraction >= updates[i - 1].distanceFraction, 'fraction never decreases');
+  }
+  assert.equal(updates.at(-1).distanceFraction, 1, 'last point is 100% of the simulated route');
+  stop();
+});
+
+test('maxDurationMs: Infinity is honoured (no 300 s dead-reckoning cap)', (t) => {
+  const timers = enableFakeTimers(t);
+  const updates = [];
+  const stop = startTracking(
+    ROUTE,
+    (loc) => updates.push(loc),
+    { speedMultiplier: 20, maxDurationMs: Number.POSITIVE_INFINITY },
+    START,
+  );
+
+  timers.tick(100);
+  assert.equal(updates.length, 1);
+
+  timers.tick(300_100); // past the default 300_000 ms cap
+  assert.ok(updates.length > 3000, `still ticking after 300 s (got ${updates.length})`);
+  stop();
+});
+

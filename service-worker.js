@@ -51,6 +51,7 @@ const APP_SHELL = [
   './src/services/map_config.js',
   './src/services/map_service.js',
   './src/services/offline_store.js',
+  './src/services/route_progress.js',
   './src/services/route_service.js',
   './src/services/run_adapter.js',
   './src/services/run_sync.js',

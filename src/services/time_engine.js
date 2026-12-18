@@ -1,11 +1,29 @@
+function pluralizeName(name) {
+    // Already plural-looking (e.g. "Bluey episodes") — leave as-is.
+    if (/s$/i.test(name)) return name;
+    // Sibilant endings take -es (e.g. "Box" → "Boxes", "Dish" → "Dishes").
+    if (/(?:x|z|ch|sh)$/i.test(name)) return `${name}es`;
+    // Consonant + y → ies (e.g. "Story" → "Stories"); vowel + y → +s ("Bluey" → "Blueys").
+    if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+    return `${name}s`;
+}
+
+function singularizeName(name) {
+    if (/(?:xes|zes|ches|shes)$/i.test(name)) return name.slice(0, -2);
+    if (/s$/i.test(name)) return name.slice(0, -1);
+    return name;
+}
+
 export function formatClockTime(seconds) {
     const minutes = Math.round(seconds / 60);
     if (minutes < 60) {
-        return `${minutes} mins`;
+        return `${minutes} ${minutes === 1 ? 'min' : 'mins'}`;
     }
     const hours = Math.floor(minutes / 60);
     const remainingMinutes = minutes % 60;
-    return `${hours} hr ${remainingMinutes} min`;
+    const hrLabel = hours === 1 ? 'hr' : 'hrs';
+    const minLabel = remainingMinutes === 1 ? 'min' : 'mins';
+    return `${hours} ${hrLabel} ${remainingMinutes} ${minLabel}`;
 }
 
 export function formatKidTime(seconds, timeReferences = []) {
@@ -46,11 +64,9 @@ export function formatKidTime(seconds, timeReferences = []) {
 
     // Build human‑readable string with proper plurals
     const parts = selectedUnits.map(({ ref, count }) => {
-        let name = ref.name;
-        // For count===1, derive singular by stripping trailing 's' if present
-        if (count === 1 && name.endsWith('s')) {
-            name = name.slice(0, -1);
-        }
+        // Names may be stored singular ("Bluey Episode") or plural
+        // ("Bluey episodes"): match the form to the count.
+        const name = count === 1 ? singularizeName(ref.name) : pluralizeName(ref.name);
         return `${count} ${name}`;
     });
 

@@ -321,8 +321,10 @@ The app supports two location modes:
 
 ### Progress Calculation
 
-- **Mock mode**: Progress is derived directly from the `index` / `totalPoints` ratio.
-- **Real GPS mode**: Progress is determined by finding the closest point in the pre‑fetched route geometry (`routePoints`) using a Haversine distance scan. The resulting index is used to compute overall trip progress and determine the current leg.
+- **Distance-based metrics**: Overall progress, ribbon milestones, and leg boundaries are measured by cumulative distance along the route geometry (`src/services/route_progress.js`), not raw point counts, so uneven geometry density does not skew leg boundaries.
+- **Demo Mode**: Always starts at the beginning of the trip (route origin) and runs the whole route without a dead-reckoning duration cap; progress is distance-based.
+- **Real GPS mode**: Progress is determined by finding the closest point in the pre‑fetched route geometry (`routePoints`) using a Haversine distance scan. A fix more than 5 km off the route still moves the van marker but never changes progress/leg or syncs run state; leg changes only advance one leg at a time and never move backwards.
+- **Dead reckoning**: Advances along the route by distance (cumulative distances) rather than point index.
 
 ### Dead Reckoning
 

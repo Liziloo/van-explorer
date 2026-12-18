@@ -1,3 +1,5 @@
+import { haversineMeters } from '../../shared/geo_utils.js';
+
 let lastKnownPosition = null;
 
 const DEFAULT_MAX_STALE_MS = 120000;
@@ -61,8 +63,11 @@ export function startTracking(routePoints, onLocationUpdate, options = {}, start
     const safeStep = Math.max(0.0001, stepDeg);
     // Dead reckoning is only trustworthy for a bounded outage; after
     // maxDurationMs it stops advancing (and clears itself) instead of
-    // drifting indefinitely along the route.
-    const maxDurationMs = resolveNonNegativeMs(options.maxDurationMs, DEFAULT_MAX_DURATION_MS);
+    // drifting indefinitely along the route. Demo Mode may pass Infinity to
+    // run without a cap.
+    const maxDurationMs = options.maxDurationMs === Number.POSITIVE_INFINITY
+        ? Number.POSITIVE_INFINITY
+        : resolveNonNegativeMs(options.maxDurationMs, DEFAULT_MAX_DURATION_MS);
     const startedAt = Date.now();
     const baseIntervalMs = 2000;
     const intervalMs = Math.max(50, baseIntervalMs / safeSpeed);
@@ -70,6 +75,16 @@ export function startTracking(routePoints, onLocationUpdate, options = {}, start
     // Build route starting from startPoint
     const fullRoute = [startPoint, ...routePoints];
     const interpolated = interpolatePoints(fullRoute, safeStep);
+    // Cumulative distance along the interpolated route so callers can derive
+    // distance-based progress instead of a raw point-count ratio.
+    const cumulative = [0];
+    for (let i = 1; i < interpolated.length; i++) {
+        cumulative.push(cumulative[i - 1] + haversineMeters(
+            interpolated[i - 1].lat, interpolated[i - 1].lng,
+            interpolated[i].lat, interpolated[i].lng,
+        ));
+    }
+    const totalDistance = cumulative.length > 0 ? cumulative[cumulative.length - 1] : 0;
     let index = 0;
 
     const intervalId = setInterval(() => {
@@ -95,7 +110,8 @@ export function startTracking(routePoints, onLocationUpdate, options = {}, start
             latitude: pt.lat,
             longitude: pt.lng,
             index: idx,
-            totalPoints: interpolated.length
+            totalPoints: interpolated.length,
+            distanceFraction: totalDistance > 0 ? cumulative[idx] / totalDistance : 0
         });
     }, intervalMs);
 
