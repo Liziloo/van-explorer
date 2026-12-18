@@ -29,6 +29,8 @@ The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-expl
 
 > **HTTPS matters for real trips:** browsers only expose GPS — and the offline service worker / PWA install — on `https://` origins or `http://localhost`. On a phone hitting a plain-HTTP LAN address, GPS is unavailable; put the app behind HTTPS (reverse proxy with a real certificate, or e.g. Tailscale Serve) or use the manual Demo Mode for a simulated drive. Demo Mode is entered manually only and never writes discoveries to the server.
 
+> **Getting devices ready for a trip:** see [`docs/device-setup.md`](docs/device-setup.md) for per-device steps (iPad/Safari, Kindle Fire/Silk, Android/Chrome), the pre-drive smoke test, and what the on-screen GPS/offline messages mean. Planned upgrades and improvements are tracked in [`docs/upgrade-backlog.md`](docs/upgrade-backlog.md).
+
 ## Key Features
 
 - **Interactive Trip Map:** Powered by Leaflet, displaying the entire trip route, completed segments, current location via browser GPS, major destinations, and discovery markers.
@@ -271,7 +273,8 @@ van-explorer/
 │   │                            #   0003_settings.sql, 0004_images_exact_target.sql, 0005_run_pois_status.sql
 │   └── scripts/           # create_user.js, import_v1_trip.js, stamp_sw.js, backup_db.sh
 ├── data/                    # Local persistent data (git-ignored DB/uploads): app.db, uploads/, sample-trip.json
-├── docs/                    # architecture.md, spec-api.md, spec-db.md, build-plan.md
+├── docs/                    # architecture.md, spec-api.md, spec-db.md, build-plan.md,
+│   │                            #   phase12-verification.md, device-setup.md, upgrade-backlog.md
 ├── tests/                   # node --test suites: server/, client/, shared/, plus legacy root tests
 ├── Dockerfile / docker-compose.yml / docker-entrypoint.sh / .dockerignore
 ├── .env.example             # Copy to .env; never commit a real .env
