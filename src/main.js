@@ -1,6 +1,6 @@
 import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToJourney, centerOnVan, isProgrammaticMapMove, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
-import { routePointLatLng, computeLegMetrics, progressAtDistance, closestRouteIndex, legIndexForProgress } from './services/route_progress.js';
+import { routePointLatLng, computeLegMetrics, progressAtDistance, closestRouteIndex, legIndexForProgress, buildStopRoute, routeStartsNear } from './services/route_progress.js';
 import { fetchRunRoute } from './services/route_service.js';
 import { fetchActiveRunData, normalizeRunToTripView, decodePolyline, renderNoActiveRun } from './services/run_adapter.js';
 import { formatClockTime, formatKidTime } from './services/time_engine.js';
@@ -580,8 +580,8 @@ function initMockTracking() {
     // Demo Mode is a deterministic simulation: always start at the beginning
     // of the trip (route origin), never from a possibly stale/off-route GPS
     // fix, and reset the leg/map view to match. startTracking refuses to run
-    // without a position, so derive the origin from the route geometry (or
-    // the first stop when geometry is unavailable).
+    // without a position, so derive the origin from the trip's first stop (or
+    // the route origin when geometry is unavailable).
     lastCoords = null;
     lastProgress = 0;
     currentRouteIndex = 0;
@@ -592,6 +592,19 @@ function initMockTracking() {
         || null;
     const origin = routePointLatLng(originSource);
     const startPoint = origin ? { lat: origin[0], lng: origin[1] } : null;
+
+    // A mid-trip reroute can leave the stored route geometry starting after
+    // the trip origin (or at the end of the first leg). Demo Mode must cover
+    // the whole trip from the beginning, otherwise the first tick's leg
+    // calculation jumps straight to a later leg. Fall back to a deterministic
+    // stop-to-stop route when the stored geometry doesn't start at the origin.
+    if (origin && !routeStartsNear(routePoints, { latitude: origin[0], longitude: origin[1] })) {
+        const fallbackRoute = buildStopRoute(data?.stops);
+        if (fallbackRoute.length > 1) {
+            routePoints = fallbackRoute;
+            recomputeRouteMetrics();
+        }
+    }
 
     currentLegIndex = 0;
     const startLoc = startPoint ? { latitude: startPoint.lat, longitude: startPoint.lng } : null;

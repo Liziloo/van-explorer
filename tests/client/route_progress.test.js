@@ -11,6 +11,8 @@ import {
     closestRouteIndex,
     computeLegMetrics,
     legIndexForProgress,
+    buildStopRoute,
+    routeStartsNear,
 } from '../../src/services/route_progress.js';
 
 const lineRoute = (n, step = 0.01) =>
@@ -98,4 +100,24 @@ test('legIndexForProgress maps progress to leg boundaries', () => {
     assert.equal(legIndexForProgress(0.7, fractions), 2);
     assert.equal(legIndexForProgress(1, fractions), 2);
     assert.equal(legIndexForProgress(0.5, []), 0);
+});
+
+test('buildStopRoute returns stop locations in order, skipping invalid/duplicate points', () => {
+    const route = buildStopRoute([
+        { location: { latitude: 1, longitude: 2 } },
+        { location: { latitude: 1, longitude: 2 } },
+        { location: { latitude: NaN, longitude: 2 } },
+        null,
+        { location: { latitude: 3, longitude: 4 } },
+    ]);
+    assert.deepEqual(route, [{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }]);
+    assert.deepEqual(buildStopRoute([]), []);
+});
+
+test('routeStartsNear checks the route origin against the trip start', () => {
+    const route = [{ lat: 40.11, lng: -81.55 }, { lat: 41.4, lng: -75.66 }];
+    assert.equal(routeStartsNear(route, { latitude: 40.11, longitude: -81.55 }), true);
+    assert.equal(routeStartsNear(route, { latitude: 39.2, longitude: -84.51 }), false);
+    assert.equal(routeStartsNear([], { latitude: 0, longitude: 0 }), false);
+    assert.equal(routeStartsNear(route, null), false);
 });

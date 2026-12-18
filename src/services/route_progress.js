@@ -144,3 +144,39 @@ export function legIndexForProgress(progress, legFractions) {
     }
     return legFractions.length - 1;
 }
+
+/**
+ * Straight-line route through the stops in journey order (consecutive
+ * duplicate points removed). Used as the deterministic Demo Mode route when
+ * the stored route geometry does not cover the trip from its origin (e.g.
+ * after a mid-trip reroute, or when no geometry exists).
+ * @param {Array<{location?:{latitude:number,longitude:number}}>} stops
+ * @returns {Array<{lat:number,lng:number}>}
+ */
+export function buildStopRoute(stops) {
+    const points = [];
+    for (const stop of (Array.isArray(stops) ? stops : [])) {
+        const loc = stop && stop.location;
+        if (!loc || !Number.isFinite(loc.latitude) || !Number.isFinite(loc.longitude)) continue;
+        const last = points[points.length - 1];
+        if (last && last.lat === loc.latitude && last.lng === loc.longitude) continue;
+        points.push({ lat: loc.latitude, lng: loc.longitude });
+    }
+    return points;
+}
+
+/**
+ * True when the route's first point is within maxMeters of `location`
+ * (accepts {latitude, longitude} or {lat, lng}; falls back to the route's
+ * second point if the first is invalid).
+ */
+export function routeStartsNear(routePoints, location, maxMeters = 1000) {
+    if (!Array.isArray(routePoints) || routePoints.length === 0) return false;
+    const target = routePointLatLng(location);
+    if (!target) return false;
+    let first = routePointLatLng(routePoints[0]);
+    if (!first) first = routePointLatLng(routePoints[1] ?? null);
+    if (!first) return false;
+    const limit = Number.isFinite(maxMeters) && maxMeters >= 0 ? maxMeters : 1000;
+    return haversineMeters(first[0], first[1], target[0], target[1]) <= limit;
+}
