@@ -22,6 +22,8 @@ references), the proposed scope, open decisions, and how to verify when done.
 | U-001 | Per-user discovery and choice state | idea | high |
 | U-002 | iPad / Kindle / mobile compatibility and parent setup guide | in progress (Scope A done) | high |
 | U-003 | Parent trip preview map | idea | medium |
+| U-004 | Configurable default POI unlock radius | idea | low |
+| U-005 | Reusable library for POIs, stops and other trip content | idea | medium |
 | — | _Parked ideas_ (unscoped, see end of doc) | idea | — |
 
 ---
@@ -317,6 +319,219 @@ route — until a run is started and the Child View is opened on a device.
 - Preview fits on load and via "Fit trip"; usable at iPad-width and phone-width
   viewports.
 - `npm test` passes (including the service-worker shell test).
+
+---
+
+## U-004 — Configurable default POI unlock radius
+
+**Status:** idea · **Priority:** low · **Area:** server (settings, validation, importer), client (POI editor, discovery)
+
+### Problem
+
+The default POI unlock radius is hardcoded as **500 m** in the parent POI editor, the
+server-side POI validation, and the client discovery fallback, while the V1 importer
+creates POIs with **3 000 m** (15 000 m for `major`/`highway_visible`). A family that
+wants a different default — e.g. a larger radius for a short driving trip where stops
+come up fast, or a smaller one for a walking trip — has to change every POI by hand in
+the POI editor. The mismatch also means an imported POI and a manually created POI get
+different defaults.
+
+### Current behaviour (as of this writing)
+
+- `src/parent/poi_editor.js:22` — `const DEFAULT_RADIUS = 500;`, used to prefill the
+  "Unlock radius (m)" input for new POIs and to display a fallback (`:39, 53`).
+- `server/services/trip_validation.js:169` — `validatePoiInput` defaults
+  `unlock_radius_m` to `500` when the field is omitted on create (must be a positive
+  integer).
+- `src/services/discovery_service.js:3, 15-17` — `DEFAULT_UNLOCK_RADIUS_M = 500` fallback
+  when a POI/run_poi has no positive-integer radius.
+- `server/scripts/import_v1_trip.js:49-50, 67` — importer uses 3 000 m, or 15 000 m for
+  major/highway-visible POIs.
+- Schema stores the radius per row (`pois.unlock_radius_m`, `run_pois.unlock_radius_m`
+  copied at run start); there is already a generic key/value settings table
+  `app_settings` (`server/db/migrations/0003_settings.sql`) used by `theme_service.js`
+  for keys like `theme`, so no schema change is strictly required for an app-wide
+  setting.
+- No settings API exists yet apart from the theme routes; `GET /api/config` returns
+  env/appVersion/tileUrl only (`server/app.js`).
+
+### Desired behaviour
+
+- The default unlock radius for new POIs is configurable (by a parent) instead of being
+  hardcoded, with the current 500 m preserved as the default so existing behaviour does
+  not change unless someone edits the setting.
+- New POIs created from the parent editor prefill the configured radius; POIs created
+  via the API without `unlock_radius_m` get the configured default; the importer's
+  default uses the configured value too (keeping its "major" multiplier configurable or
+  documented).
+- Existing POIs keep their stored `unlock_radius_m` (no silent rewrite), and the child
+  discovery logic still honours each POI's stored radius.
+- Changing the default is a parent-only action; children cannot change it.
+
+### Proposed scope
+
+1. **Setting storage/API:**
+   - Store `poi_default_unlock_radius_m` in `app_settings` (positive integer,
+     optionally bounded, e.g. 1–50 000 m; consider a separate key for the importer's
+     major-POI radius).
+   - Expose the effective value read-only where it is needed (e.g. include it in
+     `GET /api/config` or the theme/settings read), and add a parent-only
+     `PATCH /api/settings` (or a scoped route) to update it, following the
+     `theme_routes.js` validation/error pattern.
+2. **Server validation / importer:**
+   - Make `validatePoiInput` use the configured default on create (pass it in, or look
+     it up once in the route/service layer) while keeping explicit values and partial
+     updates unchanged.
+   - Update `import_v1_trip.js` to read the configured default (and optionally accept a
+     CLI flag for one-off imports).
+3. **Client:**
+   - `poi_editor.js`: replace the constant with the configured default for the form
+     prefill and list display; update parent UI copy to explain it's a default.
+   - `discovery_service.js`: keep the configured fallback in sync (or confirm all
+     run_pois rows always carry a positive radius so the fallback is only defensive).
+   - Optionally add the setting to the Parent Manager (e.g. beside Theme or in a small
+     Settings area).
+4. **Tests:** update `tests/server/trip_validation.test.js` / POI route tests for the
+   configured default; add settings read/write tests (parent allowed, child 403,
+   invalid values 400); client tests for `poi_editor` default prefill and
+   `discovery_service` fallback.
+
+### Open decisions
+
+- Scope of the setting: app-wide (recommended first), per-trip, or per-category
+  (e.g. different default for `roadside_curiosity` vs `major`)?
+- Do we keep the importer's 3 000 m / 15 000 m behaviour or align it with the configured
+  default?
+- Should there be a "apply to existing POIs" bulk action, or only affect newly created
+  POIs?
+- Bounds/UX for the value (e.g. 1–50 000 m, warn when very large so every marker unlocks
+  from far away).
+
+### Verification
+
+- Change the default to a new value in the parent UI → a newly added POI prefills and
+  saves that radius; an API-created POI without `unlock_radius_m` receives it; existing
+  POIs are unchanged; child role cannot change the setting.
+- Importer run after changing the setting uses the new default (per the decided option).
+- `npm test` passes.
+
+---
+
+## U-005 — Reusable library for POIs, stops and other trip content
+
+**Status:** idea · **Priority:** medium · **Area:** server (schema/API/copy service), client (parent editors + library UI)
+
+### Problem
+
+Every stop, POI, choice group, choice, and image belongs to exactly one trip. Families
+tend to reuse the same places across trips — grandparents' house, a favourite diner,
+regular highway curiosities, a standard "overnight stop" or choice prompt. Today the only
+way to reuse anything is **Duplicate** on an entire trip (then delete everything not
+wanted) or re-enter it by hand; there is no way to save an individual POI/stop and add
+it to another trip later.
+
+### Current behaviour (as of this writing)
+
+- Definition rows are strictly trip-scoped: `legs.trip_id NOT NULL`,
+  `stops.leg_id NOT NULL`, `pois.trip_id NOT NULL`, `choice_groups.stop_id`,
+  `choices.group_id`, and images target exactly one stop/poi/choice
+  (`docs/spec-db.md §2`, `server/db/migrations/0001_init.sql`), all cascading from the
+  trip.
+- The only copy path is whole-trip duplication: `duplicateTrip()`
+  (`server/repositories/trip_content_repository.js:215-…`) deep-copies legs, stops,
+  POIs, choice groups, choices, and trip-specific time references (it does **not** copy
+  images), exposed as `POST /api/trips/:id/duplicate`
+  (`server/routes/trip_routes.js:174-188`) and the Trip List **Duplicate** button
+  (`src/parent/trip_list.js:68, 131-142`).
+- There is a precedent for a shared catalogue: `time_references.trip_id IS NULL` marks
+  shared entries, returned alongside trip-specific ones
+  (`trip_content_repository.js:113-120, 206-207`, `docs/spec-api.md:82-83`).
+- `server/scripts/import_v1_trip.js` is a one-off per-trip JSON import path, not a
+  reusable library.
+- No library/template tables or API endpoints exist, and there is no endpoint to copy a
+  single stop/POI between trips.
+
+### Desired behaviour
+
+- A parent can **save** a stop or POI (and, later, a choice group / leg) to a reusable
+  library from the trip editor, and **add** a library item to any trip at a chosen place
+  (leg for POIs/stops, stop for choice groups), without leaving the trip editor.
+- Adding a library item creates an independent copy in the destination trip, so editing
+  it in one trip (or editing the library entry) does not change existing trips or
+  already-started runs — matching the existing rule that definition rows are never
+  rewritten by live edits.
+- Items carry everything needed to use them: coordinates, description, trivia, category,
+  `unlock_radius_m`, `stop_type`, ordering hints, and — per decision — images.
+- Library management (list, rename, delete) is available to parents; children cannot
+  change library content (their existing read-only/trip-view behaviour is unaffected).
+- Existing trips, runs, duplicate-trip behaviour, and the V1 importer continue to work
+  unchanged.
+
+### Proposed design (to refine before implementation)
+
+1. **Data model (new migration, numbered after U-001's if both land):** choose one of:
+   - **Option A — dedicated library tables (recommended):** `library_pois`,
+     `library_stops`, `library_choice_groups`/`library_choices` (or a simple
+     `kind` + JSON payload table if we prefer minimal schema), with `created_by`/
+     `updated_at` and an optional `source_trip_id` for provenance. Images either have
+     library-target columns or are copied on instantiate.
+   - **Option B — reuse existing tables with `trip_id NULL`:** requires nullable
+     `trip_id` on `pois`, nullable `leg_id`/no-leg handling on `stops`, plus filtering
+     every existing list/ownership query — more invasive and riskier for run/duplication
+     logic. Prefer Option A.
+2. **API (update `docs/spec-api.md`):**
+   - `GET /api/library` (auth) — list library items (kind, name, short summary).
+   - Parent-only mutations: e.g. `POST /api/library` with `{ kind, source_id }` to
+     snapshot an existing trip item (and/or `{ kind, ...fields }` to create directly),
+     `PATCH /api/library/:id`, `DELETE /api/library/:id`.
+   - Parent-only instantiate: either `POST /api/trips/:id/library/:itemId` with
+     placement (`leg_id`, `sort_order`; or `stop_id` for choice groups), or add
+     `from_library_id` support to the existing stop/POI create routes.
+   - Ownership: single-family deployment today; enforce `requireParent` on all writes
+     and reuse the trip-ownership check when snapshotting from a trip. Keep the copy
+     inside one transaction so a failure leaves no partial rows.
+3. **Copy semantics:** on instantiate, deep-copy the definition row (stops also copy
+   their choice groups/choices; POIs copy `trivia`, `unlock_radius_m`, etc.). Decide
+   image handling: copy image rows + files through `image_service` (new ids, same
+   files) or let library items reference images and copy on insert; verify the
+   "exactly one target" image invariant either way.
+4. **Client UI:**
+   - Stop editor and POI editor: **Save to library** button (snapshots the saved item);
+     optionally **Add to another trip…** picker.
+   - Stops/POIs tabs (or a new **Library** tab in the parent workspace): **Add from
+     library** flow that picks destination leg/stop and appends at the end (reorderable
+     as usual), plus a library list with Edit/Delete.
+   - Errors surface inline via `errorText()` like the existing editors; new module(s)
+     added to `APP_SHELL` in `service-worker.js`.
+5. **Tests:** server tests for library CRUD (parent allowed / child 403), snapshot from
+   a trip (including ownership check and "source trip unchanged"), instantiate into a
+   target trip (fields copied, source and library unchanged, choices/images as
+   decided), and a regression test that `duplicateTrip` and run creation are unaffected.
+   Client tests for the pure payload/placement helpers.
+
+### Open decisions
+
+- **Copy-on-insert vs live templates:** snapshots (recommended, keeps history/runs
+  stable) or linked library entries that update all trips when edited?
+- **Scope of types:** POIs and stops first? Include choice groups/choices, whole legs,
+  and images now or as follow-ups? (Time references are already shareable.)
+- **Images:** copy image rows/files on instantiate, or leave images trip-local?
+- **UI placement:** buttons inside the existing editors vs a dedicated Library screen/tab
+  — or both?
+- **Deletion/renaming:** deleting a library item must not affect trips that already
+  copied it; deleting a trip that was the snapshot source must keep the library entry
+  (recommend copying all fields at snapshot time, `source_trip_id` set NULL).
+
+### Verification
+
+- Save a POI (and a stop with a choice group) from Trip A → it appears in the library.
+- Add the library POI to a leg of Trip B → independent row with same fields; edit it in
+  Trip B → Trip A and the library entry are unchanged; edit/delete the library entry →
+  Trip B is unchanged.
+- Images (if in scope) display correctly on the copied item and are cleaned up on
+  delete.
+- Child account cannot create/update/delete library items (403); Duplicate trip and
+  starting a run on Trip B still work; `npm test` passes.
 
 ---
 

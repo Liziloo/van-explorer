@@ -1,4 +1,4 @@
-import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToLeg, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
+import { initMap, updateVanMarker, markAsDiscovered, updateMapView, fitToJourney, setCurrentVanCoords, refreshPoiMarkers } from './services/map_service.js';
 import { startTracking, startRealTracking } from './services/location_service.js';
 import { fetchRunRoute } from './services/route_service.js';
 import { fetchActiveRunData, normalizeRunToTripView, decodePolyline, renderNoActiveRun } from './services/run_adapter.js';
@@ -641,8 +641,12 @@ if (USE_REAL_GPS) {
         const journeyBtn = document.getElementById('show-journey');
         if (journeyBtn) {
             journeyBtn.addEventListener('click', () => {
-                if (map && data && currentLegIndex !== undefined) {
-                    fitToLeg(map, data, currentLegIndex);
+                // Stop auto-follow first: otherwise the next Find Van location
+                // update snaps the map straight back to the van and this button
+                // appears to do nothing.
+                isTrackingVan = false;
+                if (map && data) {
+                    fitToJourney(map, data, routePoints, lastCoords);
                 }
             });
         }

@@ -206,6 +206,18 @@ export function updateMapView(map, data, legIndex, discoveredIds, routePoints, l
     }
 }
 
+function routePointToLatLng(point) {
+    if (!point) return null;
+    if (Array.isArray(point)) return [point[0], point[1]];
+    if (point.latitude !== undefined) return [point.latitude, point.longitude];
+    if (point.lat !== undefined) return [point.lat, point.lng];
+    return null;
+}
+
+function isValidLatLng(ll) {
+    return Array.isArray(ll) && Number.isFinite(ll[0]) && Number.isFinite(ll[1]);
+}
+
 export function fitToLeg(map, data, legIndex) {
     const leg = data.trip.legs[legIndex];
     if (!leg) return;
@@ -217,6 +229,40 @@ export function fitToLeg(map, data, legIndex) {
         [endStop.location.latitude, endStop.location.longitude]
     );
     map.fitBounds(bounds, { padding: [70, 70], animate: true });
+}
+
+/**
+ * Frame the whole journey on the map: every point of the run's route
+ * geometry (or every stop when no geometry is available), plus the van's
+ * current position so the child always sees where they are on the trip.
+ *
+ * Returns false when there is nothing to fit (no map / no valid coordinates)
+ * and true once the view has been updated.
+ */
+export function fitToJourney(map, data, routePoints = null, currentLocation = null) {
+    if (!map) return false;
+    const coords = [];
+    if (Array.isArray(routePoints)) {
+        for (const point of routePoints) {
+            const ll = routePointToLatLng(point);
+            if (isValidLatLng(ll)) coords.push(ll);
+        }
+    }
+    if (coords.length === 0 && Array.isArray(data?.stops)) {
+        for (const stop of data.stops) {
+            const ll = routePointToLatLng(stop?.location);
+            if (isValidLatLng(ll)) coords.push(ll);
+        }
+    }
+    const van = routePointToLatLng(currentLocation);
+    if (isValidLatLng(van)) coords.push(van);
+    if (coords.length === 0) return false;
+    if (coords.length === 1) {
+        map.setView(coords[0], 15);
+        return true;
+    }
+    map.fitBounds(L.latLngBounds(coords), { padding: [70, 70], animate: true });
+    return true;
 }
 
 export function markAsDiscovered(poiId) {
