@@ -10,7 +10,7 @@ van-explorer/
 ├── index.html, src/, styles/, service-worker.js # vanilla ES6 + Leaflet client (repo root)
 ├── server/ # Node+Express+better-sqlite3; serves /api/_ and the static frontend
 │ ├── config.js, app.js, index.js # config; routes+middleware wiring; entry/listen
-│ ├── db/migrations/ # 0001_init.sql, 0002_runs.sql, 0003_settings.sql, 0004_images_exact_target.sql, 0005_run_pois_status.sql
+│ ├── db/migrations/ # 0001_init.sql, 0002_runs.sql, 0003_settings.sql, 0004_images_exact_target.sql, 0005_run_pois_status.sql, 0006_run_discoveries_user_set_null.sql
 │ ├── repositories/ # per-table data access
 │ ├── services/ # route, image, …
 │ ├── routes/ # /api/_ handlers
@@ -60,8 +60,8 @@ run_choice_states(id, run FK trip_runs, group FK run_choice_groups UNIQUE,
 selected_choice FK run_choices NULL, user FK users NULL,
 status [available|selected|responded], selected_at NULL,
 responded_at NULL, response NULL, client_mutation_id TXT NULL UNIQUE)
-run_discoveries(id, run FK trip_runs, poi FK run_pois, user FK users, discovered_at,
-note NULL, client_mutation_id TXT NULL UNIQUE, UNIQUE(run, poi))
+run_discoveries(id, run FK trip_runs, poi FK run_pois, user FK users NULL, discovered_at,
+note NULL, client_mutation_id TXT NULL UNIQUE, UNIQUE(run, poi)) # user SET NULL on delete
 route_cache(id, cache_key TXT UNIQUE, geom TXT, dist_m INT, dur_s INT, created_at)
 
 ## 4. Enums

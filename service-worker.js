@@ -42,6 +42,7 @@ const APP_SHELL = [
   './src/parent/time_ref_editor.js',
   './src/parent/trip_editor.js',
   './src/parent/trip_list.js',
+  './src/parent/user_manager.js',
   './src/services/api_client.js',
   './src/services/deviation_detector.js',
   './src/services/discovery_service.js',

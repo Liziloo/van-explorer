@@ -107,6 +107,35 @@ export function countUsers(db) {
   return db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
 }
 
+/**
+ * Return every user row ordered by id (oldest account first).
+ *
+ * Callers that expose rows over the API must project only safe fields
+ * (never `password_hash` or `external_id`).
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @returns {object[]}
+ */
+export function listUsers(db) {
+  return db.prepare('SELECT * FROM users ORDER BY id ASC').all();
+}
+
+/**
+ * Delete a user row by id.
+ *
+ * Foreign-key actions handle dependants: `sessions` cascade; `run_choice_states`
+ * and `run_discoveries` set `user_id` to NULL. Callers must first resolve any
+ * RESTRICT references (`trips.owner`, `images.owner`, `trip_runs.user_id`) —
+ * see `deleteUserAccount` in `services/auth_service.js`.
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @param {number} userId
+ * @returns {boolean} `true` if a row was deleted, `false` if none matched.
+ */
+export function deleteUser(db, userId) {
+  return db.prepare('DELETE FROM users WHERE id = ?').run(userId).changes > 0;
+}
+
 // ---------------------------------------------------------------------------
 // sessions
 // ---------------------------------------------------------------------------

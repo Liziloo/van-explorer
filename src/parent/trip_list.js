@@ -1,7 +1,7 @@
 /**
  * trip_list.js — Parent Manager trip list UI (Vanilla ES6+, no dependencies).
  *
- * renderTripList(container, { onEditTrip, onStartRun, onOpenThemeColors }):
+ * renderTripList(container, { onEditTrip, onStartRun, onOpenThemeColors, onOpenUsers }):
  *   - Loads GET /api/trips and renders each trip's name, description, and
  *     updated timestamp as a card in a list.
  *   - "Create New Trip" form: POST /api/trips with name, description?, sort_order.
@@ -220,7 +220,7 @@ function renderTripCard(ul, trip, handlers) {
  * actions.
  *
  * @param {HTMLElement} container  e.g. the #parent-app element.
- * @param {{ onEditTrip?: (tripId: number) => void, onStartRun?: () => void, onOpenThemeColors?: () => void }} [options]
+ * @param {{ onEditTrip?: (tripId: number) => void, onStartRun?: () => void, onOpenThemeColors?: () => void, onOpenUsers?: () => void }} [options]
  *        onEditTrip is invoked with the trip id when its Edit button is
  *        clicked. (The full trip editor lands in Step 4.2b — until then the
  *        bootstrap shows a temporary notice.)
@@ -230,12 +230,14 @@ function renderTripCard(ul, trip, handlers) {
  *        onOpenThemeColors is invoked by the "Theme Colors" button so the
  *        caller (app_bootstrap.js, parent role) can open renderThemeEditor
  *        inside #parent-app.
+ *        onOpenUsers is invoked by the "Manage Users" button so the caller
+ *        can open renderUserManager inside #parent-app.
  */
 export async function renderTripList(container, options = {}) {
     if (!container) {
         throw new TypeError('renderTripList requires a container element');
     }
-    const { onEditTrip, onStartRun, onOpenThemeColors } = options;
+    const { onEditTrip, onStartRun, onOpenThemeColors, onOpenUsers } = options;
 
     container.innerHTML = '';
     container.classList.add('parent-app');
@@ -248,6 +250,7 @@ export async function renderTripList(container, options = {}) {
         <div class="pe-triplist__header">
             <button type="button" class="pe-btn pe-btn--primary pe-triplist__view-run" hidden>View Active Run</button>
             <button type="button" class="pe-btn pe-btn--secondary pe-triplist__theme-colors">Theme Colors</button>
+            <button type="button" class="pe-btn pe-btn--secondary pe-triplist__manage-users">Manage Users</button>
         </div>
 
         <section class="pe-trip-create" aria-labelledby="pe-trip-create-title">
@@ -310,6 +313,15 @@ export async function renderTripList(container, options = {}) {
             onOpenThemeColors();
         } else {
             showBanner('Theme Colors is unavailable right now.');
+        }
+    });
+
+    const manageUsersBtn = panel.querySelector('.pe-triplist__manage-users'); // opens user_manager.js
+    manageUsersBtn.addEventListener('click', () => {
+        if (typeof onOpenUsers === 'function') {
+            onOpenUsers();
+        } else {
+            showBanner('Manage Users is unavailable right now.');
         }
     });
 

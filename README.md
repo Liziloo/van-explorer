@@ -15,14 +15,15 @@ git clone https://github.com/Liziloo/van-explorer.git
 cd van-explorer
 cp .env.example .env    # optional: set GOOGLE_ROUTES_API_KEY, GEOCODE_USER_AGENT, PUID/PGID
 docker compose up -d
-docker compose exec van-explorer npm run create-user -- --username parent --password 'choose-a-password' --role parent
 ```
 
-Open `http://localhost:3000`, sign in as that parent, and create a trip in the parent workspace — or load the included example:
+Open `http://localhost:3000` — on a fresh install the app shows a first-run setup screen; create the first parent account there (no CLI needed). Then create a trip in the parent workspace — or load the included example (using the username you chose):
 
 ```bash
 docker compose exec van-explorer npm run import:v1 -- --file data/sample-trip.json --username parent
 ```
+
+To skip the setup screen in a headless/Docker deployment, set `INIT_PARENT_USERNAME` and `INIT_PARENT_PASSWORD` in `.env` before the first start (see [Docker / Homelab Deployment](#docker--homelab-deployment)).
 
 The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-explorer`). For a homelab server, HTTPS, reverse proxies, and proxy authentication, see [Docker / Homelab Deployment](#docker--homelab-deployment).
 
@@ -78,23 +79,15 @@ The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-expl
 
    No signing secret is required: sessions are opaque tokens stored in the database (`sessions` table), and the `van_session` cookie carries a `Max-Age` of about 7 days, so sessions survive restarts automatically. See the Configuration table below for every variable.
 
-3. Create the first parent account. There is no public self-registration, and you cannot log in until a user exists:
-
-   ```bash
-   npm run create-user -- --username parent --password 'choose-a-password' --role parent --display-name "Parent"
-   ```
-
-   See [Creating users](#creating-users-npm-run-create-user) for options, child accounts, and exit codes.
-
-4. (Optional) Import an existing V1 trip JSON file — or skip this and create a trip from scratch in the parent workspace (**Create New Trip**):
+3. (Optional) Import an existing V1 trip JSON file — or skip this and create a trip from scratch in the parent workspace (**Create New Trip**):
 
    ```bash
    npm run import:v1 -- --file data/sample-trip.json --username parent
    ```
 
-   See [Importing a V1 trip](#importing-a-v1-trip-npm-run-importv1).
+   The importer needs an existing user to own the trip. If you import before first run, create that parent account first with `npm run create-user` (or set `INIT_PARENT_USERNAME`/`INIT_PARENT_PASSWORD`). See [Importing a V1 trip](#importing-a-v1-trip-npm-run-importv1).
 
-5. Start the server:
+4. Start the server:
 
    ```bash
    npm run dev:server   # node --watch server/index.js (development)
@@ -103,7 +96,9 @@ The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-expl
 
    On startup the server opens the SQLite database, runs migrations, and listens on `PORT` (default `3000`).
 
-6. Open `http://localhost:3000`, sign in with the parent account from step 3, and create/start a trip run from the parent workspace.
+5. Open `http://localhost:3000`. On a fresh install the app shows a first-run setup screen: create the first parent account there (no CLI needed). After that you land in the Parent Manager and can create/start a trip run; add child or additional parent accounts from **Manage Users** (`#/parent/users`).
+
+> Headless/Docker alternative: set `INIT_PARENT_USERNAME` and `INIT_PARENT_PASSWORD` (see Docker below) or run `npm run create-user`; the setup screen only appears while no accounts exist. Prefer creating the first account on localhost/LAN before exposing the app to an untrusted network.
 
 > Note: Geolocation requires a secure context. Browsers expose GPS on `http://localhost` and on HTTPS origins, but generally not on plain-HTTP LAN addresses — use the Docker/homelab HTTPS setup below or the manual Demo Mode when testing over plain HTTP. Demo Mode is entered manually only (it is never enabled automatically on GPS loss). On GPS loss, the app keeps the last known position, dead-reckons with a recent speed for at most 300 s, and otherwise shows "Waiting for GPS".
 
@@ -149,7 +144,8 @@ INIT_PARENT_USERNAME=parent INIT_PARENT_PASSWORD='s3cret' npm run create-user
 
 - Flags: `--username`, `--password` (required), `--role parent|child` (default `parent`), `--display-name` (defaults to the username), `--email`, `--external-id`.
 - The script (`server/scripts/create_user.js`) hashes the password server-side and never logs the plaintext. It refuses to create a duplicate username (exit `1`); missing/invalid arguments exit `2`.
-- Afterwards, parents can create additional accounts from the API/UI via `POST /api/users` (parent-only). There is no public registration endpoint.
+- On a fresh install, the first parent account is created in the browser via the first-run setup screen (`POST /api/auth/setup`, offered only while no users exist). Afterwards, parents can add child or additional parent accounts from the **Manage Users** screen in the Parent Manager (`#/parent/users`, backed by `GET /api/users` + `POST /api/users`, parent-only). There is no public registration endpoint; the CLI remains useful for headless installs and recovery.
+- Deleting an account from **Manage Users** (`DELETE /api/users/:id`) revokes its sessions, transfers any trips, images, and runs it owns to the parent performing the delete, and keeps its choices/discoveries in run history (unattributed). You cannot delete your own account.
 
 ### Importing a V1 trip (`npm run import:v1`)
 
@@ -178,15 +174,16 @@ docker compose up -d
 # `image:` line in docker-compose.yml with `build: .` and run:
 #   docker compose up -d --build
 docker compose logs -f van-explorer
-# Skip this step if you set INIT_PARENT_USERNAME/INIT_PARENT_PASSWORD in .env:
-docker compose exec van-explorer npm run create-user -- --username parent --password 's3cret' --role parent
+# Then open http://localhost:3000 and create the first parent in the setup screen,
+# OR skip that step by setting INIT_PARENT_USERNAME/INIT_PARENT_PASSWORD in .env
+# (or run: docker compose exec van-explorer npm run create-user -- --username parent --password 's3cret' --role parent)
 docker compose exec van-explorer npm run import:v1 -- --file data/sample-trip.json --username parent
 curl http://localhost:3000/api/health
 ```
 
 - `docker-compose.yml` loads `.env` (`env_file`), forces `NODE_ENV=production` and pins `PORT=3000` (matching the published port and healthcheck), maps `3000:3000`, bind-mounts `./data` to `/app/data` (matching the `DB_PATH`/`UPLOAD_DIR` defaults) so the SQLite file and uploaded images survive container rebuilds, sets `restart: unless-stopped`, and health-checks `GET /api/health` (public; returns 200 only when the database answers).
 - The host `./data` directory is bind-mounted over the image's data directory. On startup the entrypoint runs `chown -R` on `/app/data` to `PUID:PGID` (default `1000:1000`; set `PUID`/`PGID` in `.env`, e.g. to your host user's `id -u`/`id -g`, if different). If the container is started with an explicit non-root `user:`, the chown step is skipped and the host directory must already be writable by that UID/GID.
-- First-run parent account: either set `INIT_PARENT_USERNAME` and `INIT_PARENT_PASSWORD` in `.env` — the entrypoint creates that parent on startup and ignores it if the user already exists — or leave them unset and run the `create-user` command above. Remove the `INIT_PARENT_*` lines from `.env` once the account exists.
+- First-run parent account: either open the app in a browser and use the setup screen, or set `INIT_PARENT_USERNAME` and `INIT_PARENT_PASSWORD` in `.env` — the entrypoint creates that parent on startup and ignores it if the user already exists — or run the `create-user` command above. Remove the `INIT_PARENT_*` lines from `.env` once the account exists.
 - Put the container behind your homelab reverse proxy / TLS terminator (and, for proxy auth, an Authelia/Authentik forward-auth layer — next section). Van Explorer itself does not require WireGuard or any van-specific hardware; reachability is entirely up to your network.
 - Back up the database on the **host** (the slim image has no `sqlite3` CLI):
 
@@ -201,7 +198,7 @@ curl http://localhost:3000/api/health
 
 Authentication establishes identity; parent-only definition mutations are enforced server-side (`server/middleware/auth.js`, `requireAuth` / `requireParent`). This is a single-family, trusted-homelab deployment: any authenticated member of the family may read trips, the active run, and its images; hidden POI names/details are hidden only in the UI until discovered. A child can read the active run, view its images, and submit run state/choices/discoveries, but can never mutate trip definitions.
 
-- **`AUTH_MODE=local` (default):** Username/password only. `POST /api/auth/login` sets an `HttpOnly`, `SameSite=Lax` `van_session` cookie (Bearer tokens are also accepted). Users are created with `npm run create-user` or by a parent via `POST /api/users`.
+- **`AUTH_MODE=local` (default):** Username/password only. `POST /api/auth/login` sets an `HttpOnly`, `SameSite=Lax` `van_session` cookie (Bearer tokens are also accepted). The first parent is created in the first-run setup screen (`POST /api/auth/setup`, offered only when no users exist); additional accounts are created by a parent in **Manage Users** (`POST /api/users`) or with `npm run create-user`.
 - **`AUTH_MODE=proxy`:** Identity comes from a trusted reverse proxy / forward-auth layer (e.g. Authelia `forwardAuth` or an Authentik proxy provider) instead of passwords:
   1. Configure the proxy to authenticate the user, protect this app's routes, and forward identity headers to Van Explorer:
      - **Authelia** (`forwardAuth`): **`Remote-User`** (required) and **`Remote-Groups`** (optional).

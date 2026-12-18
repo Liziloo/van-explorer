@@ -3,6 +3,8 @@
  *
  * - renderLoginView(container, onSuccess): username/password form posting to
  *   POST /api/auth/login, with inline validation and server error display.
+ * - renderSetupView(container, onSuccess, { onAlreadySetup }): first-run form
+ *   posting to POST /api/auth/setup to create the first parent account.
  * - renderRoleBar(container, user, { activeMode, onSwitchMode, onLogout }):
  *     * parent → role label + "Child View" / "Parent Manager" / "Logout"
  *     * child  → role label + a single small "Logout" button (zero parent controls)
@@ -164,6 +166,171 @@ export function renderLoginView(container, onSuccess) {
         } finally {
             submitButton.disabled = false;
             submitButton.textContent = 'Log In';
+        }
+    });
+
+    usernameInput.focus();
+}
+
+/**
+ * Render the first-run setup card into `container` (the #auth-overlay element).
+ * Shown only while GET /api/auth/status reports `setup_required`: creates the
+ * first parent account via POST /api/auth/setup (which also signs it in).
+ *
+ * @param {HTMLElement} container
+ * @param {(result: { token: string|null, user_id: number, role: string }) => void} onSuccess
+ *        Called with the parsed POST /api/auth/setup response once setup succeeds.
+ * @param {{ onAlreadySetup?: () => void }} [options]
+ *        onAlreadySetup is called when the server answers 409 (setup already
+ *        complete) so the caller can switch to the login card.
+ */
+export function renderSetupView(container, onSuccess, options = {}) {
+    if (!container) {
+        throw new TypeError('renderSetupView requires a container element');
+    }
+    if (typeof onSuccess !== 'function') {
+        throw new TypeError('renderSetupView requires an onSuccess callback');
+    }
+    const { onAlreadySetup } = options;
+
+    container.classList.add('auth-overlay');
+    container.innerHTML = `
+        <div class="auth-card" role="dialog" aria-labelledby="setup-title">
+            <h1 class="auth-title" id="setup-title">Welcome to Van Explorer</h1>
+            <p class="auth-subtitle">Create the first parent account to get started.</p>
+            <form class="auth-form" novalidate>
+                <div class="auth-field">
+                    <label class="auth-label" for="setup-username">Username</label>
+                    <input class="auth-input" type="text" id="setup-username" name="username"
+                           autocomplete="username" required />
+                    <p class="auth-field-error" id="setup-username-error" role="alert" hidden></p>
+                </div>
+                <div class="auth-field">
+                    <label class="auth-label" for="setup-display-name">Display Name <span class="pe-label__optional">(optional)</span></label>
+                    <input class="auth-input" type="text" id="setup-display-name" name="display_name"
+                           autocomplete="name" />
+                    <p class="auth-field-error" id="setup-display-name-error" role="alert" hidden></p>
+                </div>
+                <div class="auth-field">
+                    <label class="auth-label" for="setup-password">Password</label>
+                    <input class="auth-input" type="password" id="setup-password" name="password"
+                           autocomplete="new-password" required />
+                    <p class="auth-field-error" id="setup-password-error" role="alert" hidden></p>
+                </div>
+                <div class="auth-field">
+                    <label class="auth-label" for="setup-password-confirm">Confirm Password</label>
+                    <input class="auth-input" type="password" id="setup-password-confirm" name="password_confirm"
+                           autocomplete="new-password" required />
+                    <p class="auth-field-error" id="setup-password-confirm-error" role="alert" hidden></p>
+                </div>
+                <p class="auth-error" id="setup-form-error" role="alert" hidden></p>
+                <button class="auth-submit" type="submit">Create Parent Account</button>
+            </form>
+        </div>
+    `;
+
+    const form = container.querySelector('.auth-form');
+    const usernameInput = container.querySelector('#setup-username');
+    const displayNameInput = container.querySelector('#setup-display-name');
+    const passwordInput = container.querySelector('#setup-password');
+    const confirmInput = container.querySelector('#setup-password-confirm');
+    const usernameError = container.querySelector('#setup-username-error');
+    const displayNameError = container.querySelector('#setup-display-name-error');
+    const passwordError = container.querySelector('#setup-password-error');
+    const confirmError = container.querySelector('#setup-password-confirm-error');
+    const formError = container.querySelector('#setup-form-error');
+    const submitButton = container.querySelector('.auth-submit');
+    function setFieldError(inputEl, errorEl, message) {
+        if (message) {
+            errorEl.textContent = message;
+            errorEl.hidden = false;
+            inputEl.classList.add('auth-input-invalid');
+        } else {
+            errorEl.textContent = '';
+            errorEl.hidden = true;
+            inputEl.classList.remove('auth-input-invalid');
+        }
+    }
+
+    function clearErrors() {
+        setFieldError(usernameInput, usernameError, '');
+        setFieldError(displayNameInput, displayNameError, '');
+        setFieldError(passwordInput, passwordError, '');
+        setFieldError(confirmInput, confirmError, '');
+        formError.textContent = '';
+        formError.hidden = true;
+    }
+
+    function setFormError(message) {
+        formError.textContent = message;
+        formError.hidden = !message;
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearErrors();
+
+        const username = usernameInput.value.trim();
+        const displayName = displayNameInput.value.trim();
+        const password = passwordInput.value;
+        const confirm = confirmInput.value;
+
+        if (username === '') {
+            setFieldError(usernameInput, usernameError, 'Username is required.');
+            usernameInput.focus();
+            return;
+        }
+        if (password === '') {
+            setFieldError(passwordInput, passwordError, 'Password is required.');
+            passwordInput.focus();
+            return;
+        }
+        if (confirm === '') {
+            setFieldError(confirmInput, confirmError, 'Please confirm the password.');
+            confirmInput.focus();
+            return;
+        }
+        if (confirm !== password) {
+            setFieldError(confirmInput, confirmError, 'Passwords do not match.');
+            confirmInput.focus();
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = 'Creating…';
+        try {
+            const body = { username, password };
+            if (displayName !== '') {
+                body.display_name = displayName;
+            }
+            const result = await apiPost('/api/auth/setup', body);
+            onSuccess(result);
+        } catch (err) {
+            if (err instanceof ApiClientError && err.status === 400 && err.field && err.field !== 'body') {
+                if (err.field === 'password') {
+                    setFieldError(passwordInput, passwordError, 'Password is required.');
+                    passwordInput.focus();
+                } else if (err.field === 'display_name') {
+                    setFieldError(displayNameInput, displayNameError, 'Please check the display name.');
+                    displayNameInput.focus();
+                } else {
+                    setFieldError(usernameInput, usernameError, 'Username is required.');
+                    usernameInput.focus();
+                }
+            } else if (err instanceof ApiClientError && err.status === 409) {
+                if (typeof onAlreadySetup === 'function') {
+                    onAlreadySetup();
+                } else {
+                    setFormError('Setup is already complete — please log in.');
+                }
+            } else if (err instanceof ApiClientError && err.status === 403) {
+                setFormError('First-run setup is unavailable on this server.');
+            } else {
+                setFormError(errorText(err));
+            }
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Create Parent Account';
         }
     });
 

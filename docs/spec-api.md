@@ -30,19 +30,26 @@ the same id returns the stored result (idempotent).
 | POST   | `/api/auth/login`  | public | `username`, `password`                                         | `token`, `user_id`, `role` (also sets session cookie) |
 | POST   | `/api/auth/logout` | auth   | (session)                                                      | `success`                                       |
 | GET    | `/api/auth/me`     | auth   | —                                                              | `user_id`, `username`, `display_name`, `role`   |
+| GET    | `/api/auth/status` | public | —                                                              | `setup_required` (true only when no users exist and `AUTH_MODE` is `local` or `both`) |
+| POST   | `/api/auth/setup`  | public | `username`, `display_name?`, `password`                        | `token`, `user_id`, `role` (`parent`; also sets session cookie); `409 {"error":"setup_already_complete"}` once any user exists; `403 {"error":"forbidden","reason":"setup_unavailable"}` in `proxy` mode |
+| GET    | `/api/users`       | parent | —                                                              | list: `user_id`, `username`, `display_name`, `role`, `created_at`, `has_password` (never `password_hash`/`external_id`) |
 | POST   | `/api/users`       | parent | `username`, `display_name`, `role` (parent\|child), `password` | `user_id`                                       |
+| DELETE | `/api/users/:id`   | parent | —                                                              | `success`; deletes the account (sessions revoked), transfers owned trips/images/runs to the caller, keeps choice/discovery history with `user_id` set NULL; `409 {"error":"cannot_delete_self"}` when deleting your own account |
 
-No public self-registration: `POST /api/auth/register` is removed; accounts are created by
-a parent via `POST /api/users` or provisioned in `proxy` mode.
+No public self-registration: `POST /api/auth/register` is removed. On a fresh install, the first
+`parent` account is claimed through `POST /api/auth/setup` (allowed only while the users table is
+empty, and only in `local`/`both` modes). Afterwards accounts are created by a parent via
+`POST /api/users` (the parent **Manage Users** screen) or provisioned in `proxy` mode.
 
 ## Authentication & Errors
 
 - Session/Token: `POST /api/auth/login` stores a token in `sessions` (`token` UNIQUE, `expires_at`), sets an `HttpOnly`, `SameSite=Lax` session cookie with `Max-Age` (~7 days), `Secure` in production (so browser requests and `<img src>` tags authenticate automatically), and also returns a Bearer token (`Authorization: Bearer <token>` is accepted on subsequent requests). Failed logins are throttled per username+IP (5 failures per 15 minutes), returning `429 {"error":"too_many_requests"}`.
 - `AUTH_MODE`: `local` = credentials only; `proxy` = identity must come from a trusted proxy
   (IPs in `TRUSTED_PROXY_IPS`); `both` = either source is accepted.
-- Errors are JSON: `401 {"error":"unauthorized"}`; `403 {"error":"forbidden","reason":"role|owner"}`;
+- Errors are JSON: `401 {"error":"unauthorized"}`; `403 {"error":"forbidden","reason":"role|owner|setup_unavailable"}`;
   `404 {"error":"not_found"}` (also for rows not owned by the caller);
   `400 {"error":"invalid","field":"<name>"}` on bad payloads;
+  `409 {"error":"setup_already_complete"|"cannot_delete_self"}` (setup after a user exists; deleting your own account);
   `429 {"error":"too_many_requests"}` (login throttle);
   `502 {"error":"routing_provider_error"}` (routing provider failure);
   `503 {"error":"routing_unavailable"}` (route, routing not configured);
@@ -134,7 +141,7 @@ Image validation & cascade rules:
 
 ## Conventions & Invariants
 
-- **Ownership**: parent edits/deletes require trips.owner/images.owner; in V2 single-family mode any authenticated user can read trips, the active run and its images, and submit run state/discoveries/choices, and `POST /api/runs/:id/route` is allowed for any authenticated user, but only parents can mutate definitions; hidden POI data is returned in full and hidden by the client UI until discovery.
+- **Ownership**: parent edits/deletes require trips.owner/images.owner; in V2 single-family mode any authenticated user can read trips, the active run and its images, and submit run state/discoveries/choices, and `POST /api/runs/:id/route` is allowed for any authenticated user, but only parents can mutate definitions; hidden POI data is returned in full and hidden by the client UI until discovery. Deleting a user (`DELETE /api/users/:id`) transfers any trips/images/runs they own to the acting parent and preserves run choice/discovery history with `user_id` set NULL.
 - **History**: all choice/discovery state lives on `run_*` tables; parent edits during a run
   create new `run_*` rows (`def` FK NULL) and never rewrite already-saved state.
 - **Route cache**: `route_ver` increments per recompute; results served from `route_cache`

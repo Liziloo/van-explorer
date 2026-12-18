@@ -163,6 +163,51 @@ describe('auth_routes', () => {
     });
   });
 
+  // ---------------------------------------------------------------- GET /api/users
+  describe('GET /api/users', () => {
+    it('returns 401 when unauthenticated', async () => {
+      const res = await request(app).get('/api/users');
+      assert.equal(res.status, 401);
+    });
+
+    it('returns 403 for a child', async () => {
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({ username: 'child1', password: 'childpw123' });
+      const res = await request(app)
+        .get('/api/users')
+        .set('Authorization', `Bearer ${loginRes.body.token}`);
+      assert.equal(res.status, 403);
+      assert.equal(res.body.error, 'forbidden');
+      assert.equal(res.body.reason, 'role');
+    });
+
+    it('returns safe account fields for a parent', async () => {
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({ username: 'parent1', password: 'parentpw123' });
+      const res = await request(app)
+        .get('/api/users')
+        .set('Authorization', `Bearer ${loginRes.body.token}`);
+
+      assert.equal(res.status, 200);
+      assert.ok(Array.isArray(res.body));
+
+      const parent = res.body.find((u) => u.username === 'parent1');
+      assert.ok(parent, 'parent1 is listed');
+      assert.equal(parent.display_name, 'Parent One');
+      assert.equal(parent.role, 'parent');
+      assert.equal(parent.has_password, true);
+      assert.equal(typeof parent.user_id, 'number');
+      assert.ok('created_at' in parent);
+
+      for (const user of res.body) {
+        assert.ok(!('password_hash' in user), 'no password_hash field');
+        assert.ok(!('external_id' in user), 'no external_id field');
+      }
+    });
+  });
+
   // --------------------------------------------------------------- POST /api/users
   describe('POST /api/users', () => {
     it('parent can create a child (201)', async () => {
@@ -262,5 +307,91 @@ describe('auth_routes', () => {
       assert.equal(res.status, 401);
       assert.equal(res.body.error, 'unauthorized');
     });
+  });
+});
+
+describe('first-run setup', () => {
+  let freshDb;
+  let freshApp;
+
+  before(() => {
+    freshDb = openDb(':memory:');
+    migrate(freshDb);
+    freshApp = createApp({ db: freshDb });
+  });
+
+  after(() => {
+    freshDb.close();
+  });
+
+  it('GET /api/auth/status reports setup_required on an empty database', async () => {
+    const res = await request(freshApp).get('/api/auth/status');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { setup_required: true });
+  });
+
+  it('POST /api/auth/setup validates username and password', async () => {
+    const missingUser = await request(freshApp)
+      .post('/api/auth/setup')
+      .send({ password: 'pw' });
+    assert.equal(missingUser.status, 400);
+    assert.equal(missingUser.body.field, 'username');
+
+    const missingPw = await request(freshApp)
+      .post('/api/auth/setup')
+      .send({ username: 'parent' });
+    assert.equal(missingPw.status, 400);
+    assert.equal(missingPw.body.field, 'password');
+  });
+
+  it('POST /api/auth/setup creates the first parent and signs it in', async () => {
+    const res = await request(freshApp)
+      .post('/api/auth/setup')
+      .send({ username: '  firstparent  ', password: 'firstpw123', role: 'child' });
+
+    assert.equal(res.status, 201);
+    assert.ok(res.body.token, 'token present');
+    assert.equal(res.body.role, 'parent', 'setup always creates a parent');
+    assert.equal(typeof res.body.user_id, 'number');
+
+    const row = freshDb.prepare('SELECT * FROM users WHERE username = ?').get('firstparent');
+    assert.ok(row, 'user row created with trimmed username');
+    assert.equal(row.role, 'parent');
+    assert.equal(row.display_name, 'firstparent', 'display_name defaults to username');
+
+    const setCookie = res.headers['set-cookie'];
+    assert.ok(Array.isArray(setCookie), 'set-cookie header present');
+    const sessionCookie = setCookie.find((c) => c.startsWith('van_session='));
+    assert.ok(sessionCookie, 'van_session cookie is set');
+    assert.ok(sessionCookie.includes('Max-Age='), 'cookie sets Max-Age');
+    assert.ok(sessionCookie.includes('HttpOnly'), 'cookie is HttpOnly');
+
+    const me = await request(freshApp)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${res.body.token}`);
+    assert.equal(me.status, 200);
+    assert.equal(me.body.username, 'firstparent');
+    assert.equal(me.body.role, 'parent');
+
+    const cookieVal = sessionCookie.split(';')[0];
+    const meCookie = await request(freshApp).get('/api/auth/me').set('Cookie', cookieVal);
+    assert.equal(meCookie.status, 200);
+  });
+
+  it('GET /api/auth/status reports setup_required false after setup', async () => {
+    const res = await request(freshApp).get('/api/auth/status');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { setup_required: false });
+  });
+
+  it('POST /api/auth/setup returns 409 once a user exists', async () => {
+    const res = await request(freshApp)
+      .post('/api/auth/setup')
+      .send({ username: 'second', display_name: 'Second', password: 'secondpw123' });
+
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error, 'setup_already_complete');
+    const count = freshDb.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+    assert.equal(count, 1);
   });
 });

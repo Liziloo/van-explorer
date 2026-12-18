@@ -4,7 +4,10 @@
  * Replaces the old "load data/real-trip.json immediately" bootstrap that lived
  * in src/main.js.  On DOMContentLoaded this script:
  *
- *   1. Calls GET /api/auth/me.
+ *   1. Calls GET /api/auth/status; when setup_required (fresh install, no
+ *      users yet) it renders the first-run setup card (renderSetupView).  On
+ *      success it re-runs this bootstrap (the new parent is signed in).
+ *      Otherwise it continues to GET /api/auth/me.
  *   2. 401 / unauthenticated → hide the child + parent views and render the
  *      login card (renderLoginView).  On successful login it re-runs this
  *      bootstrap so the freshly-set session cookie is honoured.
@@ -33,11 +36,12 @@
 import { apiGet } from './services/api_client.js';
 import { loadAndApplyTheme } from './services/theme_client.js';
 import { loadMapConfig } from './services/map_config.js';
-import { renderLoginView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
+import { renderLoginView, renderSetupView, renderRoleBar, requestLogout } from './auth/auth_ui.js';
 import { renderTripList } from './parent/trip_list.js';
 import { renderTripEditor } from './parent/trip_editor.js';
 import { renderLiveRunPanel } from './parent/live_run_panel.js';
 import { renderThemeEditor } from './parent/theme_editor.js';
+import { renderUserManager } from './parent/user_manager.js';
 
 // ---------------------------------------------------------------------------
 // Cached user (offline reload fallback)
@@ -146,6 +150,7 @@ function parseHash(hash) {
     if (hash === '#/parent') return { name: 'tripList' };
     if (hash === '#/parent/run') return { name: 'liveRun' };
     if (hash === '#/parent/theme') return { name: 'themeEditor' };
+    if (hash === '#/parent/users') return { name: 'userManager' };
     const m = /^#\/parent\/trips\/(\d+)$/.exec(hash || '');
     if (m) return { name: 'tripEditor', tripId: Number(m[1]) };
     return null;
@@ -224,6 +229,12 @@ async function renderRoute() {
         case 'themeEditor':
             renderThemeEditor(parentApp, { onBack: () => navigate('#/parent') });
             break;
+        case 'userManager':
+            renderUserManager(parentApp, {
+                onBack: () => navigate('#/parent'),
+                currentUserId: currentUser && currentUser.user_id,
+            });
+            break;
         default:
             renderParentTripList();
     }
@@ -261,6 +272,28 @@ function showLoginScreen() {
 }
 
 /**
+ * Render the first-run setup screen. Creates the first parent account via
+ * POST /api/auth/setup (the server signs it in), then re-runs bootstrap.
+ * If setup is already complete (409), fall back to the login card.
+ */
+function showSetupScreen() {
+    hideAppViews();
+    showLogin();
+    const overlay = byId('auth-overlay');
+    if (overlay) {
+        renderSetupView(
+            overlay,
+            async () => {
+                await bootstrap();
+            },
+            {
+                onAlreadySetup: () => showLoginScreen(),
+            },
+        );
+    }
+}
+
+/**
  * Re-render the trip list into #parent-app, wiring its callbacks: trip
  * editing (renderTripEditor, then back here), live runs, and the theme
  * editor (renderThemeEditor in #parent-app, Back returns here).
@@ -274,6 +307,7 @@ function renderParentTripList() {
         onEditTrip: (tripId) => navigate(`#/parent/trips/${tripId}`),
         onStartRun: () => navigate('#/parent/run'),
         onOpenThemeColors: () => navigate('#/parent/theme'),
+        onOpenUsers: () => navigate('#/parent/users'),
     });
 }
 
@@ -467,9 +501,26 @@ export async function setupServiceWorker() {
  * Resolve the current session and route into the correct view.  Exported so
  * tests and the login-success callback can invoke it directly.
  *
- * @returns {Promise<'login'|'child'|'parent'>} which view was entered.
+ * @returns {Promise<'setup'|'login'|'child'|'parent'>} which view was entered.
  */
 export async function bootstrap() {
+    // First-run setup: when no account exists yet, claim screen replaces login.
+    // Fail-open: an unreachable status endpoint (offline) falls through to the
+    // normal session check / cached-user path below.
+    let authStatus = null;
+    try {
+        authStatus = await apiGet('/api/auth/status');
+    } catch {
+        // ignore — offline or status endpoint unavailable
+    }
+    if (authStatus && authStatus.setup_required) {
+        authenticated = false;
+        currentUser = null;
+        paintRoleBar = null;
+        showSetupScreen();
+        return 'setup';
+    }
+
     let me;
     let offlineFallback = false;
     try {
@@ -543,4 +594,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-export { hideLogin, showLogin, showLoginScreen, enterChildView, enterParentView, showRoleBarFor, handleLogout, navigate, parseHash, renderRoute, onStartRun };
+export { hideLogin, showLogin, showLoginScreen, showSetupScreen, enterChildView, enterParentView, showRoleBarFor, handleLogout, navigate, parseHash, renderRoute, onStartRun };

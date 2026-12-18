@@ -11,8 +11,10 @@
  */
 
 import crypto from 'node:crypto';
+import { ApiError } from '../app.js';
 import {
   createUser as repoCreateUser,
+  deleteUser as repoDeleteUser,
   findUserById,
   findUserByUsername,
   findUserByExternalId,
@@ -121,6 +123,41 @@ export function createUser(db, {
     passwordHash: hashPassword(password),
     externalId,
   });
+}
+
+/**
+ * Delete a user account, transferring owned data to the acting parent.
+ *
+ * - Self-deletion is refused with `409 cannot_delete_self`.
+ * - `trips.owner`, `images.owner` and `trip_runs.user_id` are reassigned to
+ *   `actorId` so definitions and run history survive (and the actor keeps the
+ *   run-owner rights required to respond to choices).
+ * - `sessions` are removed by `ON DELETE CASCADE`; `run_choice_states.user_id`
+ *   and `run_discoveries.user_id` become NULL, preserving run history.
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @param {number} targetId  id of the user to delete
+ * @param {number} actorId   id of the authenticated parent performing the delete
+ * @returns {{success: true}}
+ * @throws {ApiError} 404 when the target does not exist,
+ *                    409 `cannot_delete_self` when target === actor.
+ */
+export function deleteUserAccount(db, targetId, actorId) {
+  const actor = Number(actorId);
+  return db.transaction(() => {
+    const target = findUserById(db, targetId);
+    if (!target) throw ApiError.notFound();
+    if (target.id === actor) {
+      throw new ApiError(409, 'cannot_delete_self');
+    }
+
+    db.prepare('UPDATE trips SET owner = ? WHERE owner = ?').run(actor, target.id);
+    db.prepare('UPDATE images SET owner = ? WHERE owner = ?').run(actor, target.id);
+    db.prepare('UPDATE trip_runs SET user_id = ? WHERE user_id = ?').run(actor, target.id);
+
+    repoDeleteUser(db, target.id);
+    return { success: true };
+  })();
 }
 
 // ---------------------------------------------------------------------------
