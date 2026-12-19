@@ -82,3 +82,4 @@ run_choice_states.status: available | selected | responded # §9
 - Only one active/paused run exists at a time.
 - Images must have exactly one target (stop|poi|choice).
 - Hidden POI data is returned to authenticated clients and hidden by the UI until discovery (single-family trusted deployment).
+- `app_settings` stores generic JSON settings (no dedicated table): `theme` (theme object), `custom_themes` (array), and `gps_source` (`{ mode: [device|shared], token (64 hex), token_created_at, updated_at }`) for the shared GPS source / OwnTracks webhook token (U-006; default mode `device`, no schema change).

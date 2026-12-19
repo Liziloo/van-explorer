@@ -24,6 +24,7 @@ references), the proposed scope, open decisions, and how to verify when done.
 | U-003 | Parent trip preview map | idea | medium |
 | U-004 | Configurable default POI unlock radius | idea | low |
 | U-005 | Reusable library for POIs, stops and other trip content | idea | medium |
+| U-006 | Shared GPS source via external webhook (OwnTracks) | in progress (code implemented; field verification pending) | high |
 | — | _Parked ideas_ (unscoped, see end of doc) | idea | — |
 
 ---
@@ -206,6 +207,8 @@ Pick from these after (or alongside) the guide:
   hint on the waiting bar, including the last fix accuracy in dev/debug.
 - Make the 10 000 m accuracy gate configurable via `/api/config` (server env) or a
   device-level setting, while keeping the default conservative.
+- Consider a shared GPS source (see **U-006**) so GPS-less tablets follow a parent
+  phone's location instead of relying on Demo Mode.
 - Add a `manifest.webmanifest` + icons in `index.html`/static so devices get a proper
   home-screen icon/PWA install freshness; update the service worker `APP_SHELL` if new
   static files are precached.
@@ -532,6 +535,167 @@ it to another trip later.
   delete.
 - Child account cannot create/update/delete library items (403); Duplicate trip and
   starting a run on Trip B still work; `npm test` passes.
+
+---
+
+## U-006 — Shared GPS source via external webhook (OwnTracks)
+
+**Status:** in progress · **Priority:** high · **Area:** server (webhook endpoint + settings), client (follow/shared-position mode)
+
+**Implementation plan:** [`docs/plan-u-006-shared-gps.md`](plan-u-006-shared-gps.md)
+(target branch `feature/u-006-shared-gps`). **Decisions locked:** when shared GPS mode is
+configured and a fresh shared position exists, all child devices follow the shared source
+(parent device in Child View acts as the beacon); position polling is shortened to a
+lightweight 5 s request while shared mode is active; single app-wide setting
+`gps_source.mode = device|shared` with a parent-managed token in `app_settings`; no DB
+migration.
+
+**Progress:** Implementation delivered on `feature/u-006-shared-gps` — parent settings API
+(`/api/settings/gps-source`, token rotation), `/api/runs/active/position` 5 s polling,
+OwnTracks webhook (`POST /api/hooks/owntracks/:token`), `gps_source` on
+`GET /api/runs/active`, server-side position strip for non-parent state writes in shared
+mode, client `location_source` helpers + `run_sync` position polling + `main.js`
+follow/beacon/fallback logic, and the parent Shared GPS panel. Automated tests added.
+Remaining: execute the plan's manual device verification (tablet following a parent phone,
+OwnTracks HTTP mode) and record the outcome. Cross-refs: U-002 device guide
+([`docs/device-setup.md`](device-setup.md) §5 covers parent setup and the
+`/api/hooks/*` proxy bypass).
+
+### Problem
+
+Every child device must produce its own usable geolocation fix. Wi-Fi-only iPads and
+Kindle Fire tablets have no GPS hardware and often get no fix or one worse than the
+10 000 m accuracy limit (`src/services/location_service.js:3-7, 136-143`), so they sit
+on "Waiting for GPS…" and fall back to Demo Mode — which is local-only and never updates
+the shared run. Yet the whole family is in the **same vehicle on the same trip**, so one
+good GPS source on a parent's phone could drive every device.
+
+### Current behaviour (as of this writing)
+
+- Each child client tracks its own position via `startRealTracking()` (`location_service.js`),
+  computes progress, current leg/stop, deviation, and POI proximity locally (`src/main.js`),
+  and PATCHes `last_lat` / `last_lng` / `last_gps_at` / `progress` / `cur_leg` / `cur_stop`
+  to `/api/runs/:id/state` (throttled to 25 s, `src/services/run_sync.js`).
+- The server stores that shared position on `trip_runs`, with a newest-timestamp-wins
+  stale guard (`updateRunState`, `server/repositories/run_state_repository.js:117-183`) —
+  it already has the shape of a single "run position" that any source could write.
+- All child devices poll `GET /api/runs/active` every **45 s**
+  (`DEFAULT_POLL_INTERVAL_MS`, `run_sync.js:31, 174-178`). `run_adapter.js` exposes
+  `lastLat` / `lastLng` / `lastGpsAt` (`:210-211`), but `main.js` `onRunUpdated`
+  (`:217-254`) only applies parent edits/choices — the van marker moves solely from
+  **local** fixes or Demo Mode; server position is not consumed as a location source.
+- There is no inbound location webhook route. `/api/*` routes require a session cookie/
+  bearer token or proxy identity headers (`server/middleware/auth.js`); only
+  `/api/health`, `/api/config`, and auth status/setup/login are unauthenticated.
+- Deployments with `AUTH_MODE=proxy|both` behind Authelia/Authentik would need a proxy
+  bypass rule for any unauthenticated webhook path.
+- Server-side geometry helpers already exist (`shared/geo_utils.js`: `haversineMeters`,
+  `distanceToPolylineMeters`), so computing progress/leg from a webhook fix is feasible
+  on the server.
+
+### Desired behaviour
+
+- One good GPS source per run drives **all** devices: a parent phone (or any GPS-capable
+  device) supplies the van position; GPS-less/crappy-GPS tablets display the same moving
+  van, dashboard, progress, arrival behavior, and discovery proximity.
+- Two paths share the same client capability:
+  - **Phase A (no external app):** "follow the shared position" — a parent opens the app
+    (Child View) on their phone; its existing state PATCH acts as the beacon, and other
+    devices consume `trip_runs.last_lat/lng`.
+  - **Phase B (background phone):** an optional inbound webhook (OwnTracks HTTP mode
+    first) lets a parent's phone push fixes without keeping the web app open.
+- Staleness/freshness follows existing rules: shared fixes older than ~120 s or older
+  than the stored `last_gps_at` are ignored; if the source stops, devices dead-reckon
+  briefly from recent speed then show "Waiting for GPS…". The parent panel can show
+  last update time/source.
+- Discoveries stay per-user events gated by distance from the shared position (pairs
+  with U-001). Demo Mode and existing single-device GPS behavior are unchanged.
+
+### Proposed design (to refine before implementation)
+
+1. **Client shared-position follower (shared by Phase A and B):**
+   - Add a pure helper (e.g. `pickLocationSource({ localFix, sharedFix, now })`) that
+     chooses the shared position when the device has no fresh local fix (or when shared
+     mode is enabled) and enforces the 120 s staleness rule; feed accepted shared fixes
+     into the existing `handleLocationUpdate()` path in `src/main.js` as non-estimated
+     fixes (lat/lng/accuracy/timestamp; ISO `last_gps_at` → ms).
+   - `onRunUpdated` (or `run_sync.pollOnce`) compares `run.last_gps_at` against the last
+     applied shared timestamp and calls the handler on change.
+   - Precedence policy (see decisions) to avoid marker jumping between local and shared
+     fixes; optionally a parent setting `GPS source: auto | shared | own device` and a
+     small UI hint ("Using shared GPS from parent phone · updated 12 s ago").
+   - Latency: 45 s polling is coarse for a moving dashboard — consider a shorter poll or
+     SSE/WebSocket while a run is active (decide whether to bundle here or defer).
+   - Speed for dead-reckoning/deviation reroute: derive from successive shared fixes, or
+     accept webhook `vel` (OwnTracks km/h) if provided.
+2. **Phase A (beacon):** no server change needed for position transport — any device in
+   Child View already PATCHes `/api/runs/:id/state`. Add the follower mode + guidance
+   (parent opens Child View on their GPS phone, keeps it foreground/charged).
+3. **Phase B (webhook):**
+   - New unauthenticated-but-tokenised route, e.g.
+     `POST /api/hooks/location/:runId/:token` (or `/api/hooks/owntracks/:token` for the
+     active run), mounted without `requireAuth` and validating its own secret
+     (constant-time compare; token from an `app_settings` key with parent generate/rotate/
+     disable UI, or a `.env` value such as `LOCATION_WEBHOOK_TOKEN` for headless setups).
+     Reject ended/unknown runs; rate-limit; never log the token; only touch position
+     fields (`last_lat/lng/gps_at`), never definitions/discoveries/choices.
+   - OwnTracks adapter: read OwnTracks "HTTP mode" JSON (`_type: "location"`, `lat`,
+     `lon`, `tst`, `acc`, optional `vel`, `cog`, `tid`, `batt`); ignore other `_type`s
+     (e.g. `cmd`/`transition`/`waypoint`) with 200 so the app doesn't retry-storm;
+     convert `tst` (epoch seconds) to ISO; validate coordinate ranges and accuracy.
+     Response: simple 200 JSON (OwnTracks does not need a body for location messages).
+   - Reuse `updateRunState()` so the newest-timestamp-wins guard applies; optionally
+     derive `progress` / `cur_leg` / `cur_stop` server-side from `route_geom` using
+     `distanceToPolylineMeters` so devices don't each guess differently.
+   - Deployment notes: the phone must reach the homelab over HTTPS (public reverse proxy
+     or always-on WireGuard/Tailscale; a public CA cert is strongly preferred for
+     OwnTracks iOS/Android); with `AUTH_MODE=proxy|both` add a reverse-proxy bypass for
+     `/api/hooks/*`. Token-in-URL can appear in proxy access logs — document and
+     recommend rotating it per trip/run if that matters.
+   - Other clients (Traccar Client, GPSLogger, Home Assistant) can follow later via a
+     generic `{lat, lng, tst, acc}` adapter.
+4. **Tests:**
+   - Server: webhook auth (missing/wrong token → 401/404), OwnTracks payload parsing
+     (location accepted; non-location ignored), stale `tst` ignored via existing guard,
+     coordinates/accuracy validation, non-active run rejected, ended run token no longer
+     works (if per-run), rate limit.
+   - Client: `pickLocationSource` unit tests (fresh local vs stale local vs fresh/stale
+     shared, precedence modes, timestamp parsing); `run_adapter`/`main.js` update logic
+     tested via pure helpers; existing location tests remain green.
+
+### Alternatives considered
+
+- **Phone hotspot:** does not share GPS; no help for tablets.
+- **Native app wrapper:** much heavier than a webhook; not recommended.
+- **MQTT broker:** OwnTracks can publish via MQTT, but that adds a broker dependency;
+  HTTP webhook to the existing server is simpler.
+
+### Open decisions
+
+- Ship Phase A first (no external app/config), then Phase B, or both together? (The
+  client follower is shared, so Phase A is the smaller slice.)
+- Precedence: when a shared source is configured/available, should all devices follow it
+  (simplest, consistent progress) or prefer each device's own fresh GPS and fall back to
+  shared?
+- Token model: `.env` secret, parent-UI setting (generate/rotate), or per-run token
+  embedded in the run start response? Per-run avoids an old URL corrupting a future run.
+- Polling cadence vs SSE: is 45 s shared-position refresh acceptable for v1, or
+  shorten/stream for this mode?
+- Compute progress/cur_leg/cur_stop on the server from `route_geom` (single source of
+  truth) or keep client-side computation from the shared fix?
+- Should the parent live-run panel show GPS source, accuracy, and last-seen time?
+
+### Verification
+
+- **Phase A:** start a run; open Child View on a phone (beacon); on a tablet with
+  location denied, the van marker/dashboard still update from the shared position and
+  a nearby POI unlocks within its radius.
+- **Phase B:** configure OwnTracks HTTP mode to the webhook URL (valid token) → run
+  position updates while the web app is closed on the phone; a location POST with a bad
+  token is rejected; stale/replayed messages do not move the marker backwards; stopping
+  OwnTracks leads to dead-reckon then "Waiting for GPS…" after the staleness window;
+  starting a new run rejects the previous run's token/URL (if per-run).
+- Existing local-GPS child behavior and Demo Mode unchanged; `npm test` passes.
 
 ---
 

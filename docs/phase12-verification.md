@@ -449,6 +449,34 @@ so tile volume depends on pan/zoom behavior._
       MB, largest image payload; Network-tab tallies if available.
 - [ ] Readability verdicts per item (a–e), lighting/brightness conditions.
 
+## Scenario 8 — Shared GPS (parent beacon / OwnTracks) (U-006)
+
+_Optional add-on check for the shared GPS source (`docs/plan-u-006-shared-gps.md`).
+Covers `GET/PATCH /api/settings/gps-source`, `POST /api/settings/gps-source/rotate-token`,
+`GET /api/runs/active/position`, `POST /api/hooks/owntracks/:token`._
+
+### Setup
+- [ ] Parent + child accounts, an active run, and a GPS-capable parent phone plus a
+      GPS-less tablet (location denied).
+- [ ] Parent live-run panel (`#/parent/run`) shows the **Shared GPS (parent phone)** section.
+
+### Steps & expected
+- [ ] Default mode is `device`: child behaviour unchanged; a webhook location updates
+      `trip_runs.last_lat/lng` but followers do not move while mode is `device`.
+- [ ] Parent switches to **Shared GPS**: persisted across reload; URL displayed; **Copy**
+      works; **Rotate token** changes the URL and the old URL returns `401`; child login
+      gets `403` on the settings API.
+- [ ] **Phase A (beacon):** with a parent's Child View open on a GPS phone, the tablet
+      follows within ~5 s (dashboard, POI proximity, arrival auto-open), no waiting bar.
+- [ ] **Phase B (OwnTracks):** with OwnTracks HTTP mode pointed at the webhook URL, the run
+      updates when the phone publishes (including with the parent app closed); the tablet
+      follows within ~5 s.
+- [ ] Stop the shared source: after the fix ages past 120 s the tablet dead-reckons, then
+      shows **Waiting for shared GPS…** (no stale marker left on screen). Demo Mode still
+      overrides shared following until reload.
+- [ ] Security/edge cases: bad token → `401`; non-location / stale `tst` / `acc > 10000` /
+      no active run → `200 []` with no position rollback; malformed JSON → `400`.
+
 ## Phase 12 coverage map (for ticking build-plan.md)
 
 | Scenario | Phase 12 checkboxes addressed |
@@ -460,6 +488,7 @@ so tile volume depends on pan/zoom behavior._
 | 5. Gas stop vs diversion | Van: route deviation/refresh · Unplanned: minor excursion, substantial change |
 | 6. Google failure freeze | Van: routing outage, route refresh |
 | 7. Bandwidth + readability | Van: bandwidth behavior, rear-seat readability |
+| 8. Shared GPS (U-006, optional) | Van: shared GPS source / GPS-less tablet support (see plan-u-006) |
 
 _Left for a real (non-dry-run) drive: "unexpected delay", "unplanned
 overnight stop", "changed destination" (Unplanned) — rehearse the GUI/policy

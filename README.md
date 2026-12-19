@@ -29,7 +29,7 @@ The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-expl
 
 > **HTTPS matters for real trips:** browsers only expose GPS — and the offline service worker / PWA install — on `https://` origins or `http://localhost`. On a phone hitting a plain-HTTP LAN address, GPS is unavailable; put the app behind HTTPS (reverse proxy with a real certificate, or e.g. Tailscale Serve) or use the manual Demo Mode for a simulated drive. Demo Mode is entered manually only and never writes discoveries to the server.
 
-> **Getting devices ready for a trip:** see [`docs/device-setup.md`](docs/device-setup.md) for per-device steps (iPad/Safari, Kindle Fire/Silk, Android/Chrome), the pre-drive smoke test, and what the on-screen GPS/offline messages mean. Planned upgrades and improvements are tracked in [`docs/upgrade-backlog.md`](docs/upgrade-backlog.md).
+> **Getting devices ready for a trip:** see [`docs/device-setup.md`](docs/device-setup.md) for per-device steps (iPad/Safari, Kindle Fire/Silk, Android/Chrome), the pre-drive smoke test, shared GPS from a parent phone (OwnTracks), and what the on-screen GPS/offline messages mean. Planned upgrades and improvements are tracked in [`docs/upgrade-backlog.md`](docs/upgrade-backlog.md).
 
 ## Key Features
 
@@ -42,6 +42,7 @@ The compose file pulls the published multi-arch image (`ghcr.io/liziloo/van-expl
 - **Child-Safe Boundary:** Read-only exploration interface preventing accidental alteration of route data, settings, or external web browsing. Server-side, a `child` role can never mutate trip definitions; only `parent` accounts can (see Authentication below).
 - **Route-Based Dead Reckoning:** During temporary GPS outages, the app continues moving the van marker along the road geometry using an estimated speed derived from recent GPS fixes.
 - **GPS Tolerance:** Configurable `timeout` and `maximumAge` values allow the app to work reliably on devices with lower‑accuracy location sources (iPads, laptops using Wi‑Fi positioning).
+- **Shared GPS (parent phone / OwnTracks):** One parent phone's GPS can drive every child device. A parent enables **Shared GPS** in the live-run panel; the phone's position then comes either from a parent device in Child View (in-app beacon) or from **OwnTracks HTTP mode** posting to a parent-managed webhook URL (`/api/hooks/owntracks/<token>`). Follower devices poll a lightweight position endpoint every 5 s and fall back to their own GPS if no fresh shared fix exists. See [`docs/device-setup.md`](docs/device-setup.md) §5; behind an auth proxy (Authelia/Authentik) add a bypass rule for `/api/hooks/*`.
 - **Persistent Trip Runs:** Starting a trip copies its definition into run state (current leg/stop, progress, choices, discoveries, route), so a run can be recovered after a refresh or interruption, and mid-trip parent edits do not rewrite the saved trip or already-recorded child choices.
 - **Server-Side Routing:** Route geometry is fetched by a server-side route service (Google Routes API when `GOOGLE_ROUTES_API_KEY` is set). The API key and Google routing URLs never appear in client files or `/api/config`.
 

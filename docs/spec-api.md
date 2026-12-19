@@ -131,13 +131,56 @@ Image validation & cascade rules:
 | Method | Path                                           | Auth   | Request                                                                                                                                                                       | Response                                                                                                                                                                                                               |
 | ------ | ---------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST   | `/api/trips/:id/runs`                          | parent | `title`?                                                                                                                                                                      | `run_id` — definition rows copied into `run_*` tables (snapshot); ends any existing active/paused run (only one active run at a time); new run starts `active` |
-| GET    | `/api/runs/active`                             | auth   | —                                                                                                                                                                             | full hydrated active run: run_legs→run_stops (status, image), run_pois (returned in full incl. `name`/`trivia`/`description`; `run_pois.status` is `hidden`\|`discovered`; hiding hidden POI data is a client UI concern), run_choice_groups→run_choices, run_choice_states, run_discoveries, plus `time_references` |
+| GET    | `/api/runs/active`                             | auth   | —                                                                                                                                                                             | full hydrated active run: run_legs→run_stops (status, image), run_pois (returned in full incl. `name`/`trivia`/`description`; `run_pois.status` is `hidden`\|`discovered`; hiding hidden POI data is a client UI concern), run_choice_groups→run_choices, run_choice_states, run_discoveries, plus `time_references`, and top-level `gps_source` (`device`\|`shared`) |
 | PATCH  | `/api/runs/:id`                                | parent | `status` (active\|paused\|ended), `title`; mid-run edits: add/rename/reorder/skip `run_stops`/`run_legs` via `stops: [...]` (add/update/skip, `def` null = created in travel) | updated run summary; stop edits validate fields (`400` with field `name`/`lat`/`lng`) and leg ownership (`400` with `field: leg_id`) |
-| PATCH  | `/api/runs/:id/state`                          | auth   | `last_lat?`, `last_lng?`, `last_gps_at?`, `progress?`, `cur_leg?`, `cur_stop?`                                                                                                | updated state fields; validates `cur_leg`/`cur_stop` belong to the run |
+| PATCH  | `/api/runs/:id/state`                          | auth   | `last_lat?`, `last_lng?`, `last_gps_at?`, `progress?`, `cur_leg?`, `cur_stop?`                                                                                                | updated state fields; validates `cur_leg`/`cur_stop` belong to the run. When `gps_source.mode = 'shared'` and the caller is not `parent`, `last_lat`/`last_lng`/`last_gps_at` are stripped from the payload (progress/leg/stop still apply, response still 200) |
 | POST   | `/api/runs/:id/discoveries`                    | auth   | `run_poi_id`, `discovered_at?`, `note?`, `client_mutation_id`                                                                                                                 | stored `run_discoveries` row (POI set to `discovered`)                                                                                                                                                                 |
 | POST   | `/api/runs/:id/choice-groups/:groupId/select`  | auth   | `run_choice_id`, `client_mutation_id`                                                                                                                                         | stored `run_choice_states` row (`status` → `selected`)                                                                                                                                                                 |
 | POST   | `/api/runs/:id/choice-groups/:groupId/respond` | parent | `response`                                                                                                                                                                    | `run_choice_states` row (`status` → `responded`, `responded_at`)                                                                                                                                                       |
 | POST   | `/api/runs/:id/route`                          | auth   | `lat`, `lng`; `force` (accepted only for `parent`)                                                                                                                            | `route_geom`, `route_dist_m`, `route_dur_s`, `route_ver`, `frozen` (true if run not active OR routing provider fails and previous cached route is preserved); allowed for any authenticated member; errors `502 {"error":"routing_provider_error"}` / `503 {"error":"routing_unavailable"}` |
+
+## Shared GPS (U-006)
+
+One GPS source (a parent phone acting as an in-app beacon, or an OwnTracks HTTP-mode
+webhook) can drive every child device. Settings live in `app_settings` under key
+`gps_source` (`{ mode, token, token_created_at, updated_at }`, default mode `device`);
+there is no schema migration. Any authenticated member may read the shared position for
+display, but only parents manage these settings or rotate the token; the token itself is
+never returned by child-facing endpoints.
+
+| Method | Path                                   | Auth             | Request                                | Response                                                                 |
+| ------ | -------------------------------------- | ---------------- | -------------------------------------- | ------------------------------------------------------------------------ |
+| GET    | `/api/settings/gps-source`             | parent           | —                                      | `200 { mode: 'device'\|'shared', token, webhook_path, updated_at }`      |
+| PATCH  | `/api/settings/gps-source`             | parent           | `{ mode: 'device'\|'shared' }`         | `200` same shape as GET; `400 {"error":"invalid","field":"mode"}`        |
+| POST   | `/api/settings/gps-source/rotate-token`| parent           | `{}` (body optional)                   | `200` same shape as GET with a new token                                 |
+| GET    | `/api/runs/active/position`            | auth (parent/child) | —                                   | `200 { run_id, status, gps_source, last_lat, last_lng, last_gps_at, progress, cur_leg, cur_stop }`; `404 {"error":"not_found"}` when no active/paused run |
+| POST   | `/api/hooks/owntracks/:token`          | token in path (no session) | OwnTracks JSON (see below)  | `200 []` for token-valid requests; `401 {"error":"unauthorized"}` invalid/missing token; `429 {"error":"rate_limited"}` when rate limited |
+
+Changes to existing endpoints:
+
+- `GET /api/runs/active` adds top-level `gps_source: 'device' | 'shared'`.
+- `PATCH /api/runs/:id/state` strips `last_lat`/`last_lng`/`last_gps_at` for non-parent
+  callers while `gps_source.mode = 'shared'` (see the Runs table above).
+
+### OwnTracks webhook payload (HTTP mode)
+
+OwnTracks HTTP mode POSTs JSON objects to `/api/hooks/owntracks/:token`. The endpoint
+updates whichever run is active/paused (one global token, not per-run) and always answers
+`200 []` after a valid token so the phone clears its spool.
+
+- `_type`: only `"location"` is processed; any other `_type` (`cmd`, `transition`,
+  `waypoint`, `lwt`, `steps`, …) is ignored (`200 []`, no state change).
+- `lat` / `lon`: finite numbers within `-90..90` / `-180..180`; invalid values are ignored.
+- `tst`: epoch **seconds** (converted to an ISO string for `last_gps_at`). Older/equal to
+  the stored `last_gps_at` is ignored by the existing newest-timestamp-wins guard.
+- `acc`: optional; when numeric and `> 10000` (or `< 0`) the fix is ignored, matching the
+  client's accuracy gate.
+- Optional fields (`vel`, `cog`, `alt`, `batt`, `tid`) are accepted and ignored in v1.
+- When the run has `route_geom`, `progress` / `cur_leg` / `cur_stop` are derived
+  server-side from the fix (skipped when the timestamp is stale).
+- Malformed JSON returns `400 {"error":"invalid","field":"body"}` via the global JSON
+  error handler. Requests are rate-limited per IP+token (~30 requests / 10 s) and the
+  token is never logged.
 
 ## Conventions & Invariants
 
