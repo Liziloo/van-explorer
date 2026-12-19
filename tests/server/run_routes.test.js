@@ -151,4 +151,67 @@ describe('run routes', () => {
     assert.equal(poi.description, 'A lighthouse');
     assert.equal(poi.trivia, 'Built in 1890');
   });
+
+  // -------------------------------------------- shared GPS mode (U-006)
+  const setMode = async (mode) => {
+    const res = await request(app)
+      .patch('/api/settings/gps-source')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({ mode });
+    assert.equal(res.status, 200, res.text);
+    return res.body;
+  };
+
+  it('GET /api/runs/active reports gps_source device by default and shared after enabling', async () => {
+    const initial = await request(app)
+      .get('/api/runs/active')
+      .set('Authorization', `Bearer ${childToken}`);
+    assert.equal(initial.status, 200, initial.text);
+    assert.equal(initial.body.gps_source, 'device');
+
+    await setMode('shared');
+
+    const shared = await request(app)
+      .get('/api/runs/active')
+      .set('Authorization', `Bearer ${childToken}`);
+    assert.equal(shared.status, 200, shared.text);
+    assert.equal(shared.body.gps_source, 'shared');
+
+    // Reset for the following tests.
+    await setMode('device');
+  });
+
+  it('in shared mode a child PATCH cannot change position but still applies progress; parent PATCH can', async () => {
+    await setMode('shared');
+    try {
+      const childRes = await request(app)
+        .patch(`/api/runs/${runId}/state`)
+        .set('Authorization', `Bearer ${childToken}`)
+        .send({ last_lat: 11.1, last_lng: 22.2, last_gps_at: '2030-01-01T00:00:00.000Z', progress: 0.6 });
+      assert.equal(childRes.status, 200, childRes.text);
+      assert.equal(childRes.body.progress, 0.6, 'progress applied');
+      assert.equal(childRes.body.last_lat, 40.5, 'child position write stripped in shared mode');
+      assert.equal(childRes.body.last_lng, -74.5);
+
+      const parentRes = await request(app)
+        .patch(`/api/runs/${runId}/state`)
+        .set('Authorization', `Bearer ${parentToken}`)
+        .send({ last_lat: 41.0, last_lng: -75.0, last_gps_at: '2030-01-02T00:00:00.000Z', progress: 0.7 });
+      assert.equal(parentRes.status, 200, parentRes.text);
+      assert.equal(parentRes.body.last_lat, 41.0, 'parent PATCH still updates position');
+      assert.equal(parentRes.body.last_lng, -75.0);
+      assert.equal(parentRes.body.progress, 0.7);
+    } finally {
+      await setMode('device');
+    }
+
+    // Once back in device mode, child position writes work again.
+    const deviceRes = await request(app)
+      .patch(`/api/runs/${runId}/state`)
+      .set('Authorization', `Bearer ${childToken}`)
+      .send({ last_lat: 42.0, last_lng: -76.0, last_gps_at: '2030-01-03T00:00:00.000Z' });
+    assert.equal(deviceRes.status, 200, deviceRes.text);
+    assert.equal(deviceRes.body.last_lat, 42.0);
+    assert.equal(deviceRes.body.last_lng, -76.0);
+  });
 });

@@ -21,6 +21,7 @@ import {
 } from '../repositories/run_state_repository.js';
 import { selectChoice, respondToChoice } from '../services/choice_service.js';
 import { createRouteService } from '../services/route_service.js';
+import { getGpsSourceMode } from '../services/gps_source_service.js';
 
 const ROUTE_COOLDOWN_MS = 5 * 60 * 1000;
 
@@ -80,7 +81,7 @@ export function createRunRouter(db, { routeService } = {}) {
     try {
       const run = getActiveRunHydrated(db);
       if (!run) throw ApiError.notFound();
-      res.json(run);
+      res.json({ ...run, gps_source: getGpsSourceMode(db) });
     } catch (err) { next(err); }
   });
 
@@ -103,7 +104,14 @@ export function createRunRouter(db, { routeService } = {}) {
       id = parseIdParam(req.params.id, 'id');
     } catch (err) { return next(err); }
     try {
-      const state = updateRunState(db, id, req.body ?? {});
+      let payload = req.body ?? {};
+      // Defense in depth: in shared GPS mode, non-parent callers may not write
+      // the run position (only derived progress/leg/stop fields).
+      if (getGpsSourceMode(db) === 'shared' && req.user.role !== 'parent') {
+        const { last_lat, last_lng, last_gps_at, ...rest } = payload;
+        payload = rest;
+      }
+      const state = updateRunState(db, id, payload);
       res.json(state);
     } catch (err) { next(err); }
   });

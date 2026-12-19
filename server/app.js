@@ -13,6 +13,8 @@ import { createTripRouter } from './routes/trip_routes.js';
 import { createTripContentRouter } from './routes/trip_content_routes.js';
 import { createRunRouter } from './routes/run_routes.js';
 import { createThemeRouter } from './routes/theme_routes.js';
+import { createGpsSourceRouter } from './routes/gps_source_routes.js';
+import { createLocationHookRouter } from './routes/location_hook_routes.js';
 import { createRouteService } from './services/route_service.js';
 
 const require_ = createRequire(import.meta.url);
@@ -134,6 +136,8 @@ export function createApp({ db, uploadDir, routeService } = {}) {
     app.use(createTripContentRouter(db));
     app.use(createRunRouter(db, { routeService: routeService ?? createRouteService(db) }));
     app.use(createThemeRouter(db));
+    app.use(createGpsSourceRouter(db));
+    app.use(createLocationHookRouter(db));
   }
 
   // ------------------------------------------------------------- static front end
