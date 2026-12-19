@@ -8,9 +8,12 @@
 //     cached shell as the offline fallback) so a new deploy is picked up
 //     as soon as the device is online instead of being pinned to an old
 //     cached page.
-//   - Cache-first for static assets (same-origin shell files, CDN
-//     Leaflet/Polyline scripts & styles) and for GET /api/images/*
-//     binary responses, so visited images work offline.
+//   - Network-first for same-origin app modules under /src/ (cache fallback
+//     when offline), so an upgraded deploy always serves fresh modules
+//     online even if a cache holds stale copies.
+//   - Cache-first for other static assets (same-origin styles, CDN
+//     Leaflet scripts & styles) and for GET /api/images/* binary
+//     responses, so visited images work offline.
 //   - Network-only for all other /api/* JSON (including
 //     /api/images/:id/meta): never served from cache, so auth,
 //     parent/child authorization and run state stay current.
@@ -79,6 +82,13 @@ function isImageRequest(url) {
   return url.pathname.startsWith('/api/images/') && !url.pathname.endsWith('/meta');
 }
 
+// App modules (ES modules under /src/) are network-first with a cache
+// fallback, so a stale cached copy can never keep an old panel/behaviour
+// alive online after a deploy.
+function isSrcAssetRequest(url) {
+  return url.origin === self.location.origin && url.pathname.startsWith('/src/');
+}
+
 function isCacheFirstRequest(url, request) {
   if (url.origin !== self.location.origin) {
     return CDN_HOSTS.has(url.hostname) &&
@@ -86,7 +96,7 @@ function isCacheFirstRequest(url, request) {
   }
   if (url.pathname.startsWith('/api/')) return false;
   if (url.pathname === '/' || url.pathname === '/index.html' ||
-      url.pathname.startsWith('/styles/') || url.pathname.startsWith('/src/')) {
+      url.pathname.startsWith('/styles/')) {
     return true;
   }
   const ext = url.pathname.split('.').pop().toLowerCase();
@@ -132,6 +142,25 @@ async function networkFirstShell(request) {
 }
 
 async function networkFirstImage(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok && !response.redirected) {
+      try {
+        await cache.put(request, response.clone());
+      } catch {
+        /* ignore cache write errors */
+      }
+    }
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
+  }
+}
+
+async function networkFirstAsset(request) {
   const cache = await caches.open(CACHE_NAME);
   try {
     const response = await fetch(request);
@@ -197,6 +226,13 @@ self.addEventListener('fetch', (event) => {
 
   if (isImageRequest(url)) {
     event.respondWith(networkFirstImage(request));
+    return;
+  }
+
+  // Serve app modules network-first (cache fallback offline) so deploys
+  // take effect on the next online load.
+  if (isSrcAssetRequest(url)) {
+    event.respondWith(networkFirstAsset(request));
     return;
   }
 

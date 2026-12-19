@@ -58,4 +58,19 @@ describe('service worker APP_SHELL precache list', () => {
     assert.match(content, /networkFirstShell\(request\)/);
     assert.match(content, /async function networkFirstShell/);
   });
+
+  test('app modules under /src/ are network-first with a cache fallback', () => {
+    const content = fs.readFileSync(serviceWorkerPath, 'utf8');
+    assert.match(content, /async function networkFirstAsset/);
+    assert.match(content, /function isSrcAssetRequest/);
+    assert.match(content, /isSrcAssetRequest\(url\)/);
+    assert.match(content, /event\.respondWith\(networkFirstAsset\(request\)\)/);
+
+    // /src/ must no longer be classified as a cache-first request.
+    const cacheFirstFn = content.slice(
+      content.indexOf('function isCacheFirstRequest'),
+      content.indexOf('async function cacheFirst'),
+    );
+    assert.doesNotMatch(cacheFirstFn, /\/src\//);
+  });
 });

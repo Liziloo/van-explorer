@@ -23,8 +23,9 @@ It does not change any product behavior; tick boxes and record evidence.
 
 - [ ] Server built/running (`npm run build`, then `npm start` /
       `npm run dev:server`); `GET /api/health` returns `status: "ok"`.
-- [ ] Production service worker in effect (shell served cache-first on repeat
-      visits). Hard-refresh once after deploying.
+- [ ] Production service worker in effect (app shell cached; navigations and
+      `/src/` modules are network-first with cache fallback). Hard-refresh once
+      after deploying.
 - [ ] A **parent** account and a **child** account exist. Parent-only actions
       are enforced server-side — the child session must never perform them.
 - [ ] Test trip fixture containing at minimum:
@@ -216,7 +217,8 @@ accepted (coarse sources OK), stale fixes >120 s dropped._
 
 _Covers Phase 12 Van: "Test connectivity outage", "Test connectivity
 recovery", "Test application refresh", "Test device interruption". Mechanism:
-shell cache-first (service worker); `/api/*` JSON network-only; child view
+navigations and `/src/` modules network-first with cache fallback (service
+worker); `/api/*` JSON network-only; child view
 falls back to IndexedDB `active_run_cache` + offline banner
 (`src/services/run_adapter.js`); kid mutations (discovery, choice select,
 runtime-state PATCH) enqueue into IndexedDB `mutation_outbox` on network/5xx

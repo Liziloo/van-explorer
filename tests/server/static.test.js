@@ -43,10 +43,11 @@ describe('static front end', () => {
     assert.ok(res.text.length > 0, 'expected a non-empty stylesheet body');
   });
 
-  it('GET /src/main.js returns 200', async () => {
+  it('GET /src/main.js returns 200 no-store', async () => {
     const res = await request(app).get('/src/main.js');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /javascript/);
+    assert.match(res.headers['cache-control'], /no-store/);
   });
 
   it('GET /shared/geo_utils.js returns 200', async () => {
@@ -56,11 +57,11 @@ describe('static front end', () => {
     assert.ok(res.text.includes('export function haversineMeters'));
   });
 
-  it('GET /service-worker.js returns 200', async () => {
+  it('GET /service-worker.js returns 200 no-store', async () => {
     const res = await request(app).get('/service-worker.js');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /javascript/);
-    assert.match(res.headers['cache-control'], /no-cache/);
+    assert.match(res.headers['cache-control'], /no-store/);
   });
 
   it('GET /server/config.js returns 404 (server internals are not exposed)', async () => {

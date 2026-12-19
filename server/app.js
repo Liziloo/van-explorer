@@ -147,7 +147,13 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   // package.json are never served.
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(projectRoot, 'index.html')));
-  app.use('/src', express.static(path.join(projectRoot, 'src'), { index: false }));
+  // App modules are no-store so browsers and reverse proxies always re-fetch
+  // the current file after a deploy (the service worker also treats /src/ as
+  // network-first with a cache fallback for offline use).
+  app.use('/src', express.static(path.join(projectRoot, 'src'), {
+    index: false,
+    setHeaders: (res) => res.setHeader('Cache-Control', 'no-store'),
+  }));
   app.use('/styles', express.static(path.join(projectRoot, 'styles'), { index: false }));
   app.use('/shared', express.static(path.join(projectRoot, 'shared'), { index: false }));
   app.get('/service-worker.js', (req, res) => {
@@ -155,7 +161,7 @@ export function createApp({ db, uploadDir, routeService } = {}) {
       'Content-Security-Policy',
       "default-src 'self'; connect-src 'self' https://unpkg.com https://cdn.jsdelivr.net",
     );
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-store');
     res.sendFile(path.join(projectRoot, 'service-worker.js'));
   });
 
