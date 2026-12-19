@@ -1,6 +1,6 @@
 services:
   van-explorer:
-    image: ghcr.io/liziloo/van-explorer:2.0.0-rc.10
+    image: ghcr.io/liziloo/van-explorer:2.0.0-rc.11
     # To build from source instead, replace the image line with:
     #   build: .
     restart: unless-stopped
