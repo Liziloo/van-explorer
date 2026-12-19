@@ -8,9 +8,10 @@
 //     cached shell as the offline fallback) so a new deploy is picked up
 //     as soon as the device is online instead of being pinned to an old
 //     cached page.
-//   - Network-first for same-origin app modules under /src/ (cache fallback
-//     when offline), so an upgraded deploy always serves fresh modules
-//     online even if a cache holds stale copies.
+//   - Network-first for same-origin app shell assets (/src/, /shared/,
+//     /styles/) with a cache fallback when offline, so an upgraded deploy
+//     always serves fresh modules/styles online even if a cache holds
+//     stale copies.
 //   - Cache-first for other static assets (same-origin styles, CDN
 //     Leaflet scripts & styles) and for GET /api/images/* binary
 //     responses, so visited images work offline.
@@ -82,11 +83,15 @@ function isImageRequest(url) {
   return url.pathname.startsWith('/api/images/') && !url.pathname.endsWith('/meta');
 }
 
-// App modules (ES modules under /src/) are network-first with a cache
-// fallback, so a stale cached copy can never keep an old panel/behaviour
-// alive online after a deploy.
-function isSrcAssetRequest(url) {
-  return url.origin === self.location.origin && url.pathname.startsWith('/src/');
+// App shell assets (/src/, /shared/, /styles/) are network-first with a cache
+// fallback, so a stale cached copy can never keep an old panel/style alive
+// online after a deploy.
+function isNetworkFirstAssetRequest(url) {
+  return url.origin === self.location.origin && (
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/shared/') ||
+    url.pathname.startsWith('/styles/')
+  );
 }
 
 function isCacheFirstRequest(url, request) {
@@ -95,8 +100,7 @@ function isCacheFirstRequest(url, request) {
       (request.destination === 'script' || request.destination === 'style');
   }
   if (url.pathname.startsWith('/api/')) return false;
-  if (url.pathname === '/' || url.pathname === '/index.html' ||
-      url.pathname.startsWith('/styles/')) {
+  if (url.pathname === '/' || url.pathname === '/index.html') {
     return true;
   }
   const ext = url.pathname.split('.').pop().toLowerCase();
@@ -229,9 +233,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Serve app modules network-first (cache fallback offline) so deploys
+  // Serve app shell assets network-first (cache fallback offline) so deploys
   // take effect on the next online load.
-  if (isSrcAssetRequest(url)) {
+  if (isNetworkFirstAssetRequest(url)) {
     event.respondWith(networkFirstAsset(request));
     return;
   }

@@ -147,15 +147,16 @@ export function createApp({ db, uploadDir, routeService } = {}) {
   // package.json are never served.
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(projectRoot, 'index.html')));
-  // App modules are no-store so browsers and reverse proxies always re-fetch
-  // the current file after a deploy (the service worker also treats /src/ as
-  // network-first with a cache fallback for offline use).
-  app.use('/src', express.static(path.join(projectRoot, 'src'), {
+  // App shell assets are no-store so browsers and reverse proxies/CDNs always
+  // re-fetch the current files after a deploy (the service worker also treats
+  // /src/, /shared/, and /styles/ as network-first with a cache fallback).
+  const noStoreStatic = (dir) => express.static(path.join(projectRoot, dir), {
     index: false,
     setHeaders: (res) => res.setHeader('Cache-Control', 'no-store'),
-  }));
-  app.use('/styles', express.static(path.join(projectRoot, 'styles'), { index: false }));
-  app.use('/shared', express.static(path.join(projectRoot, 'shared'), { index: false }));
+  });
+  app.use('/src', noStoreStatic('src'));
+  app.use('/styles', noStoreStatic('styles'));
+  app.use('/shared', noStoreStatic('shared'));
   app.get('/service-worker.js', (req, res) => {
     res.setHeader(
       'Content-Security-Policy',

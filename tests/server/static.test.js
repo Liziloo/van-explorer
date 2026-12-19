@@ -36,10 +36,11 @@ describe('static front end', () => {
     assert.equal(res.headers['referrer-policy'], 'strict-origin-when-cross-origin');
   });
 
-  it('GET /styles/main.css returns 200', async () => {
+  it('GET /styles/main.css returns 200 no-store', async () => {
     const res = await request(app).get('/styles/main.css');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /text\/css/);
+    assert.match(res.headers['cache-control'], /no-store/);
     assert.ok(res.text.length > 0, 'expected a non-empty stylesheet body');
   });
 
@@ -50,10 +51,11 @@ describe('static front end', () => {
     assert.match(res.headers['cache-control'], /no-store/);
   });
 
-  it('GET /shared/geo_utils.js returns 200', async () => {
+  it('GET /shared/geo_utils.js returns 200 no-store', async () => {
     const res = await request(app).get('/shared/geo_utils.js');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /javascript/);
+    assert.match(res.headers['cache-control'], /no-store/);
     assert.ok(res.text.includes('export function haversineMeters'));
   });
 

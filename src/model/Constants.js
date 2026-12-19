@@ -5,7 +5,7 @@
 // Client build version — must match package.json version (asserted by tests).
 // Compared with GET /api/config appVersion to self-heal a stale service-worker
 // cache after a deploy.
-export const APP_VERSION = '2.0.0-rc.12';
+export const APP_VERSION = '2.0.0-rc.13';
 
 export const StopType = {
   DESTINATION: 'destination',
