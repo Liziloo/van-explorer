@@ -7,6 +7,7 @@ import { formatClockTime, formatKidTime } from './services/time_engine.js';
 import { showLocationCard } from './ui/location_card.js';
 import { getGeographicContext } from './services/geographic_service.js';
 import { createRunSync } from './services/run_sync.js';
+import { normalizeSharedFix, resolveActiveSource } from './services/location_source.js';
 import { escapeHtml } from './auth/auth_ui.js';
 
 /**
@@ -34,10 +35,19 @@ let isDemoMode = false;
 let legFractions = [];
 // Set in runChildApp() once the active run loads (see createRunSync below).
 let runSync = null;
+// Shared GPS source mode from the active run: 'device' | 'shared'. Kept at
+// module scope so setGpsWaiting() can pick the right waiting-bar text.
+let gpsSource = 'device';
 
 function setGpsWaiting(visible) {
     const el = document.getElementById('gps-status');
     if (el) el.hidden = !visible;
+    const textEl = document.getElementById('gps-status-text');
+    if (textEl) {
+        textEl.textContent = gpsSource === 'shared'
+            ? 'Waiting for shared GPS…'
+            : 'Waiting for GPS…';
+    }
 }
 
 function handlePoiDiscovery(poi) {
@@ -167,6 +177,12 @@ async function runChildApp(options = {}) {
         const data = normalized.data;
         discoveredIds = normalized.discoveredIds;
         userChoices = normalized.userChoices;
+        gpsSource = normalized.gpsSource === 'shared' ? 'shared' : 'device';
+        const isParentDevice = options.isParent === true;
+        // Latest shared fix (from the position poll or initial run payload) and
+        // latest local GPS fix, used to resolve which source drives the display.
+        let lastSharedFix = normalizeSharedFix(run);
+        let lastLocalFix = null;
 
         // Rebuild every route-derived metric in one place: per-leg point
         // slices, ribbon legFractions, and cumulative distances for dead
@@ -188,8 +204,40 @@ async function runChildApp(options = {}) {
         // run_sync trigger a reroute on sustained deviation. Callbacks are
         // no-ops until the map/route are ready (guarded below).
         runSync = createRunSync(run.id, {
+            onPositionUpdated: (position) => {
+                lastSharedFix = normalizeSharedFix(position);
+                if (isDemoMode || !runReady || !map) return;
+                const activeSource = resolveActiveSource({
+                    gpsSource,
+                    sharedFix: lastSharedFix,
+                    localFix: lastLocalFix,
+                    isParent: isParentDevice,
+                    isDemo: isDemoMode,
+                });
+                if (activeSource === 'shared' && lastSharedFix) {
+                    handleLocationUpdate(lastSharedFix);
+                } else if (gpsSource === 'shared' && activeSource === 'none') {
+                    setGpsWaiting(true);
+                    startDeadReckoning();
+                }
+            },
             onRunUpdated: (updatedRun) => {
-                if (!runReady || !map || !updatedRun) return;
+                if (!updatedRun) return;
+                // Refresh the shared GPS mode from the full poll; start/stop the
+                // lightweight position poll to match.
+                const nextGpsSource = updatedRun.gps_source === 'shared' ? 'shared' : 'device';
+                if (nextGpsSource !== gpsSource) {
+                    gpsSource = nextGpsSource;
+                    if (gpsSource === 'shared') {
+                        runSync.startPositionPolling();
+                    } else {
+                        runSync.stopPositionPolling();
+                        lastSharedFix = null;
+                    }
+                    const statusEl = document.getElementById('gps-status');
+                    if (statusEl && !statusEl.hidden) setGpsWaiting(true);
+                }
+                if (!runReady || !map) return;
                 try {
                     const next = normalizeRunToTripView(updatedRun);
                     if (!next) return;
@@ -243,6 +291,11 @@ async function runChildApp(options = {}) {
             },
         });
         runSync.startPolling();
+        // Start the lightweight shared-position poll immediately when shared
+        // GPS mode is already active (it fetches right away).
+        if (gpsSource === 'shared') {
+            runSync.startPositionPolling();
+        }
 
         // Mark already discovered POIs
         discoveredIds.forEach(id => markAsDiscovered(id));
@@ -503,15 +556,21 @@ async function runChildApp(options = {}) {
                 // detector so a sustained detour can trigger a reroute).
                 if (runSync && !isEstimate && !isDemoMode) {
                     if (trustFixForProgress) {
-                        const gpsAtMs = loc.timestamp || Date.now();
-                        runSync.syncRuntimeState({
-                            last_lat: loc.latitude,
-                            last_lng: loc.longitude,
-                            last_gps_at: new Date(gpsAtMs).toISOString(),
+                        const state = {
                             progress,
                             cur_leg: currentLeg?.id ?? null,
                             cur_stop: targetStop?.id ?? null,
-                        }).catch(err => console.warn('State sync failed:', err));
+                        };
+                        // Followers of a shared fix must not write the run
+                        // position (it came from the shared source); only the
+                        // local device (including the parent beacon) posts GPS.
+                        if (loc.source !== 'shared') {
+                            const gpsAtMs = loc.timestamp || Date.now();
+                            state.last_lat = loc.latitude;
+                            state.last_lng = loc.longitude;
+                            state.last_gps_at = new Date(gpsAtMs).toISOString();
+                        }
+                        runSync.syncRuntimeState(state).catch(err => console.warn('State sync failed:', err));
                     }
                     runSync.checkDeviationAndReroute(
                         { ...loc, speedMps: estimatedSpeedMps ?? loc.speedMps ?? loc.speed },
@@ -627,15 +686,45 @@ function initMockTracking() {
     );
 }
 
+const onLocalFix = (loc) => {
+    lastLocalFix = loc;
+    if (isDemoMode) {
+        // Demo Mode keeps its existing local-only simulated behaviour.
+        handleLocationUpdate({ ...loc, source: 'local' });
+        return;
+    }
+    const activeSource = resolveActiveSource({
+        gpsSource,
+        sharedFix: lastSharedFix,
+        localFix: lastLocalFix,
+        isParent: isParentDevice,
+    });
+    if (activeSource === 'local') {
+        // Device mode, parent beacon (shared mode + own GPS), or a follower
+        // falling back to its own GPS when the shared fix is unavailable/stale.
+        handleLocationUpdate({ ...loc, source: 'local' });
+    } else if (gpsSource === 'shared' && activeSource === 'none') {
+        setGpsWaiting(true);
+        startDeadReckoning();
+    }
+    // Otherwise (shared mode follower with a fresh shared fix): ignore this
+    // local fix for display; the shared fix drives the van marker.
+};
+
 if (USE_REAL_GPS) {
     stopTracking = startRealTracking(
-        handleLocationUpdate,
+        onLocalFix,
         (error) => {
             console.warn('GPS temporarily unavailable:', error.code, error.message);
 
             // Permission denied is a genuine configuration problem.
             // Position unavailable / timeout can be transient.
             if (error.code === 1 && overlay) {
+                // A follower on shared GPS keeps following instead of showing
+                // the error overlay while a fresh shared fix is available.
+                if (gpsSource === 'shared' && normalizeSharedFix(lastSharedFix)) {
+                    return;
+                }
                 overlay.style.display = 'flex';
             }
             // Transient errors: start dead reckoning if possible, else show waiting state.
@@ -650,6 +739,16 @@ if (USE_REAL_GPS) {
     );
 } else {
     initMockTracking();
+}
+
+// Shared GPS mode: show the initial shared fix right away (or the shared
+// waiting state) before the first position poll returns.
+if (!isDemoMode && gpsSource === 'shared') {
+    if (lastSharedFix) {
+        handleLocationUpdate(lastSharedFix);
+    } else {
+        setGpsWaiting(true);
+    }
 }
 
         // Add event listeners inside try block to access local variables

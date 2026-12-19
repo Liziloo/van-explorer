@@ -18,6 +18,7 @@
 import { apiGet, apiPatch, apiPost } from '../services/api_client.js';
 import { escapeHtml, errorText } from '../auth/auth_ui.js';
 import { attachAddressSearch } from './address_search.js';
+import { renderGpsSourcePanel } from './gps_source_panel.js';
 import { openCoordinatePicker } from './map_picker.js';
 import { getTripOrigin } from './trip_origin.js';
 
@@ -74,6 +75,7 @@ function panelHtml(run) {
             <button type="button" class="lvr-btn" data-back>Back to Trips</button>
         </div>
         <p class="lvr-error" role="alert" hidden></p>
+        <section class="lvr-gps" id="gps-source-slot"></section>
         <section class="lvr-stops">
             <h3>Stops</h3>
             <ol class="lvr-stoplist">${stopRows}</ol>
@@ -121,6 +123,13 @@ export async function renderLiveRunPanel(container, opts = {}) {
     }
 
     container.innerHTML = panelHtml(run);
+
+    // Shared GPS (OwnTracks / parent beacon) settings; loads and handles its
+    // own errors so a failure here never breaks the rest of the panel.
+    const gpsSlot = container.querySelector('#gps-source-slot');
+    if (gpsSlot) {
+        renderGpsSourcePanel(gpsSlot).catch((err) => console.warn('Shared GPS panel failed:', err));
+    }
 
     const addForm = container.querySelector('.lvr-add__form');
     const addrInput = addForm && addForm.querySelector('[name="addr_query"]');

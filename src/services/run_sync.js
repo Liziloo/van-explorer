@@ -26,6 +26,7 @@ import { createDeviationDetector } from './deviation_detector.js';
 import { createOfflineStore } from './offline_store.js';
 import { fetchRunRoute } from './route_service.js';
 import { createSyncService } from './sync_service.js';
+import { SHARED_POSITION_POLL_MS } from './location_source.js';
 
 const STATE_THROTTLE_MS = 25000;
 const DEFAULT_POLL_INTERVAL_MS = 45000;
@@ -60,6 +61,8 @@ function createDefaultSyncService() {
  * @param {number|string} runId
  * @param {{ onRunUpdated?: (run: object) => void,
  *           onRouteUpdated?: (route: object) => void,
+ *           onPositionUpdated?: (position: object) => void,
+ *           apiGetFn?: (path: string) => Promise<any>,
  *           syncService?: { executeOrQueue: (item: object) => Promise<object>,
  *             flushOutbox: () => Promise<object> } }} [callbacks]
  * @returns {{
@@ -69,9 +72,20 @@ function createDefaultSyncService() {
  *   checkDeviationAndReroute: (loc: object, routePoints: Array) => Promise<object|null>,
  *   startPolling: (intervalMs?: number) => void,
  *   stopPolling: () => void,
+ *   startPositionPolling: (intervalMs?: number) => void,
+ *   stopPositionPolling: () => void,
  * }}
  */
-export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService: injectedSyncService } = {}) {
+export function createRunSync(
+  runId,
+  {
+    onRunUpdated,
+    onRouteUpdated,
+    onPositionUpdated,
+    apiGetFn = apiGet,
+    syncService: injectedSyncService,
+  } = {},
+) {
   const deviationDetector = createDeviationDetector();
   const syncService = injectedSyncService ?? createDefaultSyncService();
 
@@ -79,6 +93,7 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService
   let lastSentCurLeg;
   let lastSentCurStop;
   let pollTimer = null;
+  let positionPollTimer = null;
 
   async function sendDiscovery(poiId) {
     const clientMutationId = newMutationId();
@@ -184,6 +199,39 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService
     }
   }
 
+  // Lightweight shared-position poll (GET /api/runs/active/position): used
+  // only while shared GPS mode is active so follower devices move within ~5 s.
+  async function positionPollOnce() {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      return;
+    }
+    try {
+      const position = await apiGetFn('/api/runs/active/position');
+      if (position && typeof onPositionUpdated === 'function') {
+        onPositionUpdated(position);
+      }
+    } catch (err) {
+      // 404 means the run ended / no active run: stop polling.
+      if (err && err.status === 404) {
+        stopPositionPolling();
+      }
+      // Other failures are transient; the next tick retries.
+    }
+  }
+
+  function startPositionPolling(intervalMs = SHARED_POSITION_POLL_MS) {
+    if (positionPollTimer !== null) return;
+    positionPollOnce();
+    positionPollTimer = setInterval(positionPollOnce, intervalMs);
+  }
+
+  function stopPositionPolling() {
+    if (positionPollTimer !== null) {
+      clearInterval(positionPollTimer);
+      positionPollTimer = null;
+    }
+  }
+
   return {
     sendDiscovery,
     sendChoiceSelection,
@@ -191,6 +239,8 @@ export function createRunSync(runId, { onRunUpdated, onRouteUpdated, syncService
     checkDeviationAndReroute,
     startPolling,
     stopPolling,
+    startPositionPolling,
+    stopPositionPolling,
   };
 }
 

@@ -209,6 +209,7 @@ export function normalizeRunToTripView(run) {
         routePoints, routeGeom: run.route_geom ?? null,
         lastLat: run.last_lat ?? null, lastLng: run.last_lng ?? null,
         lastGpsAt: run.last_gps_at ?? null,
+        gpsSource: run.gps_source === 'shared' ? 'shared' : 'device',
     };
 }
 

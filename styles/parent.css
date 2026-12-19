@@ -1885,3 +1885,100 @@
     color: #b34700;
     font-weight: 600;
 }
+
+/* ============================================ shared GPS (OwnTracks) */
+.lvr-gps {
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    border: 1.5px solid var(--pe-border, #d8dee6);
+    border-radius: 10px;
+    background: var(--pe-card, #ffffff);
+}
+.lvr-gps h3 {
+    margin: 0 0 8px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--pe-primary, #3d348b);
+}
+.lvr-gps__hint {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--pe-text-dim, #5b6675);
+}
+.lvr-gps__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--pe-text, #1c2b36);
+}
+.lvr-gps__mode {
+    max-width: 340px;
+    padding: 7px 10px;
+    border: 1.5px solid var(--pe-border, #d8dee6);
+    border-radius: 8px;
+    background: #f8fafb;
+    font: inherit;
+    color: var(--pe-text, #1c2b36);
+}
+.lvr-gps__webhook {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--pe-border, #d8dee6);
+}
+.lvr-gps__webhook h4 {
+    margin: 0 0 8px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--pe-text, #1c2b36);
+}
+.lvr-gps__url-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.lvr-gps__url {
+    flex: 1 1 260px;
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1.5px solid var(--pe-border, #d8dee6);
+    border-radius: 8px;
+    background: #f8fafb;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    color: var(--pe-text, #1c2b36);
+}
+.lvr-gps__steps {
+    margin: 8px 0;
+    padding-left: 20px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--pe-text, #1c2b36);
+}
+.lvr-gps__steps li {
+    margin-bottom: 3px;
+}
+.lvr-gps__notice {
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #e8f6ec;
+    color: #1e6b3a;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+.lvr-gps__notice[hidden],
+.lvr-gps__error[hidden] {
+    display: none;
+}
+.lvr-gps__error {
+    margin: 0 0 10px;
+    color: var(--pe-danger, #c0392b);
+    font-size: 0.84rem;
+    font-weight: 600;
+}

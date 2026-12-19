@@ -30,3 +30,10 @@ test('normalizeRunToTripView includes trip-wide (leg_id: null) POIs in every leg
   assert.deepEqual(view.legs[0].poiIds, [101, 102]);
   assert.deepEqual(view.legs[1].poiIds, [102]);
 });
+
+test('normalizeRunToTripView maps gpsSource (default device, shared, fallback)', () => {
+  const base = { id: 1, legs: [], pois: [] };
+  assert.equal(normalizeRunToTripView({ ...base }).gpsSource, 'device');
+  assert.equal(normalizeRunToTripView({ ...base, gps_source: 'shared' }).gpsSource, 'shared');
+  assert.equal(normalizeRunToTripView({ ...base, gps_source: 'unexpected' }).gpsSource, 'device');
+});
